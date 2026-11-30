@@ -166,8 +166,7 @@
 - [`native_parameters()`](https://venpopov.com/bmm/dev/reference/native_parameters.md)
   gained `population_summary`. With `"mean"` it returns the mean and SD
   of each parameter across participants, with `"median"` the median and
-  quartiles, integrated over the group-level effects in every posterior
-  draw. Use it to report group-level results on the native scale.
+  quartiles. Use it to report group-level results on the native scale.
   `re_formula = NA` gives the median participant, and predicting for a
   new level gives one new participant, whose interval is not a credible
   interval for the population mean
@@ -191,13 +190,20 @@
   gains `version = "slot"` and `version = "slot_averaging"`, which
   replace the target and non-target weights by a capacity `K` (how often
   a response comes from memory) and `ptarget`, the probability that a
-  response from memory reports the target rather than a non-target. See
+  response from memory reports the target rather than a non-target. They
+  cannot be fitted with `threads`:
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md),
+  [`stancode()`](https://venpopov.com/bmm/dev/reference/stancode.bmmformula.md)
+  and [`update()`](https://rdrr.io/r/stats/update.html) stop with a
+  message that says so, so fit them without; the `simple` version still
+  takes `threads`. See
   [`?mixture3p`](https://venpopov.com/bmm/dev/reference/mixture3p.md)
-  ([\#398](https://github.com/popov-lab/bmm/issues/398)).
+  ([\#398](https://github.com/popov-lab/bmm/issues/398),
+  [\#720](https://github.com/popov-lab/bmm/issues/720)).
 - [`dmixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p_dist.md)
   and
   [`rmixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p_dist.md)
-  gain `K`, `ptarget` and `version` and now cover every version of
+  gain `K`, `ptarget` and `version` and cover every version of
   [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md).
   With `version = "slot"` or `"slot_averaging"` they take the capacity
   `K` and `ptarget`, read each trial’s set size as the number of
@@ -242,19 +248,6 @@
 
 #### Bug fixes
 
-- [`rsdm()`](https://venpopov.com/bmm/dev/reference/SDMdist.md) stopped
-  with “No proposal was accepted in 1e7 tries” when the response
-  distribution was very narrow, as with `activation = "laplace"` and
-  `c = 1e6, kappa = 1`.
-  [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html)
-  and
-  [`pp_check()`](https://venpopov.com/bmm/dev/reference/pp_check.bmmfit.md)
-  of [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) fits
-  stopped the same way when any draw had such values, for example in a
-  prior predictive check.
-  [`rsdm()`](https://venpopov.com/bmm/dev/reference/SDMdist.md) now
-  returns draws at such values
-  ([\#732](https://github.com/popov-lab/bmm/issues/732)).
 - **mixture3p** and **imm**: a non-target feature or distance missing
   inside a trial’s set size (one of its first `set_size - 1` columns)
   was replaced by 0 or 999 without a message, so those trials were
@@ -269,8 +262,7 @@
   ([\#584](https://github.com/popov-lab/bmm/issues/584)). It stopped
   with “number of items to replace is not a multiple of replacement
   length”.
-- Fits made with bmm versions before 0.4.5 (development versions from
-  February and March 2024) work again with
+- Fits made with bmm versions before 0.4.5 work again with
   [`update()`](https://rdrr.io/r/stats/update.html),
   [`prior_info()`](https://venpopov.com/bmm/dev/reference/prior_info.md),
   [`native_parameters()`](https://venpopov.com/bmm/dev/reference/native_parameters.md)
@@ -397,10 +389,8 @@
   [`rsdm()`](https://venpopov.com/bmm/dev/reference/SDMdist.md),
   [`rmixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p_dist.md),
   [`rmixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p_dist.md),
-  [`rimm()`](https://venpopov.com/bmm/dev/reference/IMMdist.md), the
-  `rsdt_*()` samplers and
-  [`rpsychometric_function()`](https://venpopov.com/bmm/dev/reference/psychometric_function_dist.md)
-  now read a single `n` as
+  [`rimm()`](https://venpopov.com/bmm/dev/reference/IMMdist.md) and the
+  `rsdt_*()` samplers now read a single `n` as
   [`rnorm()`](https://rdrr.io/r/stats/Normal.html) does: a number of at
   least 0, with a fraction truncated. `n = 0` gives an empty vector,
   matrix or data frame with the usual columns; all but
@@ -422,32 +412,31 @@
   `mean_rt` or `var_rt` vector in `dezdm(version = "4par")`, stop: pass
   `kcrit = NULL`, or matrices with zero rows and 2 columns
   ([\#444](https://github.com/popov-lab/bmm/issues/444)).
-- `stanvars` passed to
+- A `stanvars` argument of your own to
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md),
   [`update()`](https://rdrr.io/r/stats/update.html),
   [`stancode()`](https://venpopov.com/bmm/dev/reference/stancode.bmmformula.md),
   [`standata()`](https://venpopov.com/bmm/dev/reference/standata.bmmformula.md)
   or
   [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md)
-  are now added to the Stan code and data the model sets up instead of
-  replacing them ([\#688](https://github.com/popov-lab/bmm/issues/688)).
-  Before, any stanvar of your own, a data one included, could make the
-  Stan program fail to compile with errors like
-  `Identifier "circmix_logk" not in scope`. A stanvar that repeats one
-  of the model’s now stops with a message: pass only your own stanvars,
-  not `fit$stanvars`, and rename any that share a name.
+  now works alongside the stanvars of the model
+  ([\#688](https://github.com/popov-lab/bmm/issues/688)). Before, any
+  stanvar of your own, a data one included, could make the Stan program
+  fail to compile, as with
+  `A returning function was expected but an undeclared identifier "sdm_simple_lpdf" was supplied`
+  on an [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) fit. A
+  stanvar that repeats one of the model’s now stops with a message: pass
+  only your own, not `fit$stanvars`, and rename any that share a name.
   [`update()`](https://rdrr.io/r/stats/update.html) does not carry over
   the stanvars of the original fit; pass them again.
 - A parameter whose formula has no population-level coefficients (no
-  intercept and no predictor), such as `K ~ 0 + offset(lK)` or
+  intercept and no predictor), such as `kappa ~ 0 + offset(lkappa)` or
   `thetat ~ 0`, no longer stops
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) and
   [`stancode()`](https://venpopov.com/bmm/dev/reference/stancode.bmmformula.md)
   with “The following priors do not correspond to any model parameter”
-  ([\#689](https://github.com/popov-lab/bmm/issues/689)). Such a
-  parameter now gets no default prior on population-level effects, while
-  a group-level term such as `(1 | ID)` keeps its default prior. An
-  offset can now fix a parameter per observation, and
+  ([\#689](https://github.com/popov-lab/bmm/issues/689)). An offset can
+  now fix a parameter per observation, and
   [`update()`](https://rdrr.io/r/stats/update.html) with `newdata`
   holding new offset values reuses the compiled model.
 - A model with a bound on its regression coefficients, such as
@@ -478,8 +467,7 @@
   and [`loo()`](https://mc-stan.org/loo/reference/loo.html) on
   [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) fits, stopped
   with “non-finite function value” for large `c` and `kappa`
-  (`dsdm(0, 0, 150, 200)`). It now returns the density there, and is
-  accurate to better than 1e-10 on the log scale elsewhere
+  (`dsdm(0, 0, 150, 200)`). It now returns the density there
   ([\#558](https://github.com/popov-lab/bmm/issues/558)).
 - [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html),
   [`posterior_epred()`](https://mc-stan.org/rstantools/reference/posterior_epred.html),
@@ -501,17 +489,6 @@
   an earlier version now predict without
   [`library(bmm)`](https://github.com/popov-lab/bmm) too
   ([\#733](https://github.com/popov-lab/bmm/issues/733)).
-- The capacity versions of
-  [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md),
-  `version = "slot"` and `version = "slot_averaging"`, cannot be fitted
-  with `threads`.
-  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md),
-  [`stancode()`](https://venpopov.com/bmm/dev/reference/stancode.bmmformula.md)
-  and [`update()`](https://rdrr.io/r/stats/update.html) now stop with a
-  message that says so, instead of failing in Stan with “Identifier
-  ‘ptarget’ is already in use”. Fit them without `threads`; the `simple`
-  version still takes `threads`
-  ([\#720](https://github.com/popov-lab/bmm/issues/720)).
 
 #### Deprecated functions and arguments
 
@@ -593,16 +570,15 @@
 
 - bmm now states its policy on default priors: a default prior changes
   only in a minor release (1.5.0, 1.6.0) and is listed under this
-  heading; no default changes in a patch release (1.5.x). bmm 1.6.0 will
-  record the prior set a fit used and let you ask for an older set, so
-  older analyses can be reproduced.
+  heading; no default changes in a patch release (1.5.x).
 
 #### Companion packages
 
 - [`model_spec()`](https://venpopov.com/bmm/dev/reference/model_spec.md)
-  is the model contract of ADR 0005, at contract version 0.9 (`"1.0"` in
-  bmm 1.6.0). bmmtools and bmm-explorer read it from this release on. A
-  later change to a field it returns is announced under this heading
+  is the model contract for packages that build on bmm, at contract
+  version 0.9 (`"1.0"` in bmm 1.6.0). bmmtools and bmm-explorer read it
+  from this release on. A later change to a field it returns is
+  announced under this heading
   ([\#633](https://github.com/popov-lab/bmm/issues/633)).
 - `model_spec()$functions` of
   [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md)
@@ -610,43 +586,31 @@
   [`dmixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p_dist.md)
   and
   [`rmixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p_dist.md),
-  which now take the parameters of every version, `K` and `ptarget`
+  which take the parameters of every version, `K` and `ptarget`
   included; select the version with their `version` argument
   ([\#711](https://github.com/popov-lab/bmm/issues/711)).
 
 #### Other changes
 
-- [`sdt_yn()`](https://venpopov.com/bmm/dev/reference/sdt_yn.md) fits
-  with one row per trial and the default normal noise
-  (`dist = "normal"`) are faster: each sampling step takes about half
-  the time it did. Estimates are unchanged up to sampling error.
-- [`sdt_rating()`](https://venpopov.com/bmm/dev/reference/sdt_rating.md)
-  fits with one row per trial (`n_ratings`) are faster: with six rating
-  categories, each sampling step takes about a sixth of the time it did.
-  Estimates are unchanged up to sampling error, and priors written for
-  count data, such as `set_prior("normal(1, 1)", nlpar = "d")`, apply
-  unchanged.
-- **mixture2p**, **mixture3p** and **imm** with constant precision (the
-  default) no longer compute the precision term of the
-  variable-precision model and then discard it, on every observation and
-  sampling step. On `oberauer_lin_2017` without set size 1, each
-  sampling step of mixture3p and imm now takes 1.26 times less time than
-  with the brms mixture families of bmm 1.4, and one of mixture2p 1.84
-  times more. Values of the likelihood are unchanged
+- **mixture3p** and **imm** with constant precision (the default) take
+  less time than with the brms mixture families of bmm 1.4: on
+  `oberauer_lin_2017` without set size 1, each sampling step is 1.26
+  times as fast. **mixture2p** takes more time: each sampling step takes
+  1.84 times as long. Values of the likelihood are unchanged
   ([\#434](https://github.com/popov-lab/bmm/issues/434)).
 - mixture2p, mixture3p and imm fits saved with bmm 1.4 or earlier still
   work with [`summary()`](https://rdrr.io/r/base/summary.html) and the
-  other extractors. [`update()`](https://rdrr.io/r/stats/update.html)
-  samples them again under the new custom family, translates their
+  other extractors. To sample one again, use
+  [`update()`](https://rdrr.io/r/stats/update.html): it translates the
   priors and says so in a message. The constant priors that bmm 1.4 set
   on the set-size-1 level of mixture3p and imm are dropped, so bmm no
   longer fixes that level
   ([\#434](https://github.com/popov-lab/bmm/issues/434)).
 - **mixture3p** no longer fixes the non-target weight `thetant` to zero
   at set size 1 when a formula estimates one value per set size, and the
-  capacity versions leave `ptarget` free alike. With one item there is
-  nothing to swap to, so that value is not informed by the data and only
-  reflects its prior.
+  capacity versions leave `ptarget` free there too. With one item there
+  is nothing to swap to, so that value is not informed by the data and
+  only reflects its prior.
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) now warns and
   names every coefficient the other trials leave undetermined, including
   those of a formula with an intercept or a predictor that varies only
@@ -673,8 +637,8 @@
   uses, so the same seed gives different draws than in bmm 1.4.2 and
   earlier.
   [`rmixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p_dist.md)
-  used to draw from a grid, which spread the draws too widely at high
-  precision. Rerun simulations that rely on particular draws
+  spread the draws too widely at high precision. Rerun simulations that
+  rely on particular draws
   ([\#398](https://github.com/popov-lab/bmm/issues/398)).
 - For developers:
   [`check_data()`](https://venpopov.com/bmm/dev/reference/check_data.md)
