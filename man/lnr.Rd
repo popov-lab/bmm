@@ -132,6 +132,17 @@ Log-Normal Race Model
 }
 }
 }
+\subsection{Responses at or below \code{ndt}}{
+
+No accumulator can finish before the non-decision time has passed, so a
+response time at or below \code{ndt} has likelihood zero. One such response sets
+the log likelihood of the whole data set to \code{-Inf}: \code{ndt} has to stay below
+every response time it applies to, and a single anticipation pulls it down
+for all trials. Sampling starts from an intercept of \code{ndt} between 0.4 and
+0.6 times the fastest response, where the likelihood is finite. Remove
+anticipations and other fast guesses before the fit, trial by trial, for
+example with a lower cut-off on the response times of each participant.
+}
 }
 \note{
 Both versions describe the same response type (a categorical winner in

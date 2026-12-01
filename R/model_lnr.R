@@ -139,6 +139,16 @@ settable_links.lnr <- function(model) {
 #' @title `r .model_lnr()$name`
 #' @name lnr
 #' @details `r model_docs(.model_lnr())`
+#'
+#' #### Responses at or below `ndt`
+#' No accumulator can finish before the non-decision time has passed, so a
+#' response time at or below `ndt` has likelihood zero. One such response sets
+#' the log likelihood of the whole data set to `-Inf`: `ndt` has to stay below
+#' every response time it applies to, and a single anticipation pulls it down
+#' for all trials. Sampling starts from an intercept of `ndt` between 0.4 and
+#' 0.6 times the fastest response, where the likelihood is finite. Remove
+#' anticipations and other fast guesses before the fit, trial by trial, for
+#' example with a lower cut-off on the response times of each participant.
 #' @param rt The name of the variable in the dataset containing the response
 #'   times. Response times should be coded in seconds (not milliseconds).
 #' @param response The name of the variable in the dataset containing the
@@ -373,6 +383,16 @@ check_data.lnr_simple <- function(model, data, formula) {
 check_data.lnr_custom <- function(model, data, formula) {
   data <- race_code_custom_response(model, data, "lnr", .lnr_shared_pars)
   NextMethod("check_data")
+}
+
+############################################################################# !
+# CREATE_INITFUN S3 method                                               ####
+############################################################################# !
+
+#' @export
+create_initfun.lnr <- function(model, data, formula, prior = NULL, ...) {
+  model$init_ranges$ndt <- .ndt_init_range(data[[model$resp_vars$rt]])
+  NextMethod()
 }
 
 ############################################################################# !

@@ -1203,3 +1203,46 @@ test_that("log_lik_lnr_custom is finite and matches the reference with zero-coun
   }, numeric(1)), numeric(nd))
   expect_equal(ll, ref, tolerance = 1e-12)
 })
+
+# -----------------------------------------------------------------------------
+# Initial values
+# -----------------------------------------------------------------------------
+
+# 40 trials whose fastest response is `fastest` seconds, the next 0.005 s slower;
+# all others take at least 0.1 s longer
+lnr_fast_data <- function(fastest) {
+  data.frame(
+    rt = c(fastest, fastest + 0.005, fastest + rep(c(0.1, 0.3, 0.5, 0.8), length.out = 38)),
+    response = rep(c(1, 2, 1, 1), length.out = 40),
+    label = rep(c("correct", "lure", "correct", "correct"), length.out = 40)
+  )
+}
+
+test_that("the initial ndt of lnr is drawn from 0.4 to 0.6 times the fastest response", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_seed(501)
+  cases <- list(
+    simple = list(model = lnr("rt", "response", n_choices = 2),
+                  formula = bmf(correct ~ 1, error ~ 1, ndt ~ 1, s ~ 1)),
+    custom = list(model = lnr("rt", "label", version = "custom"),
+                  formula = bmf(correct ~ 1, lure ~ 1, ndt ~ 1, s ~ 1))
+  )
+
+  # the range is written out for each fastest response, not computed from it
+  expected <- list(`0.03` = c(0.012, 0.018), `0.5` = c(0.2, 0.3))
+  for (version in names(cases)) {
+    for (fastest in names(expected)) {
+      data <- lnr_fast_data(as.numeric(fastest))
+      # check_data() warns about responses below 0.1 s
+      init <- suppressWarnings(configured_initfun(cases[[version]]$model, cases[[version]]$formula, data))
+      ndt <- exp(replicate(500, init()$Intercept_ndt))
+      bounds <- expected[[fastest]]
+      label <- paste(version, "fastest", fastest)
+      expect_gte(min(ndt), bounds[1] - 1e-9, label = label)
+      expect_lte(max(ndt), bounds[2] + 1e-9, label = label)
+      # the draws cover the range instead of sitting on one value
+      expect_lt(min(ndt), bounds[1] + 0.05 * diff(bounds), label = label)
+      expect_gt(max(ndt), bounds[2] - 0.05 * diff(bounds), label = label)
+    }
+  }
+})
