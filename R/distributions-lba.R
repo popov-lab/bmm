@@ -204,8 +204,8 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   }
 
   data.frame(
-    rt = apply(ft, 1, min) + ndt,
-    response = apply(ft, 1, which.min)
+    rt = matrixStats::rowMins(ft) + ndt,
+    response = max.col(-ft, ties.method = "first")
   )
 }
 
