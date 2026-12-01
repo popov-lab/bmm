@@ -224,6 +224,17 @@ settable_link_functions.rdm <- function(model) {
 #' posteriors and predictions are unaffected, but `loo()` and `waic()` values
 #' are shifted by it and are not comparable with a `version = "custom"` fit,
 #' which names each accumulator, or with another package that does.
+#'
+#' ## Responses at or below `ndt`
+#'
+#' No accumulator can finish before the non-decision time has passed, so a
+#' response time at or below `ndt` has likelihood zero. One such response sets
+#' the log likelihood of the whole data set to `-Inf`: `ndt` has to stay below
+#' every response time it applies to, and a single anticipation pulls it down
+#' for all trials. Sampling starts from an intercept of `ndt` between 0.4 and
+#' 0.6 times the fastest response, where the likelihood is finite. Remove
+#' anticipations and other fast guesses before the fit, trial by trial, for
+#' example with a lower cut-off on the response times of each participant.
 #' @section Default priors:
 #' `driftc`/`drifte` get `normal(1, 0.5)`/`normal(0.5, 0.5)`, and `gap`/`sp`
 #' get `normal(0, 0.3)`/`normal(-1, 0.5)`, all on the log link.
@@ -488,6 +499,16 @@ bmf2bf.rdm_custom <- function(model, formula) {
 }
 
 ############################################################################# !
+# CREATE_INITFUN S3 method                                               ####
+############################################################################# !
+
+#' @export
+create_initfun.rdm <- function(model, data, formula, prior = NULL, ...) {
+  model$init_ranges$ndt <- .ndt_init_range(data[[model$resp_vars$rt]])
+  NextMethod()
+}
+
+############################################################################# !
 # CONFIGURE_MODEL S3 METHODS                                             ####
 ############################################################################# !
 
@@ -731,10 +752,10 @@ pp_simulate.rdm <- function(model, prep) {
 # SIMULATE_DATA S3 METHODS                                               ####
 ############################################################################# !
 
-# rrdm() takes one value per parameter, so rows are drawn in groups of
-# identical parameters. The custom version's categories exist only in the
-# formula, which the user passes as `formula =`; a model that gives categories
-# a number of accumulators other than one is not simulated
+# One race per row from the sampler pp_simulate() uses, each row with its own
+# parameters. The custom version's categories exist only in the formula, which
+# the user passes as `formula =`; a model that gives categories a number of
+# accumulators other than one is not simulated
 #' @export
 simulate_data.rdm <- function(model, pars, design = NULL, scale = c("link", "native"), ...) {
   formula <- list(...)[["formula"]]
@@ -751,19 +772,15 @@ simulate_data.rdm <- function(model, pars, design = NULL, scale = c("link", "nat
   p <- sim$native
   cats <- model$other_vars$resp_cats
   drift_names <- if (custom) cats else c("driftc", rep("drifte", model$other_vars$n_choices - 1))
-  rt <- numeric(nrow(design))
-  response <- integer(nrow(design))
-  for (idx in .row_groups(as.data.frame(p))) {
-    i <- idx[1]
-    draw <- rrdm(
-      length(idx), drift = vapply(p[drift_names], `[`, numeric(1), i),
-      gap = p$gap[i], ndt = p$ndt[i], s = p$s[i], sp = p$sp[i]
-    )
-    rt[idx] <- draw$rt
-    response[idx] <- draw$response
-  }
-  out <- list(rt = rt, response = if (custom) cats[response] else response)
-  .simulate_result(design, stats::setNames(out, c(model$resp_vars$rt, model$resp_vars$response)), sim)
+  drift <- do.call(cbind, p[drift_names])
+  .check_rdm_args(drift, p$gap, p$ndt, p$s, p$sp)
+  race <- .rdm_race(drift, gap = p$gap, A = p$sp, s = p$s, counts = matrix(1L, nrow(design), ncol(drift)))
+  .simulate_result(
+    design,
+    stats::setNames(list(race$rt + p$ndt, if (custom) cats[race$response] else race$response),
+                    c(model$resp_vars$rt, model$resp_vars$response)),
+    sim
+  )
 }
 
 # check_data() codes the response as the category .rdm_cat and the accumulator

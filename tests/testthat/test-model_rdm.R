@@ -609,21 +609,7 @@ test_that("configure_model.rdm_simple keeps ndt as a regular log-linked paramete
   expect_true(grepl("X_driftc", stan_code))
 })
 
-test_that("create_initfun for rdm keeps intercept ndt draws in 10 to 50 ms", {
-  model <- rdm(rt = "rt", response = "response", n_choices = 2)
-  dat <- data.frame(rt = c(0.45, 0.62), response = c(1, 2))
-  f <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, ndt ~ 1)
-  model <- check_model(model, data = dat, formula = f)
-  dat <- check_data(model, dat, f)
-  config <- configure_model(model, dat, f)
-
-  init_fun <- create_initfun(model, dat, config$formula)
-  vals <- replicate(100, exp(init_fun()[["Intercept_ndt"]]))
-
-  expect_true(all(vals >= 0.01 & vals <= 0.05))
-})
-
-test_that("create_initfun for rdm keeps no-intercept ndt draws in 10 to 50 ms", {
+test_that("create_initfun for rdm draws each ndt cell from 0.4 to 0.6 times the fastest response", {
   model <- rdm(rt = "rt", response = "response", n_choices = 2)
   dat <- data.frame(
     rt = c(0.45, 0.62, 0.58, 0.71),
@@ -636,31 +622,10 @@ test_that("create_initfun for rdm keeps no-intercept ndt draws in 10 to 50 ms", 
   config <- configure_model(model, dat, f)
 
   init_fun <- create_initfun(model, dat, config$formula)
-  vals <- exp(init_fun()[["b_ndt"]])
+  vals <- exp(replicate(100, init_fun()[["b_ndt"]]))
 
-  expect_true(all(vals >= 0.01 & vals <= 0.05))
-})
-
-test_that("create_initfun for rdm ndt draws do not depend on observed RT range", {
-  model <- rdm(rt = "rt", response = "response", n_choices = 2)
-  dat_small_rt <- data.frame(rt = c(0.18, 0.23), response = c(1, 2))
-  dat_large_rt <- data.frame(rt = c(0.75, 0.92), response = c(1, 2))
-  f <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, ndt ~ 1)
-
-  model_small <- check_model(model, data = dat_small_rt, formula = f)
-  data_small <- check_data(model_small, dat_small_rt, f)
-  config_small <- configure_model(model_small, data_small, f)
-  init_small <- create_initfun(model_small, data_small, config_small$formula)
-
-  model_large <- check_model(model, data = dat_large_rt, formula = f)
-  data_large <- check_data(model_large, dat_large_rt, f)
-  config_large <- configure_model(model_large, data_large, f)
-  init_large <- create_initfun(model_large, data_large, config_large$formula)
-
-  ndt_small <- withr::with_seed(123, exp(init_small()[["Intercept_ndt"]]))
-  ndt_large <- withr::with_seed(123, exp(init_large()[["Intercept_ndt"]]))
-
-  expect_equal(ndt_small, ndt_large)
+  # the fastest response of both cells is 0.45 s, in cell A
+  expect_true(all(vals >= 0.18 - 1e-9 & vals <= 0.27 + 1e-9))
 })
 
 test_that("stancode for rdm includes user predictors for drift parameters", {
@@ -1587,4 +1552,96 @@ test_that("rdm accepts the categories t, i and lp on both start-point paths", {
                  fixed = TRUE)
     expect_true(rstan::stanc(model_code = code, verbose = FALSE)$status)
   }
+})
+
+# -----------------------------------------------------------------------------
+# Initial values
+# -----------------------------------------------------------------------------
+
+# 40 trials whose fastest response is `fastest` seconds, the next 0.005 s slower;
+# all others take at least 0.1 s longer
+rdm_fast_data <- function(fastest) {
+  data.frame(
+    rt = c(fastest, fastest + 0.005, fastest + rep(c(0.1, 0.3, 0.5, 0.8), length.out = 38)),
+    response = rep(c(1, 2, 1, 1), length.out = 40),
+    label = rep(c("correct", "lure", "correct", "correct"), length.out = 40)
+  )
+}
+
+test_that("the initial ndt of rdm is drawn from 0.4 to 0.6 times the fastest response", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_seed(502)
+  cases <- list(
+    simple = list(model = rdm("rt", "response", n_choices = 2),
+                  formula = bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, ndt ~ 1)),
+    custom = list(model = rdm("rt", "label", version = "custom"),
+                  formula = bmf(correct ~ 1, lure ~ 1, gap ~ 1, ndt ~ 1))
+  )
+
+  # the range is written out for each fastest response, not computed from it
+  expected <- list(`0.03` = c(0.012, 0.018), `0.5` = c(0.2, 0.3))
+  for (version in names(cases)) {
+    for (fastest in names(expected)) {
+      data <- rdm_fast_data(as.numeric(fastest))
+      # check_data() warns about responses below 0.1 s
+      init <- suppressWarnings(configured_initfun(cases[[version]]$model, cases[[version]]$formula, data))
+      ndt <- exp(replicate(500, init()$Intercept_ndt))
+      bounds <- expected[[fastest]]
+      label <- paste(version, "fastest", fastest)
+      expect_gte(min(ndt), bounds[1] - 1e-9, label = label)
+      expect_lte(max(ndt), bounds[2] + 1e-9, label = label)
+      # the draws cover the range instead of sitting on one value
+      expect_lt(min(ndt), bounds[1] + 0.05 * diff(bounds), label = label)
+      expect_gt(max(ndt), bounds[2] - 0.05 * diff(bounds), label = label)
+    }
+  }
+})
+
+# -----------------------------------------------------------------------------
+# simulate_data()
+# -----------------------------------------------------------------------------
+
+# Two parameter sets far apart, placed on random rows: a near threshold with no
+# start range and drifts that favour the first accumulator, and a far threshold
+# with a wide start range that favours the others. ndt is the same, so a draw
+# paired with the other row's threshold or start range crosses 0.8 s, and one
+# paired with the other row's drifts picks the other accumulator. Shares at
+# 2e4 rows: 0.95-0.98 and 0.02-0.03 for the first accumulator, RTs 99 % apart
+test_that("simulate_data() of rdm draws each row from that row's parameters", {
+  withr::local_seed(502)
+  n <- 2000
+  near <- sample(rep(c(TRUE, FALSE), n / 2))
+  design <- data.frame(row = seq_len(n), cond = ifelse(near, "a", "b"))
+  shared <- list(gap = ifelse(near, 1, 3), sp = ifelse(near, 1e-6, 1), ndt = 0.2)
+  cases <- list(
+    simple = list(model = rdm("rt", "response", n_choices = 3),
+                  pars = list(driftc = ifelse(near, 6, 0.3), drifte = ifelse(near, 0.3, 2)),
+                  first = 1L),
+    custom = list(model = rdm("rt", "label", version = "custom"),
+                  pars = list(correct = ifelse(near, 6, 0.3), lure = ifelse(near, 0.3, 2)),
+                  formula = bmf(correct ~ 1, lure ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1),
+                  first = "correct")
+  )
+
+  for (version in names(cases)) {
+    case <- cases[[version]]
+    data <- simulate_data(case$model, c(case$pars, shared), design = design, scale = "native",
+                          formula = case$formula)
+    response <- data[[case$model$resp_vars$response]]
+
+    expect_identical(nrow(data), 2000L, label = version)
+    expect_identical(data[c("row", "cond")], design, label = version)
+    expect_gt(mean(data$rt[near] < 0.8), 0.95, label = version)
+    expect_gt(mean(data$rt[!near] > 0.8), 0.95, label = version)
+    expect_gt(mean(response[near] == case$first), 0.9, label = version)
+    expect_lt(mean(response[!near] == case$first), 0.07, label = version)
+  }
+})
+
+test_that("simulate_data() of rdm refuses a threshold of zero", {
+  expect_error(
+    simulate_data(rdm("rt", "response", n_choices = 2), list(driftc = 2, drifte = 1, gap = c(1, 0), ndt = 0.2),
+                  design = data.frame(id = 1:2), scale = "native"),
+    "gap (threshold gap) must be positive.", fixed = TRUE
+  )
 })
