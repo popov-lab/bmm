@@ -94,6 +94,18 @@
 #'   all five summaries from trial-level data and does this with its `target`
 #'   argument.
 #'
+#' @section Nearly constant reaction times: A row whose reaction times barely
+#'   vary is read by the model as decisions of a few milliseconds, so its mean
+#'   reaction time fixes that row's non-decision time almost exactly. With a
+#'   random effect on `ndt`, the sampler can then run at the maximum treedepth
+#'   and fail to converge; at a standard deviation of about 1% of the mean it
+#'   ran at the maximum treedepth in every fit we simulated. `bmm()` warns when the standard deviation of the
+#'   reaction times is below 5% of their mean, a limit that grows beyond 200
+#'   trials to 8% at 512 trials, because more trials fix the non-decision
+#'   time more tightly; summaries of fewer than 30 trials are not checked.
+#'   The published ranges of the EZ-CDM parameters imply 13% or more, so
+#'   check such rows for errors in the summaries first.
+#'
 #' @param mean_angle The name of the variable coding the circular mean of the
 #'   response angles (in radians) in the data. Circular means coded on
 #'   \[0, \eqn{2\pi}) are wrapped to \[\eqn{-\pi}, \eqn{\pi}), the range of the
@@ -266,6 +278,9 @@ check_data.ezcdm <- function(model, data, formula) {
 
   check_rt_summary_vars(data, resp_vars$mean_rt, resp_vars$var_rt)
   check_n_trials_var(data, model$other_vars$n_trials)
+
+  check_near_constant_rt(data, resp_vars$mean_rt, resp_vars$var_rt,
+                         n = data[[model$other_vars$n_trials]], help = "ezcdm")
 
   NextMethod("check_data")
 }

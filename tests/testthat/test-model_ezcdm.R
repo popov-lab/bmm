@@ -120,6 +120,78 @@ test_that("ezcdm check_data accepts valid data", {
   expect_silent(check_data(ezcdm_test_model(), valid_data, ezcdm_test_formula))
 })
 
+# mean RT 0.5 s throughout, so var_rt 4e-04 is an SD of 4% of the mean
+ezcdm_rt_data <- function(var_rt, n_trials) {
+  ezcdm_valid_data(
+    mean_angle = rep(0.1, length(var_rt)), var_angle = rep(0.2, length(var_rt)),
+    mean_rt = rep(0.5, length(var_rt)), var_rt = var_rt, n_trials = n_trials
+  )
+}
+
+test_that("ezcdm check_data warns about rows with nearly constant reaction times", {
+  data <- ezcdm_rt_data(var_rt = c(0.02, 4e-04, 0.00050625), n_trials = c(100, 100, 100))
+  expect_warning(
+    out <- check_data(ezcdm_test_model(), data, ezcdm_test_formula),
+    "In 2 row\\(s\\) \\(2, 3\\), the standard deviation of the reaction times"
+  )
+  expect_identical(out[c("mean_rt", "var_rt", "n_trials")], data[c("mean_rt", "var_rt", "n_trials")])
+})
+
+test_that("ezcdm check_data is silent just above the near-constant RT limit", {
+  # SD 5.2% of the mean, against a limit of 5% at 100 trials
+  expect_silent(check_data(ezcdm_test_model(), ezcdm_rt_data(0.000676, 100), ezcdm_test_formula))
+})
+
+test_that("ezcdm check_data raises the near-constant RT limit with the number of trials, up to 8%", {
+  # SD 5.5% of the mean: below the limit at 300 trials (6.1%), above it at 100 (5%)
+  expect_warning(
+    check_data(ezcdm_test_model(), ezcdm_rt_data(c(0.00075625, 0.00075625), c(100, 300)), ezcdm_test_formula),
+    "In 1 row\\(s\\) \\(2\\)"
+  )
+  # at 3000 trials the limit stops at 8%: an SD of 7.5% warns, one of 8.5% does not
+  expect_warning(
+    check_data(ezcdm_test_model(), ezcdm_rt_data(0.00140625, 3000), ezcdm_test_formula),
+    "In 1 row\\(s\\) \\(1\\)"
+  )
+  expect_silent(check_data(ezcdm_test_model(), ezcdm_rt_data(0.00180625, 3000), ezcdm_test_formula))
+})
+
+test_that("ezcdm check_data reaches the 8% limit at 512 trials", {
+  # SD 7.5% of the mean: limit 8% at 512 trials, 7.07% at 400
+  expect_warning(
+    check_data(ezcdm_test_model(), ezcdm_rt_data(0.00140625, 512), ezcdm_test_formula),
+    "In 1 row\\(s\\) \\(1\\)"
+  )
+  expect_silent(check_data(ezcdm_test_model(), ezcdm_rt_data(0.00140625, 400), ezcdm_test_formula))
+})
+
+test_that("ezcdm check_data leaves rows with a missing RT summary out of the near-constant count", {
+  expect_warning(
+    check_data(ezcdm_test_model(), ezcdm_rt_data(c(NA, 4e-04), c(100, 100)), ezcdm_test_formula),
+    "In 1 row\\(s\\) \\(2\\)"
+  )
+})
+
+test_that("ezcdm check_data does not check rows of fewer than 30 trials", {
+  expect_silent(check_data(ezcdm_test_model(), ezcdm_rt_data(4e-04, 29), ezcdm_test_formula))
+  expect_warning(
+    check_data(ezcdm_test_model(), ezcdm_rt_data(4e-04, 30), ezcdm_test_formula),
+    "In 1 row\\(s\\) \\(1\\)"
+  )
+})
+
+test_that("ezcdm check_data warns about near-constant RTs whatever the formula, and says when it matters", {
+  data <- ezcdm_rt_data(var_rt = c(0.02, 4e-04), n_trials = c(100, 100))
+  data$id <- c(1, 2)
+  hierarchical <- bmf(drift ~ 1, bound ~ 1, ndt ~ 1 + (1 | id))
+  for (formula in list(ezcdm_test_formula, hierarchical)) {
+    expect_warning(
+      check_data(ezcdm_test_model(), data, formula),
+      "random effect on ndt.*may.*maximum treedepth"
+    )
+  }
+})
+
 test_that("ezcdm check_data warns when mean_angle looks like degrees", {
   expect_warning(
     check_data(ezcdm_test_model(), ezcdm_valid_data(mean_angle = c(7, 0.1)), ezcdm_test_formula),
@@ -170,7 +242,7 @@ test_that("ezcdm check_data rejects invalid summary statistics", {
 
 test_that("ezcdm check_data warns when mean_rt looks like milliseconds", {
   expect_warning(
-    check_data(ezcdm_test_model(), ezcdm_valid_data(mean_rt = c(500, 600)), ezcdm_test_formula),
+    check_data(ezcdm_test_model(), ezcdm_valid_data(mean_rt = c(500, 600), var_rt = c(20000, 30000)), ezcdm_test_formula),
     "milliseconds"
   )
 })

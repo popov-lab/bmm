@@ -157,6 +157,20 @@ all five summaries from trial-level data and does this with its \code{target}
 argument.
 }
 }
+\section{Nearly constant reaction times}{
+ A row whose reaction times barely
+vary is read by the model as decisions of a few milliseconds, so its mean
+reaction time fixes that row's non-decision time almost exactly. With a
+random effect on \code{ndt}, the sampler can then run at the maximum treedepth
+and fail to converge; at a standard deviation of about 1\% of the mean it
+ran at the maximum treedepth in every fit we simulated. \code{bmm()} warns when the standard deviation of the
+reaction times is below 5\% of their mean, a limit that grows beyond 200
+trials to 8\% at 512 trials, because more trials fix the non-decision
+time more tightly; summaries of fewer than 30 trials are not checked.
+The published ranges of the EZ-CDM parameters imply 13\% or more, so
+check such rows for errors in the summaries first.
+}
+
 \examples{
 \dontrun{
 # simulate summary statistics for 20 subjects whose drift rate and boundary

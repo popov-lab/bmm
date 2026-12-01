@@ -178,6 +178,36 @@ check_rt_summary_vars <- function(data, mean_rt, var_rt, used = TRUE) {
   )
 }
 
+# A summary whose SD is a few percent of its mean implies decisions of a few
+# milliseconds, so its mean RT fixes its ndt; with ndt as intercept plus
+# subject offset the two then move only along a narrow ridge. The mean of more
+# trials fixes ndt more tightly, so the limit grows with sqrt(n). It stops at
+# 8%: a cap of 10% flagged almost a quarter of 20-row data sets simulated from
+# ordinary parameter values at 800+ trials. Below 30 trials, where the limit
+# was not measured, the sample variance is too noisy to tell such a summary
+# from chance, as at an ezdm 4par error boundary of a few responses. `n` is the
+# number of trials behind each summary, `help` the model's help topic. Unused
+# ezdm 4par boundaries may already hold the -1 placeholder, hence pmax().
+check_near_constant_rt <- function(data, mean_rt, var_rt, n, help, used = TRUE) {
+  near_constant <- which(rowSums(
+    sqrt(pmax(as.matrix(data[var_rt]), 0)) / as.matrix(data[mean_rt]) <
+      pmin(0.08, pmax(0.05, 0.05 * sqrt(n / 200))) & n >= 30 & used %in% TRUE,
+    na.rm = TRUE
+  ) > 0)
+  warnif(
+    length(near_constant) > 0,
+    "In {length(near_constant)} row(s) ({toString(utils::head(near_constant, 10))}\\
+    {if (length(near_constant) > 10) ', ...' else ''}), the standard deviation of the \\
+    reaction times is very small relative to their mean (below 5% of the mean, \\
+    more beyond 200 trials, up to 8% from 512; summaries of fewer than 30 trials \\
+    are not checked). The model reads such a row \\
+    as decisions of a few milliseconds and fixes its non-decision time almost \\
+    exactly. With a random effect on ndt, e.g. ndt ~ 1 + (1 | id), the sampler may \\
+    then run at the maximum treedepth and not converge. Check these rows for errors \\
+    in the reaction time summaries; see 'Nearly constant reaction times' in ?{help}."
+  )
+}
+
 # Non-integer n_trials is an error rather than a warning because brms's
 # trials() term rejects it one step later with a message that names no column.
 check_n_trials_var <- function(data, n_trials) {
