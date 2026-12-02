@@ -315,7 +315,7 @@ sdm_stancode_md5 <- function(formula, ...) {
 
 test_that("the default sdm() cell writes the Stan code it wrote before activation and scaling", {
   skip_on_cran()
-  skip_if_not(packageVersion("brms") == "2.23.0", "hashes pinned with brms 2.23.0")
+  skip_if_not(packageVersion("brms") == "2.24.0", "hashes pinned with brms 2.24.0")
 
   intercept <- bmf(c ~ 1, kappa ~ 1)
   hierarchical <- bmf(c ~ set_size + (1 | ID), kappa ~ set_size + (1 | ID))
