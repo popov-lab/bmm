@@ -606,6 +606,20 @@ test_that("dtcc(motor_sd) is a pmf, the convolution of the noise-free pmf, and t
   expect_true(all(r[c(1, 3)] > -pi & r[c(1, 3)] <= pi))
 })
 
+test_that("rtcc(motor_sd) adds the motor noise when each row has its own d", {
+  skip_on_cran()
+  withr::local_seed(5)
+  f <- corr_similarity()
+  n <- 1e5
+  # dtcc(motor_sd = deg2rad(3)) at d = 2 summed over the distance classes 0,
+  # 1-2, 3-5, 6-10, 11-20, 21-45, 46-90 and 91-180 options (#566, 2026-12-01);
+  # without motor noise the first class holds 0.0707
+  p <- c(0.0481486, 0.1839899, 0.2190107, 0.2060990, 0.1476821, 0.0812640, 0.0454355, 0.0683701)
+  r <- rtcc(n, 2 + (seq_len(n) - 1) * 1e-11, f, motor_sd = deg2rad(3))
+  observed <- table(cut(abs(round(r * 180 / pi)), c(-1, 0, 2, 5, 10, 20, 45, 90, 180)))
+  expect_gt(stats::chisq.test(observed, p = p, rescale.p = TRUE)$p.value, 0.001)
+})
+
 test_that("rtcc(correlation) draws from the distribution of the correlated table", {
   skip_on_cran()
   withr::local_seed(5)

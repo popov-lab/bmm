@@ -1430,8 +1430,20 @@ log_lik_tcc_options <- function(i, prep) {
   .tcc_options_logp_draws(prep, i, offsets)[, match(y, offsets)]
 }
 
+# Under normal noise the table costs a quadrature per draw (0.1 s a row with 16
+# options at 1,000 draws) and pays only for rows sharing draws and options, so
+# a row repeating neither the table's key nor the last row's is simulated (#566)
 posterior_predict_tcc_options <- function(i, prep, ...) {
   offsets <- .tcc_prep_options(prep, i)
+  noise <- c("gaussian", "gumbel")[prep$data$tcc_noise]
+  d <- brms::get_dpar(prep, "d", i = i)
+  f <- as.numeric(prep$data$tcc_similarity)[abs(offsets) + 1]
+  key <- list(d, f, noise)
+  if (noise == "gaussian" && !identical(.tcc_cache$options_key, key) &&
+        !identical(.tcc_cache$options_last, key)) {
+    .tcc_cache$options_last <- key
+    return(as.integer(.tcc_roffsets(d, offsets, f, noise, function(value) .tcc_set_logp(value, f, noise))))
+  }
   .tcc_draw_from_set(.tcc_options_logp_draws(prep, i, offsets), offsets)
 }
 

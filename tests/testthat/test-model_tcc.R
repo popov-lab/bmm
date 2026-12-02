@@ -214,6 +214,47 @@ test_that("rtcc() matches the argmax of independent Gaussian memory-match signal
   expect_gt(stats::chisq.test(counts)$p.value, 0.001)
 })
 
+test_that("rtcc() draws the probabilities of dtcc() whether d recurs or each row has its own", {
+  skip_on_cran()
+  withr::local_seed(1214)
+  f <- tcc_test_similarity(360)
+  # dtcc() at d = 2 summed over the distance classes 0, 1-2, 3-5, 6-10,
+  # 11-20, 21-45, 46-90 and 91-180 options (#566, 2026-12-01)
+  p <- c(0.0707475, 0.2149961, 0.2074719, 0.1813110, 0.1338323, 0.0780659, 0.0452188, 0.0683565)
+  n <- 1e5
+  # one d for all rows, and 1e5 distinct values within 1e-6 of 2, none of
+  # which recurs
+  for (d in list(2, 2 + (seq_len(n) - 1) * 1e-11)) {
+    dist <- abs(round(rtcc(n, d = d, similarity = f) * 180 / pi))
+    observed <- table(cut(dist, c(-1, 0, 2, 5, 10, 20, 45, 90, 180)))
+    expect_gt(stats::chisq.test(observed, p = p, rescale.p = TRUE)$p.value, 0.001,
+              label = paste(length(d), "value(s) of d"))
+  }
+})
+
+test_that("each row of rtcc() is drawn at its own d, whether d recurs, does not, or both in one call", {
+  # a pooled test cannot see a draw paired with another row's d; two well
+  # separated d can, placed at random: strictly alternating rows hid draws
+  # reversed within a block of odd length (#566, mutation check)
+  withr::local_seed(1215)
+  f <- tcc_test_similarity(360)
+  n <- 10000
+  low <- stats::runif(n) < 0.5
+  # E|x| in degrees under dtcc() at d = 0.3 and d = 6
+  expected <- c(82.11968, 1.960853)
+  # a jitter makes every row's d distinct; the last call mixes a recurring
+  # d = 0.3 with distinct values near 6
+  for (jitter in list(c(0, 0), c(1e-9, 1e-9), c(0, 1e-9))) {
+    d <- ifelse(low, 0.3, 6) + (seq_len(n) - 1) * ifelse(low, jitter[1], jitter[2])
+    err <- abs(rtcc(n, d = d, similarity = f)) * 180 / pi
+    groups <- list(err[low], err[!low])
+    for (k in 1:2) {
+      expect_lt(abs(mean(groups[[k]]) - expected[k]), 5 * stats::sd(groups[[k]]) / sqrt(length(groups[[k]])),
+                label = paste("jitter", toString(jitter), "d", c(0.3, 6)[k]))
+    }
+  }
+})
+
 ############################################################################# !
 # CONFIGURE_MODEL AND STAN CODE                                          ####
 ############################################################################# !

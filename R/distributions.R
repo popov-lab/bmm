@@ -5355,17 +5355,13 @@ rtcc <- function(n, d, similarity, n_options = 360, noise = c("gaussian", "gumbe
   } else {
     .tcc_dist_options(n_options, options)
   }
+  f <- similarity[abs(offsets) + 1]
   logp <- if (is.null(options)) {
     function(value) .tcc_noise_logp(noise)(value, similarity)[abs(offsets) + 1]
   } else {
-    function(value) .tcc_set_logp(value, similarity[abs(offsets) + 1], noise)
+    function(value) .tcc_set_logp(value, f, noise)
   }
-  out <- rep(NA_real_, n)
-  for (value in unique(d[!is.na(d)])) {
-    rows <- which(d == value)
-    prob <- exp(logp(value))
-    out[rows] <- offsets[sample.int(length(offsets), length(rows), replace = TRUE, prob = prob)]
-  }
+  out <- .tcc_roffsets(d, offsets, f, noise, logp)
   if (sd_steps > 0) {
     out <- .tcc_rmotor(out, sd_steps, n_options)
   }
@@ -5374,6 +5370,41 @@ rtcc <- function(n, d, similarity, n_options = 360, noise = c("gaussian", "gumbe
 
 .tcc_noise_logp <- function(noise) {
   if (noise == "gumbel") .tcc_gumbel_logp else .tcc_logp
+}
+
+# Under normal noise one quadrature over the options costs as much as about
+# 90-130 simulated draws on the wheel (180 to 720 options) and several hundred
+# over an offered set; the closed Gumbel form costs one or two (#566, 2026-12)
+.tcc_sim_below <- 100L
+
+# Signed offsets among `offsets` (similarities f), one per element of d, NA
+# where d is NA: under normal noise the rows of a d recurring fewer than
+# .tcc_sim_below times are simulated, the rest drawn from logp(value)
+.tcc_roffsets <- function(d, offsets, f, noise, logp) {
+  values <- unique(d[!is.na(d)])
+  value_of <- match(d, values)
+  simulate <- !is.na(value_of) & noise == "gaussian" &
+    tabulate(value_of, length(values))[value_of] < .tcc_sim_below
+  out <- rep(NA_real_, length(d))
+  out[simulate] <- .tcc_rsim(d[simulate], offsets, f)
+  tabled <- which(!simulate & !is.na(value_of))
+  for (rows in split(tabled, value_of[tabled])) {
+    out[rows] <- offsets[sample.int(length(offsets), length(rows), replace = TRUE,
+                                    prob = exp(logp(d[rows[1]])))]
+  }
+  out
+}
+
+# The TCC under normal noise as it generates a response: each option's signal
+# d f + N(0, 1), the largest reported; blocks of about 2e6 normals
+.tcc_rsim <- function(d, offsets, f) {
+  m <- length(f)
+  out <- numeric(length(d))
+  for (idx in split(seq_along(d), ceiling(seq_along(d) / max(1, floor(2e6 / m))))) {
+    out[idx] <- offsets[max.col(matrix(stats::rnorm(length(idx) * m), length(idx)) + outer(d[idx], f),
+                                ties.method = "first")]
+  }
+  out
 }
 
 # log P by distance with motor noise: the pmf of each option convolved with
