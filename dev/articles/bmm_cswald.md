@@ -410,7 +410,7 @@ summary(fit)
 #> Loading required namespace: rstan
 #> Warning: There were 12 divergent transitions after warmup. Increasing
 #> adapt_delta above 0.9 may help. See
-#> http://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
 ```
 
 ``` fansi

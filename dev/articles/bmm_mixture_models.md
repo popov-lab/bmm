@@ -234,7 +234,7 @@ We can now inspect the model fit:
 
 ``` r
 summary(fit)
-Warning: There were 1 divergent transitions after warmup. Increasing adapt_delta above 0.8 may help. See http://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+Warning: There were 1 divergent transitions after warmup. Increasing adapt_delta above 0.8 may help. See https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
 ```
 
 ``` fansi

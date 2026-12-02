@@ -303,7 +303,7 @@ contains the `brmsformula` that is created by `bmm`.
 ``` r
 
 summary(bmmfit, backend = "brms")
-#> Warning: There were 1 divergent transitions after warmup. Increasing adapt_delta above 0.8 may help. See http://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> Warning: There were 1 divergent transitions after warmup. Increasing adapt_delta above 0.8 may help. See https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
 #>  Family: mixture(von_mises, von_mises) 
 #>   Links: mu1 = tan_half; mu2 = tan_half; kappa2 = log; kappa1 = log; theta1 = identity 
 #> Formula: error ~ 1 
@@ -353,7 +353,7 @@ Compare this with the default summary method for `bmmfit` objects:
 
 ``` r
 summary(bmmfit)
-Warning: There were 1 divergent transitions after warmup. Increasing adapt_delta above 0.8 may help. See http://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+Warning: There were 1 divergent transitions after warmup. Increasing adapt_delta above 0.8 may help. See https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
 ```
 
 ``` fansi
