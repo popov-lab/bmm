@@ -151,23 +151,20 @@ bmm model.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   // log of the numerator of the SDM likelihood, summed over all observations</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   // numerator of the SDM log likelihood less the peak, which the normalising term leaves out as well</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   real sdm_simple_lpdf(vector y, vector mu, vector c, vector kappa) {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     int N = size(y);</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     vector[N] num = exp(fma(kappa,cos(y-mu)-1,c)) ;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     real out = dot_product(num, sqrt(kappa));</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     out *= inv(sqrt2()) * inv_sqrt(pi());</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     return(out);</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     return dot_product(exp(c) .* sqrt(kappa), expm1(-2 * kappa .* square(sin(0.5 * (y - mu)))))</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            * inv(sqrt2()) * inv_sqrt(pi());</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   // normalising term of the SDM log likelihood for one combination of c and kappa</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   // normalising term of the SDM log likelihood plus the peak, for one combination of c and kappa</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   real sdm_simple_ldenom(real c, real kappa, data vector gl_x, data vector gl_w,</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          data vector wide_cosm1, data vector wide_w) {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     int n_nodes = num_elements(gl_x);</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     real log_peak = c + 0.5 * log(kappa / (2 * pi()));</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     real peak = exp(log_peak);</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     if (kappa * (peak + 1) &lt;= 4000) {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>       return log(pi()) - peak - log(dot_product(wide_w, exp(peak * expm1(kappa * wide_cosm1))));</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       return log(pi()) - log(dot_product(wide_w, exp(peak * expm1(kappa * wide_cosm1))));</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     real w = fmin(pi(), sqrt(2 * fmax(log_peak, 1) / kappa));</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     real s = exp(-0.5 * (log_peak + log(kappa)));</span>
@@ -186,7 +183,7 @@ bmm model.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         log_int = log_sum_exp(log_int, log(half) + d_max + log(dot_product(gl_w, exp(d - d_max))));</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     return log(pi()) - peak - log_int;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     return log(pi()) - log_int;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   // normalising term summed over runs of observations that share c and kappa</span>

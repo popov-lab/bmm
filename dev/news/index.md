@@ -469,6 +469,16 @@
   with “non-finite function value” for large `c` and `kappa`
   (`dsdm(0, 0, 150, 200)`). It now returns the density there
   ([\#558](https://github.com/popov-lab/bmm/issues/558)).
+- [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) fits,
+  [`log_lik()`](https://mc-stan.org/rstantools/reference/log_lik.html)
+  and [`loo()`](https://mc-stan.org/loo/reference/loo.html) lost
+  precision in the likelihood where `c` is very large and `kappa` small,
+  a region where a larger `c` with a smaller `kappa` fits the data about
+  as well. Chains that wandered there could get stuck. The likelihood is
+  now accurate there too. Refit
+  [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) models whose
+  chains got stuck at very large `c`
+  ([\#751](https://github.com/popov-lab/bmm/issues/751)).
 - [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html),
   [`posterior_epred()`](https://mc-stan.org/rstantools/reference/posterior_epred.html),
   [`log_lik()`](https://mc-stan.org/rstantools/reference/log_lik.html),
