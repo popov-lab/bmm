@@ -1190,7 +1190,7 @@ test_that("lba accepts categories named like the likelihood's former locals", {
   }
   code <- .lba_stan_code("lba_normal_custom", c("b", "A", "t"), "normal")
   expect_match(code, "real lba_thr = gap[lba_i] + sp[lba_i];", fixed = TRUE)
-  expect_match(code, "lba_drift[1] = b[lba_i];", fixed = TRUE)
+  expect_match(code, "lba_normal_single_lpdf(lba_dt | b[lba_i], lba_thr, sp[lba_i], s[lba_i])", fixed = TRUE)
   expect_no_match(code, "real b =", fixed = TRUE)
 })
 
