@@ -1,5 +1,5 @@
 # Transcriptions of the CURRENT inst/stan_chunks/lba_*_functions.stan algebra,
-# written independently of R/distributions.R's .lba_*_lpdf()/.lba_*_lsurv()
+# written independently of R/distributions-lba.R's .lba_*_lpdf()/.lba_*_lsurv()
 # twins so that a bug shared by both (e.g. in the derivation itself) is not
 # hidden by comparing a function against itself. .ref_lba_simple_loglik()
 # below is the production reference (.dlba_single()/.plba_single()).
@@ -69,25 +69,92 @@
   log_dphi
 }
 
+.stan_lba_normal_M_lin <- function(z_lo, z_hi, u_lo, s) {
+  sum_z <- z_lo + z_hi
+  dz <- z_hi - z_lo
+  dPhi <- if (sum_z >= 0) {
+    stats::pnorm(z_lo, lower.tail = FALSE) - stats::pnorm(z_hi, lower.tail = FALSE)
+  } else {
+    stats::pnorm(z_hi) - stats::pnorm(z_lo)
+  }
+  dphi <- if (sum_z >= 0) {
+    -stats::dnorm(z_lo) * expm1(-0.5 * dz * sum_z)
+  } else {
+    stats::dnorm(z_hi) * expm1(0.5 * dz * sum_z)
+  }
+  u_lo * dPhi + s * (dphi - z_lo * dPhi)
+}
+
+.stan_lba_normal_log_M_series <- function(z_m, h, u_m, s, r) {
+  h2 <- h^2
+  he <- numeric(9)
+  he[1] <- z_m
+  he[2] <- z_m^2 - 1
+  for (n in 3:9) he[n] <- z_m * he[n - 1] - (n - 1) * he[n - 2]
+  bracket <- if (r < 8e-3) {
+    u_m * (1 + h2 * (he[2] / 6 + h2 * he[4] / 120)) -
+      s * h2 * (he[1] / 3 + h2 * (he[3] / 30 + h2 * he[5] / 840))
+  } else {
+    even <- 1 + h2 * (he[2] / 6 + h2 * (he[4] / 120 + h2 * (he[6] / 5040 + h2 * he[8] / 362880)))
+    odd <- he[1] / 3 + h2 * (he[3] / 30 + h2 * (he[5] / 840 + h2 * (he[7] / 45360 + h2 * he[9] / 3991680)))
+    u_m * even - s * h2 * odd
+  }
+  if (bracket <= 0) return(.stan_lba_log_floor())
+  stats::dnorm(z_m, log = TRUE) + log(bracket)
+}
+
 .stan_lba_normal_single_lpdf <- function(t, v, b, A, s) {
-  .stan_lba_normal_log_M(t, v, b, A, s) - log(A) - stats::pnorm(v / s, log.p = TRUE)
+  delta <- A / (t * s)
+  log_trunc <- stats::pnorm(v / s, log.p = TRUE)
+  log_space <- function() .stan_lba_normal_log_M(t, v, b, A, s) - log(A) - log_trunc
+  series <- function() {
+    u_m <- (b - 0.5 * A) / t
+    z_m <- (u_m - v) / s
+    r <- delta * (abs(z_m) + 3)
+    if (r >= 0.3) return(NULL)
+    .stan_lba_normal_log_M_series(z_m, 0.5 * delta, u_m, s, r) - log(t * s) - log_trunc
+  }
+  if (delta < 1e-4) return(log_space())
+  u_lo <- (b - A) / t
+  z_lo <- (u_lo - v) / s
+  z_hi <- (b / t - v) / s
+  if (delta < 2 / 4001) {
+    out <- series()
+    if (!is.null(out)) return(out)
+  } else if (delta < 0.1) {
+    w <- 2000 * delta - 1
+    if (z_lo > w || z_hi < -w) {
+      out <- series()
+      if (!is.null(out)) return(out)
+    }
+  }
+  M <- .stan_lba_normal_M_lin(z_lo, z_hi, u_lo, s)
+  if (M > 1e-280) return(log(M) - log(A) - log_trunc)
+  log_space()
 }
 
 .stan_lba_normal_single_lccdf <- function(t, v, b, A, s) {
   z_lo <- ((b - A) / t - v) / s
   z_hi <- (b / t - v) / s
   delta <- A / (t * s)
-  log_denom <- stats::pnorm(v / s, log.p = TRUE)
-  if (delta < 1e-4) {
-    z_m <- 0.5 * (z_lo + z_hi)
-    corr <- delta^2 / 24 * z_m * stats::dnorm(z_m)
-    num <- (if (v >= 0) stats::pnorm(z_m) + expm1(log_denom) else exp(log_denom) - stats::pnorm(-z_m)) - corr
-  } else if (v >= 0) {
-    num <- (.stan_lba_normal_g(z_hi) - .stan_lba_normal_g(z_lo)) / delta + expm1(log_denom)
-  } else {
-    num <- exp(log_denom) - (.stan_lba_normal_h(z_hi) - .stan_lba_normal_h(z_lo)) / delta
+  z_m <- 0.5 * (z_lo + z_hi)
+  corr <- delta^2 / 24 * z_m * stats::dnorm(z_m)
+  if (v >= 0) {
+    q <- stats::pnorm(v / s, lower.tail = FALSE)
+    num <- if (delta < 1e-4) {
+      stats::pnorm(z_m) - q - corr
+    } else {
+      (.stan_lba_normal_g(z_hi) - .stan_lba_normal_g(z_lo)) / delta - q
+    }
+    return(.stan_lba_log_clip(num) - log1p(-q))
   }
-  .stan_lba_log_clip(num) - log_denom
+  log_pos <- stats::pnorm(v / s, log.p = TRUE)
+  num <- if (delta < 1e-4) {
+    exp(log_pos) - stats::pnorm(-z_m) - corr
+  } else {
+    exp(log_pos) - (.stan_lba_normal_h(z_hi) - .stan_lba_normal_h(z_lo)) / delta
+  }
+  .stan_lba_log_clip(num) - log_pos
 }
 
 .stan_lba_gamma_log_dF <- function(lo, hi, alpha, beta) {
@@ -312,6 +379,21 @@ test_that("normal LBA Stan algebra stays close to the exact reference", {
   expect_true(all(is.finite(acc$stan_mirror)))
   expect_lt(acc$median, 1e-8)
   expect_lt(acc$p95, 1e-6)
+})
+
+# One point per branch of the normal lpdf against its closed form
+# (.lba_normal_branch_points): the grid above never leaves the linear path, and
+# before the series the R twin was off by 1.1e-7 and 5.9e-9 at the two series
+# points
+test_that("normal LBA lpdf of the R twin and the transcription match a closed form on every branch", {
+  p <- .lba_normal_branch_points
+  b <- p$A + p$gap
+  r_twin <- .lba_lpdf_single(p$t, p$v, b, p$A, 1, "normal")
+  stan_mirror <- mapply(.stan_lba_normal_single_lpdf, p$t, p$v, b, p$A, 1)
+  for (i in seq_len(nrow(p))) {
+    expect_lt(abs(r_twin[i] - p$ref_lpdf[i]), p$tol[i], label = paste("R twin,", p$branch[i]))
+    expect_lt(abs(stan_mirror[i] - p$ref_lpdf[i]), p$tol[i], label = paste("transcription,", p$branch[i]))
+  }
 })
 
 test_that("gamma LBA Stan algebra matches the exact reference", {

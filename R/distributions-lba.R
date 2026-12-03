@@ -302,9 +302,10 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # (S - q) / Phi(v/s). Both Phi differences vanish with delta and both phi
 # differences vanish with delta (z_lo + z_hi); the sum for M can also be a
 # difference of two terms of the same size (v < 0, or v > 0 with the interval
-# left of v). Every piece is therefore assembled in log space from a signed
-# term, or by the midpoint rule below delta = 1e-4, where the direct form has
-# lost four digits and the expansion has ~1e-12 left. In the midpoint branch
+# left of v). .lba_normal_log_M() therefore assembles every piece in log space
+# from a signed term, or by the midpoint rule below delta = 1e-4, where the
+# direct form has lost four digits and the expansion has ~1e-12 left; the
+# density uses it where the forms below do not apply. In the midpoint branch
 # u_m = v + s z_m is the midpoint of (lo, hi), written without the
 # cancellation of v + s z_m. phi(near) - phi(far) = phi(near) (1 - exp(-x));
 # the term is exactly zero when z_lo = -z_hi. With v < 0, z_lo > 0, so the
@@ -346,8 +347,101 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   out
 }
 
+# The density takes M from one of three forms (twins of lba_normal_M_lin,
+# lba_normal_log_M_series and lba_normal_single_lpdf; the Stan lines carry no
+# derivation):
+#
+# * Linear path. With u_lo = (b - A) / t >= 0,
+#     M = int_{z_lo}^{z_hi} (u_lo + s (z - z_lo)) phi(z) dz = u_lo dPhi + s (dphi - z_lo dPhi),
+#   two non-negative terms, so no signed terms cancel. dPhi comes from the
+#   tail away from 1, dphi = phi(z_lo) - phi(z_hi) through expm1 from the
+#   nearer end over the same rounded interval. Its rounding error grows as the
+#   interval narrows against its distance from zero, 1.5 to
+#   2 eps (|z| + 1)^2 / delta^2 with |z| the distance of (z_lo, z_hi) from 0,
+#   so the series takes over where |z| + 1 > 2000 delta: at C = 2000 that
+#   envelope is 1.3e-9 to 1.8e-9, a factor 7 inside a 1e-8 tolerance. Where
+#   the series does not converge fast enough (r >= 0.3, below) the linear
+#   path runs beyond that line all the same, with a margin of 1.7 to 1e-8. A
+#   simulation of the rule on 656,039 points with |z_m| <= 37 found none
+#   worse than the log-space form by more than 1e-8 (bmm#349, December 2026).
+# * Series. With u_m = (b - A / 2) / t, h = delta / 2 and the Hermite
+#   expansion of phi(z_m + y),
+#     M = delta phi(z_m) [u_m sum_k He_2k(z_m) h^2k / (2k + 1)!
+#                         - s h^2 sum_k He_2k+1(z_m) h^2k / ((2k + 3) (2k + 1)!)],
+#   whose first two terms are the midpoint rule of .lba_normal_log_M(). The
+#   series returns log(M / delta); log(delta) - log(A) = -log(t s). With
+#   r = delta (|z_m| + 3) and |He_n(z)| <= (|z| + 3)^n for n <= 23, five
+#   terms per sum leave at most (r / 2)^10 / 11! = 1.4e-16 relative for
+#   r < 0.3, and three terms leave (r / 2)^6 / 7! = 8.1e-19 for r < 8e-3. A
+#   two-term tier would need r < 2e-4, which cannot occur: the series is
+#   called only for delta >= 1e-4, so r >= 3e-4.
+# * Log space. .lba_normal_log_M() above, used where delta < 1e-4 (its
+#   midpoint branch; there the values are those of the kernel before the
+#   series, which costs more where every start-point range is that small) and
+#   where the linear M falls to 1e-280, some 28 orders above the smallest
+#   normal double, before its erfc and phi terms reach the subnormal range
+#   and lose relative precision.
+#
+# Branch rule: delta < 1e-4 goes to log space; below delta = 2 / 4001,
+# w = 2000 delta - 1 is negative and the interval (width delta) is narrower
+# than 2 |w|, so every density with r < 0.3 takes the series without the test
+# on z_lo and z_hi; up to delta = 0.1 the series is taken where
+# z_lo > w or z_hi < -w and r < 0.3 (r >= 3 delta, so the series cannot apply
+# from 0.1 on); everything else takes the linear path, then log space.
+
+.lba_normal_M_lin <- function(z_lo, z_hi, u_lo, s) {
+  sum_z <- z_lo + z_hi
+  dz <- z_hi - z_lo
+  upper <- sum_z >= 0
+  dPhi <- ifelse(upper,
+                 stats::pnorm(z_lo, lower.tail = FALSE) - stats::pnorm(z_hi, lower.tail = FALSE),
+                 stats::pnorm(z_hi) - stats::pnorm(z_lo))
+  dphi <- ifelse(upper,
+                 -stats::dnorm(z_lo) * expm1(-0.5 * dz * sum_z),
+                 stats::dnorm(z_hi) * expm1(0.5 * dz * sum_z))
+  u_lo * dPhi + s * (dphi - z_lo * dPhi)
+}
+
+.lba_normal_log_M_series <- function(z_m, h, u_m, s, r) {
+  h2 <- h^2
+  he <- list(z_m, z_m^2 - 1)
+  for (n in 3:9) he[[n]] <- z_m * he[[n - 1]] - (n - 1) * he[[n - 2]]
+  bracket <- ifelse(
+    r < 8e-3,
+    u_m * (1 + h2 * (he[[2]] / 6 + h2 * he[[4]] / 120)) -
+      s * h2 * (he[[1]] / 3 + h2 * (he[[3]] / 30 + h2 * he[[5]] / 840)),
+    u_m * (1 + h2 * (he[[2]] / 6 + h2 * (he[[4]] / 120 + h2 * (he[[6]] / 5040 + h2 * he[[8]] / 362880)))) -
+      s * h2 * (he[[1]] / 3 +
+                  h2 * (he[[3]] / 30 + h2 * (he[[5]] / 840 + h2 * (he[[7]] / 45360 + h2 * he[[9]] / 3991680))))
+  )
+  ifelse(bracket > 0, stats::dnorm(z_m, log = TRUE) + log(pmax(bracket, 1e-300)), .lba_log_floor)
+}
+
 .lba_normal_lpdf <- function(t, v, b, A, s) {
-  .lba_normal_log_M(t, v, b, A, s) - log(A) - stats::pnorm(v / s, log.p = TRUE)
+  delta <- A / (t * s)
+  log_trunc <- stats::pnorm(v / s, log.p = TRUE)
+  u_lo <- (b - A) / t
+  z_lo <- (u_lo - v) / s
+  z_hi <- (b / t - v) / s
+  u_m <- (b - 0.5 * A) / t
+  z_m <- (u_m - v) / s
+  r <- delta * (abs(z_m) + 3)
+  w <- 2000 * delta - 1
+  ok <- !is.na(t)
+  out <- rep(NA_real_, length(t))
+
+  i <- which(ok & delta >= 1e-4 & r < 0.3 & (delta < 2 / 4001 | (delta < 0.1 & (z_lo > w | z_hi < -w))))
+  out[i] <- .lba_normal_log_M_series(z_m[i], 0.5 * delta[i], u_m[i], s[i], r[i]) -
+    log(t[i] * s[i]) - log_trunc[i]
+
+  i <- which(ok & delta >= 1e-4 & is.na(out))
+  M <- .lba_normal_M_lin(z_lo[i], z_hi[i], u_lo[i], s[i])
+  keep <- which(M > 1e-280)
+  out[i[keep]] <- log(M[keep]) - log(A[i[keep]]) - log_trunc[i[keep]]
+
+  i <- which(ok & is.na(out))
+  out[i] <- .lba_normal_log_M(t[i], v[i], b[i], A[i], s[i]) - log(A[i]) - log_trunc[i]
+  out
 }
 
 # S - q is formed in probability space from the exact-gradient Phi(): from the

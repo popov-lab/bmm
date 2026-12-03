@@ -99,3 +99,22 @@ model_cases_lba <- function() {
     )
   )
 }
+
+# One point per branch of the normal-drift lpdf (Stan lba_normal_single_lpdf,
+# R .lba_normal_lpdf()), with s = 1 and b = A + gap, its log density from the
+# closed form at 600 digits (mpmath), and an absolute tolerance. The linear
+# point's own error is 2.6e-10 in Stan (its rounding envelope there is
+# 8.7e-10), hence 1e-9 there; the two series points failed 1e-10 before the
+# series (errors 6.9e-7 and 5.9e-9). At the second five-term point the fourth
+# term of the series is 4.6e-10.
+.lba_normal_branch_points <- data.frame(
+  branch = c("three-term series", "five-term series", "midpoint rule", "linear", "log space",
+             "five-term series, fourth term"),
+  t = c(20, 10, 5, 2, 0.001, 1),
+  v = c(6, 6, 6, 6, 8, 22.50525),
+  A = c(0.003, 0.01, 3e-4, 0.01, 0.001, 0.0105),
+  gap = c(1e-4, 1e-4, 1e-4, 0.001, 0.05, 0.5),
+  ref_lpdf = c(-31.347534086214377, -28.798582301415711, -30.431527994136459,
+               -25.399040912705197, -875.83692042030439, -243.59902305782229),
+  tol = c(1e-10, 1e-10, 1e-10, 1e-9, 1e-10, 1e-10)
+)
