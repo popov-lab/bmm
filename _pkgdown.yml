@@ -38,6 +38,7 @@ reference:
   - contents:
     - "bmm-package"
     - "bmm_models"
+    - "model_spec"
     - "bmm_options"
     - "bmm_setup"
   - title: "Fitting models"
@@ -120,6 +121,7 @@ articles:
     contents:
     - articles/bmm_m3
     - articles/bmm_mpt
+    - articles/bmm_mpt_migration
 
   - title: Signal detection & recognition
     desc: Fitting signal detection models and analysing ROC/AUC
