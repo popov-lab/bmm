@@ -98,7 +98,8 @@
       links = param_links,
       fixed_parameters = list(),
       default_priors = default_priors,
-      init_ranges = init_ranges
+      init_ranges = init_ranges,
+      functions = list(density = "dlikert_cumulative", generator = "rlikert_cumulative")
     ),
     class = c("bmmodel", "likert_cumulative"),
     call = call
