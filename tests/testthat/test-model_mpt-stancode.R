@@ -104,7 +104,7 @@ test_that("models without a simplex group carry no simplex prior functions", {
 # and tests/local/test-golden-stancode.R fails weekly until they are re-recorded.
 # After a brms release, set golden_brms to the new version, run this file under
 # it, read the diff and accept it as above.
-golden_brms <- "2.23.0"
+golden_brms <- "2.24.0"
 
 skip_unless_golden_brms <- function() {
   installed <- as.character(utils::packageVersion("brms"))
