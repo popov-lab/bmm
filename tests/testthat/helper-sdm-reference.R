@@ -1,4 +1,4 @@
-# log Z of an sdm() cell from integrate(), independent of the rules in
+# log Z of an sdm() cell less its peak c*, from integrate(), independent of the rules in
 # R/helpers-sdm.R and the Stan chunks (#558). The integrand is
 # exp(c* expm1(log s(u))), the density over its peak with the subtraction
 # done without cancellation, broken at multiples of the widths of the spike
@@ -9,7 +9,7 @@
 # A panel whose left end times its width is below 1e-20 of the running total
 # is skipped: the integrand falls with u, and integrate() calls a long panel
 # that underflows divergent
-sdm_log_z_integrate <- function(log_cstar, kappa, activation) {
+sdm_log_z_less_peak_integrate <- function(log_cstar, kappa, activation) {
   peak <- exp(log_cstar)
   cuts <- if (activation == "vonmises") {
     width <- sqrt(2 * max(log_cstar, 1) / kappa)
@@ -35,7 +35,13 @@ sdm_log_z_integrate <- function(log_cstar, kappa, activation) {
       rel.tol = 1e-13, abs.tol = .Machine$double.xmin, subdivisions = 5000L
     )$value
   }
-  log(2) + peak + log(total)
+  log(2) + log(total)
+}
+
+# log Z itself, for densities written as c* s(x) - log Z at peaks small enough
+# that the sum keeps its digits
+sdm_log_z_integrate <- function(log_cstar, kappa, activation) {
+  exp(log_cstar) + sdm_log_z_less_peak_integrate(log_cstar, kappa, activation)
 }
 
 # c*, the peak of the activation, written out per cell from the definitions
@@ -60,3 +66,30 @@ sdm_cells <- expand.grid(
   scaling = c("density", "peak", "range"),
   stringsAsFactors = FALSE
 )
+
+# One participant far out on the ridge along which a growing c and a shrinking
+# kappa leave the density nearly unchanged: kappa is exp(-29), and log c puts
+# the peak c* near exp(30) in every cell. The log likelihood is of order 10
+# there, while c* times the activation and log Z are both near 1e13 per
+# response. The values are from mpmath at 60 digits: the exponential-integral
+# form of Z for Laplace, and for von Mises a quadrature that agrees with the
+# Bessel series at small peaks
+sdm_ridge <- list(
+  y = c(-pi, -2, -1, -0.3, -0.05, -0.01, 0, 0.004, 0.02, 0.1, 0.6, 2.5),
+  log_kappa = -29,
+  cells = data.frame(
+    activation = rep(c("vonmises", "laplace"), each = 3),
+    scaling = rep(c("density", "peak", "range"), 2),
+    lc = c(45, 30, 1.7, 32, 30, 2),
+    log_lik = c(
+      -19.312441080922654, -21.803920329966622, -21.866622934732315,
+      -25.461692431399967, -22.752321211823267, -20.921794100594972
+    )
+  )
+)
+
+# The same responses a millionth as far from the target, in the default cell
+# at log c 30 and kappa 5 (log c* 29.89): c* kappa is large here, the density
+# is a spike of width 1e-7, and cos(y - mu) - 1 keeps only a few digits. The
+# value is from the same mpmath referee
+sdm_near_target <- list(y = 1e-6 * sdm_ridge$y, lc = 30, kappa = 5, log_lik = -336.42367262853827)

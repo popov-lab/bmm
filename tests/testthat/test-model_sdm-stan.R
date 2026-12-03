@@ -6,8 +6,9 @@
 # falls to about 1, and the SD of exp(eta) near the peak, which is far smaller
 # once the peak is large. The integrand is exp(eta - peak), with eta - peak
 # written without cancellation, so that exp() neither overflows at large c and
-# kappa nor loses digits near the peak. lc is log c.
-sdm_log_z_reference <- function(lc, kappa) {
+# kappa nor loses digits near the peak. lc is log c. Returns log Z less the
+# peak, which is what the likelihood chunk subtracts per observation.
+sdm_log_z_less_peak_reference <- function(lc, kappa) {
   log_peak <- lc + 0.5 * log(kappa / (2 * pi))
   width <- min(pi, sqrt(2 * max(log_peak, 1) / kappa))
   sd_peak <- min(pi, 1 / sqrt(exp(log_peak) * kappa))
@@ -21,7 +22,7 @@ sdm_log_z_reference <- function(lc, kappa) {
       rel.tol = 1e-13, abs.tol = 0, subdivisions = 5000L
     )$value
   }, numeric(1))
-  exp(log_peak) + log(2 * sum(half))
+  log(2 * sum(half))
 }
 
 # the grid of #615; the default priors put warm-up near its upper corner
@@ -74,8 +75,8 @@ sdm_collision_rows$y <- sdm_parity_y
 # once per cell, with the names they read from a brms program (N, the run
 # metadata, c on the log scale, kappa) declared locally and `target +=` turned
 # into `lp +=`. The model's other data stanvars come from configure_model(),
-# so the program passes the chunks what a fit would. One program serves both
-# tests: compiling takes most of the time of the first one.
+# so the program passes the chunks what a fit would. One program serves every
+# test of the default cell: compiling takes most of the time of the first one.
 sdm_stan_program <- function(data_scode) {
   chunk <- function(file) read_lines2(system.file("stan_chunks", file, package = "bmm"))
   funs <- gsub("#include[^\n]*", "", chunk("sdm_simple_functions.stan"))
@@ -89,11 +90,15 @@ sdm_stan_program <- function(data_scode) {
     "  vector[P] par_lc; vector[P] par_kappa;\n",
     "  int<lower=1> n_col; vector[n_col] y_col; vector[n_col] lc_col; vector[n_col] kappa_col;\n",
     "  int<lower=1> G_col; array[G_col] int start_col; array[G_col] int count_col;\n",
+    "  int<lower=1> n_ridge_y; vector[n_ridge_y] ridge_y; real ridge_lc; real ridge_log_kappa;\n",
+    "  vector[n_ridge_y] near_y; real near_lc; real near_kappa;\n",
     data_scode, "\n}\n",
     "generated quantities {\n",
-    "  vector[K] log_z;\n",
+    "  vector[K] log_z_less_peak;\n",
     "  vector[P + 1] log_lik;\n",
     "  real log_lik_collision;\n",
+    "  real log_lik_ridge;\n",
+    "  real log_lik_near;\n",
     "  for (k in 1:K) {\n",
     "    int N = 1;\n",
     "    vector[N] c = rep_vector(grid_lc[k], N);\n",
@@ -103,7 +108,7 @@ sdm_stan_program <- function(data_scode) {
     "    array[1] int sdm_run_count = {1};\n",
     "    real lp = 0;\n",
     tdata, "\n", likelihood, "\n",
-    "    log_z[k] = -lp;\n",
+    "    log_z_less_peak[k] = -lp;\n",
     "  }\n",
     # p <= P: one run of n_y rows at parity cell p; p = P + 1: all P cells as
     # P runs of one design, which checks that each run gets its own constant
@@ -145,6 +150,36 @@ sdm_stan_program <- function(data_scode) {
     "    lp += sdm_simple_lpdf(Y | mu, c, kappa);\n",
     "    log_lik_collision = lp;\n",
     "  }\n",
+    # one run far out on the c and kappa ridge (sdm_ridge)
+    "  {\n",
+    "    vector[n_ridge_y] c = rep_vector(ridge_lc, n_ridge_y);\n",
+    "    int N = n_ridge_y;\n",
+    "    int G_sdm_runs = 1;\n",
+    "    array[1] int sdm_run_start = {1};\n",
+    "    array[1] int sdm_run_count = {N};\n",
+    "    vector[N] Y = ridge_y;\n",
+    "    vector[N] mu = rep_vector(0, N);\n",
+    "    vector[N] kappa = rep_vector(exp(ridge_log_kappa), N);\n",
+    "    real lp = 0;\n",
+    tdata, "\n", likelihood, "\n",
+    "    lp += sdm_simple_lpdf(Y | mu, c, kappa);\n",
+    "    log_lik_ridge = lp;\n",
+    "  }\n",
+    # one run within 1e-5 of the target (sdm_near_target)
+    "  {\n",
+    "    int N = n_ridge_y;\n",
+    "    int G_sdm_runs = 1;\n",
+    "    array[1] int sdm_run_start = {1};\n",
+    "    array[1] int sdm_run_count = {N};\n",
+    "    vector[N] Y = near_y;\n",
+    "    vector[N] mu = rep_vector(0, N);\n",
+    "    vector[N] c = rep_vector(near_lc, N);\n",
+    "    vector[N] kappa = rep_vector(near_kappa, N);\n",
+    "    real lp = 0;\n",
+    tdata, "\n", likelihood, "\n",
+    "    lp += sdm_simple_lpdf(Y | mu, c, kappa);\n",
+    "    log_lik_near = lp;\n",
+    "  }\n",
     "}\n"
   )
 }
@@ -171,7 +206,10 @@ sdm_stan_values <- function() {
     n_col = nrow(sdm_collision_rows), y_col = sdm_collision_rows$y,
     lc_col = sdm_collision_rows$lc, kappa_col = sdm_collision_rows$kappa,
     G_col = collision$G_sdm_runs, start_col = as.array(collision$sdm_run_start),
-    count_col = as.array(collision$sdm_run_count)
+    count_col = as.array(collision$sdm_run_count),
+    n_ridge_y = length(sdm_ridge$y), ridge_y = sdm_ridge$y, ridge_lc = sdm_ridge$cells$lc[1],
+    ridge_log_kappa = sdm_ridge$log_kappa,
+    near_y = sdm_near_target$y, near_lc = sdm_near_target$lc, near_kappa = sdm_near_target$kappa
   ))
   program <- sdm_stan_program(paste(vapply(model_data, `[[`, "", "scode"), collapse = "\n"))
 
@@ -183,9 +221,11 @@ sdm_stan_values <- function() {
   # base-R read: cmdstanr's reader misparses long plain-decimal numbers
   csv <- utils::read.csv(fit$output_files()[1], comment.char = "#", check.names = FALSE)
   list(
-    log_z = as.numeric(csv[1, paste0("log_z.", seq_len(data$K))]),
+    log_z_less_peak = as.numeric(csv[1, paste0("log_z_less_peak.", seq_len(data$K))]),
     log_lik = as.numeric(csv[1, paste0("log_lik.", seq_len(data$P + 1))]),
-    log_lik_collision = csv[1, "log_lik_collision"]
+    log_lik_collision = csv[1, "log_lik_collision"],
+    log_lik_ridge = csv[1, "log_lik_ridge"],
+    log_lik_near = csv[1, "log_lik_near"]
   )
 }
 
@@ -201,15 +241,15 @@ test_that("the Stan normalising constant of sdm() matches integrate() across the
   skip_unless_stan_tests()
   skip_on_cran()
 
-  # about 10 s: the first call compiles the program both tests read
+  # about 10 s: the first call compiles the program the default cell's tests read
   stan <- sdm_stan_cached()
-  reference <- mapply(sdm_log_z_reference, sdm_stan_cells$lc, sdm_stan_cells$kappa)
-  error <- abs(stan$log_z - reference)
+  reference <- mapply(sdm_log_z_less_peak_reference, sdm_stan_cells$lc, sdm_stan_cells$kappa)
+  error <- abs(stan$log_z_less_peak - reference)
   on_grid <- seq_len(nrow(sdm_issue_grid))
 
-  # the rule's measured worst: 1.3e-13 on the grid, one ulp of log Z (4.7e-10
-  # at log c 12, kappa 3000) at the cells beyond it and 7.1e-15 at the tight
-  # cells, so a rule with fewer nodes in either regime fails here
+  # the rule's measured worst: 1.3e-13 on the grid, 1.3e-15 at the cells
+  # beyond it and 1.6e-15 at the tight cells, so a rule with fewer nodes in
+  # either regime fails here
   expect_lt(max(error[on_grid]), 1e-7)
   expect_lt(max(error[on_grid][sdm_issue_grid$kappa <= 30]), 1e-10)
   for (i in seq_len(nrow(sdm_corner_cells))) {
@@ -269,12 +309,32 @@ test_that("the Stan log-likelihood of sdm() matches dsdm() for cells whose label
   )
 })
 
+test_that("the Stan log-likelihood of sdm() keeps its digits far out on the c and kappa ridge", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  stan <- sdm_stan_cached()
+  # measured 3.6e-15; with the peak in the numerator and in the normalising
+  # term, as up to bmm 1.4.2, their difference was off by 0.11
+  expect_lt(abs(stan$log_lik_ridge - sdm_ridge$cells$log_lik[1]), 1e-9)
+})
+
+test_that("the Stan log-likelihood of sdm() keeps its digits for responses within 1e-5 of the target", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  stan <- sdm_stan_cached()
+  # measured 4.5e-13; off by 0.0026 with cos(y - mu) - 1 in the numerator,
+  # and by 0.0018 with the peak in both terms, as up to bmm 1.4.2
+  expect_lt(abs(stan$log_lik_near - sdm_near_target$log_lik), 1e-9)
+})
+
 # The cells other than the default (#558) -------------------------------------
 
 # the #615 cells taken as log c of the density scaling and translated to the
 # log peak, and very small kappa with log c taken as the log peak. Stan gets
 # lc and kappa and translates: cmdstanr writes data with 15 significant
-# digits, which moves log Z by 1e-7 at log peak 15
+# digits, and a log peak passed that way is not the double R holds
 sdm_laplace_cells <- rbind(
   data.frame(
     lc = sdm_stan_cells$lc, kappa = sdm_stan_cells$kappa, translate = 1,
@@ -303,14 +363,21 @@ sdm_cont_stan_program <- function(data_scode) {
     "  int<lower=1> L; vector[L] lap_lc; vector[L] lap_kappa; vector[L] lap_translate;\n",
     "  int<lower=1> P; int<lower=1> n_y; vector[n_y] y_obs;\n",
     "  vector[P] par_lc; vector[P] par_kappa;\n",
+    "  int<lower=1> n_ridge_y; vector[n_ridge_y] ridge_y; real ridge_log_kappa;\n",
+    "  int<lower=1> n_ridge; vector[n_ridge] ridge_lc;\n",
+    "  array[n_ridge] int ridge_activation; array[n_ridge] int ridge_scaling;\n",
+    "  vector[n_ridge_y] near_y; real near_lc; real near_kappa;\n",
     data_scode, "\n}\n",
     "generated quantities {\n",
-    "  vector[L] laplace_log_z;\n",
+    "  vector[L] laplace_log_z_less_peak;\n",
+    "  vector[n_ridge] log_lik_ridge;\n",
+    "  real log_lik_near;\n",
     "  vector[K] vm_peak_minus_simple;\n",
     "  array[2, 3] vector[P + 1] log_lik;\n",
     "  for (l in 1:L) {\n",
     "    real log_peak = lap_lc[l] + lap_translate[l] * 0.5 * log(lap_kappa[l] / (2 * pi()));\n",
-    "    laplace_log_z[l] = log(2 * pi()) - sdm_laplace_ldenom(log_peak, lap_kappa[l], sdm_gl_x, sdm_gl_w);\n",
+    "    laplace_log_z_less_peak[l] =\n",
+    "      log(2 * pi()) - sdm_laplace_ldenom(log_peak, lap_kappa[l], sdm_gl_x, sdm_gl_w);\n",
     "  }\n",
     "  for (k in 1:K) {\n",
     "    vm_peak_minus_simple[k] =\n",
@@ -341,6 +408,40 @@ sdm_cont_stan_program <- function(data_scode) {
     "    lp += sdm_cont_lpdf(Y | mu, c, kappa, sdm_activation, sdm_scaling);\n",
     "    log_lik[sdm_activation, sdm_scaling, p] = lp;\n",
     "  }\n",
+    # one run per cell far out on the c and kappa ridge (sdm_ridge)
+    "  for (r in 1:n_ridge) {\n",
+    "    int sdm_activation = ridge_activation[r];\n",
+    "    int sdm_scaling = ridge_scaling[r];\n",
+    "    vector[n_ridge_y] c = rep_vector(ridge_lc[r], n_ridge_y);\n",
+    "    int N = n_ridge_y;\n",
+    "    int G_sdm_runs = 1;\n",
+    "    array[1] int sdm_run_start = {1};\n",
+    "    array[1] int sdm_run_count = {N};\n",
+    "    vector[N] Y = ridge_y;\n",
+    "    vector[N] mu = rep_vector(0, N);\n",
+    "    vector[N] kappa = rep_vector(exp(ridge_log_kappa), N);\n",
+    "    real lp = 0;\n",
+    tdata, "\n", likelihood, "\n",
+    "    lp += sdm_cont_lpdf(Y | mu, c, kappa, sdm_activation, sdm_scaling);\n",
+    "    log_lik_ridge[r] = lp;\n",
+    "  }\n",
+    # one run within 1e-5 of the target (sdm_near_target), von Mises with density scaling
+    "  {\n",
+    "    int sdm_activation = 1;\n",
+    "    int sdm_scaling = 1;\n",
+    "    int N = n_ridge_y;\n",
+    "    int G_sdm_runs = 1;\n",
+    "    array[1] int sdm_run_start = {1};\n",
+    "    array[1] int sdm_run_count = {N};\n",
+    "    vector[N] Y = near_y;\n",
+    "    vector[N] mu = rep_vector(0, N);\n",
+    "    vector[N] c = rep_vector(near_lc, N);\n",
+    "    vector[N] kappa = rep_vector(near_kappa, N);\n",
+    "    real lp = 0;\n",
+    tdata, "\n", likelihood, "\n",
+    "    lp += sdm_cont_lpdf(Y | mu, c, kappa, sdm_activation, sdm_scaling);\n",
+    "    log_lik_near = lp;\n",
+    "  }\n",
     "}\n"
   )
 }
@@ -358,7 +459,12 @@ sdm_cont_stan_values <- function() {
       L = nrow(sdm_laplace_cells), lap_lc = sdm_laplace_cells$lc,
       lap_kappa = sdm_laplace_cells$kappa, lap_translate = sdm_laplace_cells$translate,
       P = nrow(sdm_parity_cells), n_y = length(sdm_parity_y), y_obs = sdm_parity_y,
-      par_lc = sdm_parity_cells$lc, par_kappa = sdm_parity_cells$kappa
+      par_lc = sdm_parity_cells$lc, par_kappa = sdm_parity_cells$kappa,
+      n_ridge_y = length(sdm_ridge$y), ridge_y = sdm_ridge$y, ridge_log_kappa = sdm_ridge$log_kappa,
+      n_ridge = nrow(sdm_ridge$cells), ridge_lc = sdm_ridge$cells$lc,
+      ridge_activation = match(sdm_ridge$cells$activation, c("vonmises", "laplace")),
+      ridge_scaling = match(sdm_ridge$cells$scaling, c("density", "peak", "range")),
+      near_y = sdm_near_target$y, near_lc = sdm_near_target$lc, near_kappa = sdm_near_target$kappa
     ),
     stats::setNames(lapply(model_data, `[[`, "sdata"), vapply(model_data, `[[`, "", "name"))
   )
@@ -372,8 +478,10 @@ sdm_cont_stan_values <- function() {
   csv <- utils::read.csv(fit$output_files()[1], comment.char = "#", check.names = FALSE)
   read <- function(names) as.numeric(csv[1, names])
   list(
-    laplace_log_z = read(paste0("laplace_log_z.", seq_len(data$L))),
+    laplace_log_z_less_peak = read(paste0("laplace_log_z_less_peak.", seq_len(data$L))),
     vm_peak_minus_simple = read(paste0("vm_peak_minus_simple.", seq_len(data$K))),
+    log_lik_ridge = read(paste0("log_lik_ridge.", seq_len(data$n_ridge))),
+    log_lik_near = read("log_lik_near"),
     log_lik = function(a, s) read(paste0("log_lik.", a, ".", s, ".", seq_len(data$P + 1)))
   )
 }
@@ -390,14 +498,14 @@ test_that("the Stan normaliser of the Laplace activation matches integrate()", {
   skip_unless_stan_tests()
   skip_on_cran()
 
-  # about 15 s: the first call compiles the program the three tests read
+  # about 15 s: the first call compiles the program the tests below read
   stan <- sdm_cont_stan_cached()
-  reference <- mapply(sdm_log_z_integrate, sdm_laplace_cells$log_peak, sdm_laplace_cells$kappa,
+  reference <- mapply(sdm_log_z_less_peak_integrate, sdm_laplace_cells$log_peak, sdm_laplace_cells$kappa,
     MoreArgs = list(activation = "laplace")
   )
-  error <- abs(stan$laplace_log_z - reference)
+  error <- abs(stan$laplace_log_z_less_peak - reference)
   # the rule's measured worst is 1.7e-12 against the exponential-integral
-  # series; beyond the grid an ulp of the log peak is up to 1e-8 of log Z
+  # series, and 1.6e-12 against integrate() over these cells
   expect_lt(max(error), 1e-7)
   expect_lt(max(error[sdm_laplace_cells$on_grid & sdm_laplace_cells$kappa <= 30]), 1e-10)
 })
@@ -428,4 +536,29 @@ test_that("the Stan log-likelihood of every sdm() cell matches dsdm()", {
       label = glue("|Stan - dsdm()| log-likelihood of {activation}, {scaling}")
     )
   }
+})
+
+test_that("the Stan log-likelihood of every sdm() cell keeps its digits far out on the c and kappa ridge", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  stan <- sdm_cont_stan_cached()
+  # measured 5.3e-14 at most; with the peak in both terms the cells were off
+  # by 0.007 to 0.031
+  for (i in seq_len(nrow(sdm_ridge$cells))) {
+    cell <- sdm_ridge$cells[i, ]
+    expect_lt(abs(stan$log_lik_ridge[i] - cell$log_lik), 1e-9,
+      label = glue("|error| of the Stan log-likelihood of {cell$activation}, {cell$scaling} at log c {cell$lc}")
+    )
+  }
+})
+
+test_that("the Stan log-likelihood of the sdm() cells keeps its digits for responses within 1e-5 of the target", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  stan <- sdm_cont_stan_cached()
+  # the von Mises normaliser on its panels at a peak near exp(30); measured
+  # 4.5e-13, and off by 0.017 with the peak in both terms
+  expect_lt(abs(stan$log_lik_near - sdm_near_target$log_lik), 1e-9)
 })
