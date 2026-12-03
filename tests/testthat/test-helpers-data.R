@@ -510,7 +510,7 @@ rt_check_rows <- function() {
   na_rt <- "Some values in rt were NA. These were removed from the analysis."
   na_response <- "Some values in response were NA. These were removed from the analysis."
   fast <- "Your data contains reaction times smaller than 0.100 seconds."
-  fast_ddm <- paste(fast, "It is likely that the model will not be able to sample with the current settings of the initial values.")
+  fast_ddm <- paste(fast, "Such fast responses are often anticipations and pull the estimate of `ndt` down. `ndt` has to stay below every response time it applies to: a single fast response lowers `ndt` for all of those trials, and the other parameters follow. Remove anticipations trial by trial before the fit.")
   fast_cswald <- paste(fast, "Such fast responses are often anticipations and pull the estimate of `ndt` down; consider filtering them.")
   slow <- "Your data contains reaction times larger than 10 seconds."
   boolean <- "The response variable is boolean and will be internally transformed to an integer variable with values 0 for FALSE and 1 for TRUE."
@@ -691,18 +691,18 @@ test_that("the RT models accept and refuse RTs and responses alike", {
   }
 })
 
-# The table squishes whitespace, so the paragraph break in ddm's two-part
-# advice is pinned here.
+# The table squishes whitespace, so the paragraph break before ddm's advice is
+# pinned here.
 test_that("ddm() keeps the blank line in its 0.100 s warning", {
   case <- model_test_cases("rt_data")$ddm
   expect_warning(
     check_data(case$model, rt_check_data(rt = replace(rt_check_rt, 1, 0.05)), case$formula),
     paste0(
       "Your data contains reaction times smaller than 0.100 seconds.\n\n",
-      "It is likely that the model will not be able to sample with the current ",
-      "settings of the initial values.\n\n",
-      "Either pass your own initial value function or consider filtering ",
-      "reaction times below 0.100 seconds."
+      "Such fast responses are often anticipations and pull the estimate of `ndt` down. ",
+      "`ndt` has to stay below every response time it applies to: a single fast response ",
+      "lowers `ndt` for all of those trials, and the other parameters follow. Remove ",
+      "anticipations trial by trial before the fit."
     ),
     fixed = TRUE
   )
