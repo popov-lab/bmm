@@ -82,8 +82,8 @@ Linear Ballistic Accumulator
 }
 \details{
 \itemize{
-\item \strong{Domain:} Decision Making / Response times
-\item \strong{Task:} Choice Reaction Time tasks (multi-alternative)
+\item \strong{Domain:} Decision making
+\item \strong{Task:} Choices and response times
 \item \strong{Name:} Linear Ballistic Accumulator
 \item \strong{Citation:}
 \itemize{
@@ -208,6 +208,18 @@ constant leaves the likelihood unchanged. \code{s} is therefore fixed to 1 by
 convention (\code{0} on the log scale) to identify the rest of the
 parameters. \code{check_model()} warns if a formula frees \code{s}; free it only
 with another parameter fixed in its place.
+}
+
+\section{Responses at or below \code{ndt}}{
+ No accumulator can finish before the
+non-decision time has passed, so a response time at or below \code{ndt} has
+likelihood zero. One such response sets the log likelihood of the whole
+data set to \code{-Inf}: \code{ndt} has to stay below every response time it
+applies to, and a single anticipation pulls it down for all trials.
+Sampling starts from an intercept of \code{ndt} between 0.4 and 0.6 times the
+fastest response, where the likelihood is finite. Remove anticipations
+and other fast guesses before the fit, trial by trial, for example with a
+lower cut-off on the response times of each participant.
 }
 
 \section{log_lik and posterior predictions}{

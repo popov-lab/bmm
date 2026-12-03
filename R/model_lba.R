@@ -131,8 +131,8 @@
     list(
       resp_vars = nlist(rt, response),
       other_vars = nlist(n_choices, accumulators, distribution),
-      domain = "Decision Making / Response times",
-      task = "Choice Reaction Time tasks (multi-alternative)",
+      domain = "Decision making",
+      task = "Choices and response times",
       name = "Linear Ballistic Accumulator",
       citation = glue(
         "Brown, S. D., & Heathcote, A. (2008). The simplest complete model of \\
@@ -151,7 +151,8 @@
       links = vt[["links"]],
       fixed_parameters = vt[["fixed_parameters"]],
       default_priors = vt[["priors"]],
-      init_ranges = vt[["init_ranges"]]
+      init_ranges = vt[["init_ranges"]],
+      functions = list(density = "dlba", generator = "rlba")
     ),
     class = c("bmmodel", "lba", paste0("lba_", version)),
     call = call
@@ -257,6 +258,15 @@ settable_links.lba_custom <- function(model) {
 #'   convention (`0` on the log scale) to identify the rest of the
 #'   parameters. `check_model()` warns if a formula frees `s`; free it only
 #'   with another parameter fixed in its place.
+#' @section Responses at or below `ndt`: No accumulator can finish before the
+#'   non-decision time has passed, so a response time at or below `ndt` has
+#'   likelihood zero. One such response sets the log likelihood of the whole
+#'   data set to `-Inf`: `ndt` has to stay below every response time it
+#'   applies to, and a single anticipation pulls it down for all trials.
+#'   Sampling starts from an intercept of `ndt` between 0.4 and 0.6 times the
+#'   fastest response, where the likelihood is finite. Remove anticipations
+#'   and other fast guesses before the fit, trial by trial, for example with a
+#'   lower cut-off on the response times of each participant.
 #' @section log_lik and posterior predictions: `log_lik()`/`loo()` use the
 #'   category-level likelihood: for `version = "simple"`, an error trial with
 #'   `K` response categories contributes `log(K - 1)` more than a
@@ -306,6 +316,7 @@ lba <- function(rt, response, n_choices = NULL,
                 distribution = c("normal", "gamma", "frechet", "lognormal"),
                 accumulators = NULL, links = NULL, ...) {
   call <- match.call()
+  .check_constructor_dots(list(...), deprecated = c("n_alternatives", "num_alternatives"))
   dots <- list(...)
   if ("n_alternatives" %in% names(dots)) {
     n_choices <- dots$n_alternatives
@@ -396,6 +407,18 @@ check_model.lba_custom <- function(model, data = NULL, formula = NULL) {
   NextMethod("check_model")
 }
 
+# The simple version pools the errors into one accumulator column next to the
+# correct one; the custom version has one per formula category, which
+# check_model() reads from the formula
+#' @exportS3Method
+built_data_columns.lba <- function(model) {
+  n_cats <- if (model$version == "simple") 2 else length(model$other_vars$resp_cats)
+  c(
+    race_cat_column("lba"), race_count_columns("lba", n_cats),
+    NextMethod("built_data_columns")
+  )
+}
+
 #' @export
 check_data.lba <- function(model, data, formula) {
   race_check_data(model, data)
@@ -413,6 +436,12 @@ check_data.lba_custom <- function(model, data, formula) {
   data <- race_code_custom_response(model, data, "lba", .lba_shared_pars)
   model$other_vars$n_choices <- length(model$other_vars$resp_cats)
   NextMethod("check_data")
+}
+
+#' @export
+create_initfun.lba <- function(model, data, formula, prior = NULL, ...) {
+  model$init_ranges$ndt <- .ndt_init_range(data[[model$resp_vars$rt]])
+  NextMethod()
 }
 
 #' @export
@@ -687,38 +716,42 @@ pp_observables.lba <- function(model) {
   race_pp_observables(model)
 }
 
-# One race per draw x observation: every accumulator of every category draws
-# its start point and drift, the fastest finishing time and its category are
-# the observables. Category counts vary by observation (the custom version's
-# accumulators columns), so the inner loop runs over the largest count and
-# masks the observations where that accumulator exists.
+# One race per draw x observation, with the per-observation category counts
+# of the custom version's accumulators columns
 .lba_pp_simulate <- function(model, prep) {
   cat_names <- setdiff(names(model$parameters), c("gap", "sp", "ndt", "s"))
-  dist <- model$other_vars$distribution
   n <- prep$ndraws * prep$nobs
   sp <- .pp_dpar_vector(prep, "sp")
-  s <- .pp_dpar_vector(prep, "s")
-  ndt <- .pp_dpar_vector(prep, "ndt")
-  b <- .pp_dpar_vector(prep, "gap") + sp
+  race <- .lba_race(
+    drift = matrix(vapply(cat_names, .pp_dpar_vector, numeric(n), prep = prep), nrow = n),
+    b = .pp_dpar_vector(prep, "gap") + sp, A = sp, s = .pp_dpar_vector(prep, "s"),
+    counts = matrix(vapply(seq_along(cat_names), function(j) {
+      as.vector(.pp_expand_data(prep$data[[paste0("vint", j + 1)]], prep$ndraws))
+    }, numeric(n)), nrow = n),
+    distribution = model$other_vars$distribution
+  )
+  list(
+    rt = matrix(race$rt + .pp_dpar_vector(prep, "ndt"), nrow = prep$ndraws),
+    response = matrix(race$response, nrow = prep$ndraws)
+  )
+}
 
-  min_ft <- rep(Inf, n)
-  winner <- rep(NA_integer_, n)
-  for (j in seq_along(cat_names)) {
-    n_cat <- as.vector(.pp_expand_data(prep$data[[paste0("vint", j + 1)]], prep$ndraws))
-    drift <- .pp_dpar_vector(prep, cat_names[j])
-    for (k in seq_len(max(n_cat))) {
-      active <- which(n_cat >= k)
-      ft <- (b[active] - stats::runif(length(active), 0, sp[active])) /
-        .rlba_drift(dist, drift[active], s[active])
-      faster <- active[ft < min_ft[active]]
-      min_ft[faster] <- ft[ft < min_ft[active]]
-      winner[faster] <- j
+# Counts vary by row, so the inner loop runs to the largest count and masks the
+# rows that have fewer accumulators; a tie goes to the earlier category
+.lba_race <- function(drift, b, A, s, counts, distribution) {
+  min_ft <- rep(Inf, nrow(drift))
+  winner <- rep(NA_integer_, nrow(drift))
+  for (j in seq_len(ncol(drift))) {
+    for (k in seq_len(max(counts[, j]))) {
+      active <- which(counts[, j] >= k)
+      ft <- (b[active] - stats::runif(length(active), 0, A[active])) /
+        .rlba_drift(distribution, drift[active, j], s[active])
+      faster <- ft < min_ft[active]
+      min_ft[active[faster]] <- ft[faster]
+      winner[active[faster]] <- j
     }
   }
-  list(
-    rt = matrix(min_ft + ndt, nrow = prep$ndraws),
-    response = matrix(winner, nrow = prep$ndraws)
-  )
+  list(rt = min_ft, response = winner)
 }
 
 #' @export
@@ -729,6 +762,64 @@ pp_simulate.lba_simple <- function(model, prep) {
 #' @export
 pp_simulate.lba_custom <- function(model, prep) {
   .lba_pp_simulate(model, prep)
+}
+
+# The simple version races one accumulator per choice, the correct one against
+# n_choices - 1 errors with a shared drift, and reports the winner as the
+# response. The custom version takes its categories from `formula`, whose
+# parameters exist only there, and races the accumulators the model gives each
+# category (columns of the design when `accumulators` names columns)
+#' @export
+simulate_data.lba <- function(model, pars, design = NULL, scale = c("link", "native"), ...) {
+  formula <- list(...)[["formula"]]
+  custom <- model$version == "custom"
+  stopif(
+    custom && is.null(formula),
+    "The custom version of lba() has parameters only in its formula: pass it as \
+    `formula =`. See ?simulate_data."
+  )
+  accumulators <- model$other_vars$accumulators
+  design <- .design_or_n(
+    model, design, ...,
+    counts = if (is.character(accumulators)) unname(accumulators)
+  )
+  # check_model() gives the custom model the categories of the formula
+  if (custom) {
+    model <- check_model(model, formula = formula)
+  }
+  sim <- .simulate_pars(model, pars, design, scale)
+  p <- sim$native
+  n <- nrow(design)
+
+  if (custom) {
+    cats <- model$other_vars$resp_cats
+    drift <- do.call(cbind, p[cats])
+    counts <- if (is.null(accumulators)) {
+      matrix(1L, n, length(cats))
+    } else if (is.character(accumulators)) {
+      as.matrix(design[unname(accumulators[cats])])
+    } else {
+      matrix(accumulators[cats], n, length(cats), byrow = TRUE)
+    }
+  } else {
+    cats <- seq_len(model$other_vars$n_choices)
+    drift <- do.call(cbind, p[c("driftc", rep("drifte", length(cats) - 1))])
+    counts <- matrix(1L, n, length(cats))
+  }
+  empty <- which(rowSums(counts) == 0)
+  stopif(
+    length(empty) > 0,
+    "Row(s) {paste(utils::head(empty, 5), collapse = ', ')} of the design give no category \\
+    an accumulator, so nothing can finish the race there."
+  )
+
+  race <- .lba_race(drift, p$gap + p$sp, p$sp, p$s, counts, model$other_vars$distribution)
+  .simulate_result(
+    design,
+    stats::setNames(list(race$rt + p$ndt, cats[race$response]),
+                    c(model$resp_vars$rt, model$resp_vars$response)),
+    sim
+  )
 }
 
 .lba_dist_from_family <- function(family_name) {

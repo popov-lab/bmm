@@ -630,7 +630,7 @@ test_that("dlba matches rtdists for lognormal distribution", {
   expect_equal(bmm_d, rtd_d, tolerance = 1e-10)
 })
 
-test_that("validate_lba_parameters catches invalid inputs", {
+test_that(".check_lba_args catches invalid inputs", {
   expect_error(dlba(0.5, 1, drift = c(3, 1.5), gap = -1, sp = 0.3,
                     ndt = 0.2))
   expect_error(dlba(0.5, 1, drift = c(3, 1.5), gap = 0.5, sp = -0.1,
@@ -1114,7 +1114,8 @@ test_that("a custom link set on an lba model reaches the brms family", {
 # Every Stan parameter of an LBA model gets a finite start inside the model's
 # init_ranges on the sampling scale, for both versions and all four drift
 # distributions (develop's init_stan_param() replaced the loop the branch
-# edited, so the four distribution specs are checked against it here)
+# edited, so the four distribution specs are checked against it here). ndt
+# starts from the data, not from init_ranges; its own test is below
 test_that("initfun starts every LBA parameter inside its init range", {
   withr::local_seed(349)
   lba_inits <- function(model, dat, ff) {
@@ -1144,7 +1145,7 @@ test_that("initfun starts every LBA parameter inside its init range", {
       names(simple$inits),
       paste0("Intercept_", c("driftc", "drifte", "gap", "sp", "ndt"))
     )
-    expect_in_range(simple$model, simple$inits, c("driftc", "drifte", "gap", "sp", "ndt"))
+    expect_in_range(simple$model, simple$inits, c("driftc", "drifte", "gap", "sp"))
 
     dat$response <- ifelse(dat$response == 1, "correct", "wrong")
     dat$condition <- factor(rep(c("A", "B"), length.out = nrow(dat)))
@@ -1153,7 +1154,7 @@ test_that("initfun starts every LBA parameter inside its init range", {
       dat, bmf(correct ~ condition, wrong ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
     )
     expect_true(all(vapply(custom$inits, function(x) all(is.finite(x)), logical(1))))
-    expect_in_range(custom$model, custom$inits, c("correct", "wrong", "gap", "sp", "ndt"))
+    expect_in_range(custom$model, custom$inits, c("correct", "wrong", "gap", "sp"))
     expect_length(custom$inits$b_correct, 1)
     expect_lte(abs(custom$inits$b_correct), 0.1)
   }
@@ -1254,4 +1255,122 @@ test_that("the lba distribution functions refuse sp = 0", {
   expect_error(dlba(0.5, 1, drift = c(3, 1), gap = 0.5, sp = 0, ndt = 0.2), "must be positive")
   expect_error(rlba(5, drift = c(3, 1), gap = 0.5, sp = 0, ndt = 0.2), "must be positive")
   expect_error(plba(0.5, drift = c(3, 1), gap = 0.5, sp = 0, ndt = 0.2), "must be positive")
+})
+
+# -----------------------------------------------------------------------------
+# Initial values of ndt
+# -----------------------------------------------------------------------------
+
+# 40 trials whose fastest response is `fastest` seconds, the next 0.005 s slower;
+# all others take at least 0.1 s longer
+lba_fast_data <- function(fastest) {
+  data.frame(
+    rt = c(fastest, fastest + 0.005, fastest + rep(c(0.1, 0.3, 0.5, 0.8), length.out = 38)),
+    response = rep(c(1, 2, 1, 1), length.out = 40),
+    label = rep(c("correct", "lure", "correct", "correct"), length.out = 40)
+  )
+}
+
+test_that("the initial ndt of lba is drawn from 0.4 to 0.6 times the fastest response", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_seed(500)
+  cases <- list(
+    simple = list(model = lba("rt", "response", n_choices = 2),
+                  formula = bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)),
+    custom = list(model = lba("rt", "label", version = "custom"),
+                  formula = bmf(correct ~ 1, lure ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1))
+  )
+
+  # the range is written out for each fastest response, not computed from it
+  expected <- list(`0.03` = c(0.012, 0.018), `0.5` = c(0.2, 0.3))
+  for (version in names(cases)) {
+    for (fastest in names(expected)) {
+      data <- lba_fast_data(as.numeric(fastest))
+      # check_data() warns about responses below 0.1 s
+      init <- suppressWarnings(configured_initfun(cases[[version]]$model, cases[[version]]$formula, data))
+      ndt <- exp(replicate(500, init()$Intercept_ndt))
+      bounds <- expected[[fastest]]
+      label <- paste(version, "fastest", fastest)
+      expect_gte(min(ndt), bounds[1] - 1e-9, label = label)
+      expect_lte(max(ndt), bounds[2] + 1e-9, label = label)
+      # the draws cover the range instead of sitting on one value
+      expect_lt(min(ndt), bounds[1] + 0.05 * diff(bounds), label = label)
+      expect_gt(max(ndt), bounds[2] - 0.05 * diff(bounds), label = label)
+    }
+  }
+})
+
+# -----------------------------------------------------------------------------
+# simulate_data(): every row its own race
+# -----------------------------------------------------------------------------
+
+# Two parameter sets far apart, placed on random rows: a near threshold with
+# drifts that favour the correct accumulator, and a far threshold with a wide
+# start range and drifts that favour the error. ndt is the same, so a draw
+# paired with the other row's threshold or start range crosses 0.49 s, and one
+# paired with the other row's drifts picks the other accumulator. Each
+# distribution draws its drifts in its own code, so each gets its own pair of
+# drift sets. With its scale fixed at 1, a Frechet shape sets the spread of the
+# drift rather than its location, so its rows separate less: its bounds sit
+# at least 4.5 binomial sds inside the shares rlba() gives these parameters
+test_that("simulate_data() of lba draws each row from that row's parameters", {
+  cases <- list(
+    normal = list(near = c(4, 0.5), far = c(0.5, 4), rt = 0.95, p1 = c(0.9, 0.1)),
+    gamma = list(near = c(8, 1), far = c(0.5, 3), rt = 0.95, p1 = c(0.9, 0.1)),
+    lognormal = list(near = c(2.5, -1.5), far = c(-2, 0), rt = 0.95, p1 = c(0.9, 0.15)),
+    frechet = list(near = c(0.5, 5), far = c(5, 0.5), rt = 0.6, p1 = c(0.54, 0.46))
+  )
+  withr::local_seed(500)
+  n <- 2000
+  for (dist in names(cases)) {
+    case <- cases[[dist]]
+    near <- sample(rep(c(TRUE, FALSE), n / 2))
+    design <- data.frame(row = seq_len(n), cond = ifelse(near, "a", "b"))
+    pars <- list(driftc = ifelse(near, case$near[1], case$far[1]),
+                 drifte = ifelse(near, case$near[2], case$far[2]),
+                 gap = ifelse(near, 0.3, 2), sp = ifelse(near, 0.2, 1), ndt = 0.2)
+    data <- simulate_data(lba("rt", "response", n_choices = 2, distribution = dist), pars,
+                          design = design, scale = "native")
+
+    expect_identical(nrow(data), 2000L, label = dist)
+    expect_identical(data[c("row", "cond")], design, label = dist)
+    expect_gt(mean(data$rt[near] < 0.49), case$rt, label = dist)
+    expect_gt(mean(data$rt[!near] > 0.49), case$rt, label = dist)
+    expect_gt(mean(data$response[near] == 1), case$p1[1], label = dist)
+    expect_lt(mean(data$response[!near] == 1), case$p1[2], label = dist)
+  }
+})
+
+# With equal drifts every accumulator is as likely to win, so a category wins
+# with its share of the accumulators on that row: 3 of 4 on the rows drawn for
+# more left accumulators, 1 of 4 on the others. A drift of 2 is a valid mean,
+# shape and meanlog, so one value serves every distribution
+test_that("simulate_data() of lba races each row's own accumulator counts", {
+  withr::local_seed(500)
+  n <- 4000
+  formula <- bmf(left ~ 1, right ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
+  for (dist in c("normal", "gamma", "frechet", "lognormal")) {
+    more_left <- sample(rep(c(TRUE, FALSE), n / 2))
+    design <- data.frame(n_left = ifelse(more_left, 3L, 1L), n_right = ifelse(more_left, 1L, 3L))
+    model <- lba("rt", "choice", version = "custom", distribution = dist,
+                 accumulators = c(left = "n_left", right = "n_right"))
+    data <- simulate_data(model, list(left = 2, right = 2, gap = 0.5, sp = 0.3, ndt = 0.2),
+                          design = design, scale = "native", formula = formula)
+
+    expect_identical(nrow(data), 4000L, label = dist)
+    expect_identical(data[c("n_left", "n_right")], design, label = dist)
+    # 2000 rows each: the binomial sd of a share of 3/4 is 0.0097
+    expect_equal(mean(data$choice[more_left] == "left"), 0.75, tolerance = 0.04 / 0.75, label = dist)
+    expect_equal(mean(data$choice[!more_left] == "left"), 0.25, tolerance = 0.04 / 0.25, label = dist)
+  }
+})
+
+test_that("simulate_data() of lba refuses a design row where no category has an accumulator", {
+  model <- lba("rt", "choice", version = "custom", accumulators = c(left = "n_left", right = "n_right"))
+  expect_error(
+    simulate_data(model, list(left = 2, right = 2, gap = 0.5, sp = 0.3, ndt = 0.2),
+                  design = data.frame(n_left = c(1, 0, 2, 0), n_right = c(1, 0, 0, 3)),
+                  scale = "native", formula = bmf(left ~ 1, right ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)),
+    "Row(s) 2 of the design give no category an accumulator", fixed = TRUE
+  )
 })
