@@ -81,7 +81,10 @@ IMMabc(resp_error, nt_features, set_size, regex = FALSE, ...)
   for the parameterisation. The capacity models of Zhang and Luck (2008)
   do not apply to the IMM, which has no discrete slots – its bottleneck
   is the ratio of context to general activation – so variable precision
-  is the only extension offered here.
+  is the only extension offered here. bmm 1.5.0 has no simulation-based
+  calibration or parameter-recovery study of this version; see
+  [`mixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p.md)
+  for what has been checked instead.
 
 - vp_nodes:
 

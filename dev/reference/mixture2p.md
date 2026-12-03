@@ -75,6 +75,19 @@ mixture2p(
   needs the most data, and is often only weakly identified in small
   designs.
 
+  bmm 1.5.0 has no simulation-based calibration or parameter-recovery
+  study of the variable-precision versions of `mixture2p()`,
+  [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md)
+  and [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md): at the
+  quadrature's cost, such a study does not fit this release. What has
+  been checked: the accuracy of the quadrature against a high-resolution
+  reference (see `vp_nodes`) and, on the data of van den Berg, Awh and
+  Ma (2014), the variable-precision versions of
+  [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md).
+  Their log likelihood agreed with an independent implementation of the
+  model to within 4e-4, and maximum-likelihood fits at the default 81
+  nodes agreed with fits at up to 601 nodes to within 1e-4.
+
 - vp_nodes:
 
   Number of quadrature nodes used when `variable_precision = TRUE`; must
@@ -401,6 +414,9 @@ limitations. PNAS, 109(22), 8780-8785.
 
 Fougnie, D., Suchow, J. W., & Alvarez, G. A. (2012). Variability in the
 quality of visual working memory. Nature Communications, 3(1), 1229.
+
+van den Berg, R., Awh, E., & Ma, W. J. (2014). Factorial comparison of
+working memory models. Psychological Review, 121(1), 124-149.
 
 ## Examples
 

@@ -124,7 +124,9 @@ concentration whose Fisher information <code>J(kappa)</code> is the mean of <cod
 <code>version = "slot_averaging"</code>, the precision of an item held in <code>j</code> slots
 is the sum of <code>j</code> independent slot draws,
 <code>gamma(shape = j * J(kappa) / tau, scale = tau)</code>, so its variance grows
-with <code>j</code>.</p></dd>
+with <code>j</code>. bmm 1.5.0 has no simulation-based calibration or
+parameter-recovery study of this version; see <code><a href="mixture2p.html">mixture2p()</a></code> for what has
+been checked instead.</p></dd>
 
 
 <dt id="arg-vp-nodes">vp_nodes<a class="anchor" aria-label="anchor" href="#arg-vp-nodes"></a></dt>

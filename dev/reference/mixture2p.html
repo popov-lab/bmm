@@ -113,7 +113,16 @@ with <code>j</code>. The integral is evaluated by quadrature, which costs about 
 much per gradient at the default <code>vp_nodes</code>; expect a larger factor in wall
 time, since the posterior geometry also needs more leapfrog steps. <code>tau</code> is
 the parameter that needs the most data, and is often only weakly identified
-in small designs.</p></dd>
+in small designs.</p>
+<p>bmm 1.5.0 has no simulation-based calibration or parameter-recovery study
+of the variable-precision versions of <code>mixture2p()</code>, <code><a href="mixture3p.html">mixture3p()</a></code> and
+<code><a href="imm.html">imm()</a></code>: at the quadrature's cost, such a study does not fit this release.
+What has been checked: the accuracy of the quadrature against a
+high-resolution reference (see <code>vp_nodes</code>) and, on the data of van den
+Berg, Awh and Ma (2014), the variable-precision versions of <code><a href="mixture3p.html">mixture3p()</a></code>.
+Their log likelihood agreed with an independent implementation of the
+model to within 4e-4, and maximum-likelihood fits at the default 81 nodes
+agreed with fits at up to 601 nodes to within 1e-4.</p></dd>
 
 
 <dt id="arg-vp-nodes">vp_nodes<a class="anchor" aria-label="anchor" href="#arg-vp-nodes"></a></dt>
@@ -319,6 +328,8 @@ Variability in encoding precision accounts for visual short-term memory
 limitations. PNAS, 109(22), 8780-8785.</p>
 <p>Fougnie, D., Suchow, J. W., &amp; Alvarez, G. A. (2012). Variability in the
 quality of visual working memory. Nature Communications, 3(1), 1229.</p>
+<p>van den Berg, R., Awh, E., &amp; Ma, W. J. (2014). Factorial comparison of
+working memory models. Psychological Review, 121(1), 124-149.</p>
     </div>
 
     <div class="section level2">

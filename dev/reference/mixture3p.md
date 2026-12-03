@@ -89,7 +89,10 @@ mixture3p(
   `version = "slot_averaging"`, the precision of an item held in `j`
   slots is the sum of `j` independent slot draws,
   `gamma(shape = j * J(kappa) / tau, scale = tau)`, so its variance
-  grows with `j`.
+  grows with `j`. bmm 1.5.0 has no simulation-based calibration or
+  parameter-recovery study of this version; see
+  [`mixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p.md)
+  for what has been checked instead.
 
 - vp_nodes:
 
