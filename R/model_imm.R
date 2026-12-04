@@ -265,7 +265,7 @@ imm <- function(resp_error, nt_features, nt_distances, set_size, regex = FALSE,
   if ("setsize" %in% names(dots)) set_size <- dots$setsize
   if (version == "abc") nt_distances <- NULL
   stop_missing_args()
-  .check_set_size_regex(set_size, regex)
+  set_size <- .check_set_size_regex(set_size, regex)
   .circmix_check_variable_precision(variable_precision, vp_nodes)
 
   .model_imm(
@@ -492,7 +492,7 @@ IMMfull <- function(resp_error, nt_features, nt_distances, set_size, regex = FAL
   .warn_old_circmix_forms(dots, "IMMfull()", 'imm()')
   if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
-  .check_set_size_regex(set_size, regex)
+  set_size <- .check_set_size_regex(set_size, regex)
   .model_imm(
     resp_error = resp_error, nt_features = nt_features,
     nt_distances = nt_distances, set_size = set_size, regex = regex,
@@ -510,7 +510,7 @@ IMMbsc <- function(resp_error, nt_features, nt_distances, set_size, regex = FALS
   .warn_old_circmix_forms(dots, "IMMbsc()", 'imm(version = "bsc")')
   if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
-  .check_set_size_regex(set_size, regex)
+  set_size <- .check_set_size_regex(set_size, regex)
   .model_imm(
     resp_error = resp_error, nt_features = nt_features,
     nt_distances = nt_distances, set_size = set_size, regex = regex,
@@ -529,7 +529,7 @@ IMMabc <- function(resp_error, nt_features, set_size, regex = FALSE, ...) {
   .warn_old_circmix_forms(dots, "IMMabc()", 'imm(version = "abc")')
   if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
-  .check_set_size_regex(set_size, regex)
+  set_size <- .check_set_size_regex(set_size, regex)
   .model_imm(
     resp_error = resp_error, nt_features = nt_features, set_size = set_size,
     regex = regex, version = "abc", call = call, ...

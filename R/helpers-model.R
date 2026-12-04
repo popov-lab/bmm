@@ -1029,17 +1029,19 @@ model_docs.bmmodel <- function(model, components = "all") {
 # set_size and regex of mixture3p(), imm() and the IMM*() wrappers (#722). A
 # column name is looked up in the data only by check_data(); left to it, a
 # fractional set size surfaced as a wrong count of nt_features columns. A
-# number is whole up to rounding error, as 0.1 * 3 * 10 ran before; round()
-# rather than %% 1, which warns for large numbers
+# number is whole up to rounding error, as 0.1 * 3 * 10 ran before, and is
+# returned rounded, as check_data() truncates 1.2 / 0.4 to 2; round() rather
+# than %% 1, which warns for large numbers
 .check_set_size_regex <- function(set_size, regex) {
   stopif(
     !(is.character(set_size) || is.numeric(set_size)) || length(set_size) != 1 || is.na(set_size) ||
-      (is.numeric(set_size) && (!is.finite(set_size) || set_size < 1 ||
+      (is.numeric(set_size) && (!is.finite(set_size) || round(set_size) < 1 ||
         abs(set_size - round(set_size)) > sqrt(.Machine$double.eps))),
     "`set_size` must be the name of one data column or one whole number of at least 1, \\
     not {.shown_value(set_size)}."
   )
   stopif(!isTRUE(regex) && !isFALSE(regex), "`regex` must be TRUE or FALSE, not {.shown_value(regex)}.")
+  if (is.numeric(set_size)) round(set_size) else set_size
 }
 
 # an argument value as a message shows it: a long vector, such as a data

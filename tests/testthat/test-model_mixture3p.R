@@ -419,6 +419,15 @@ test_that("mixture3p() names a long set_size by its length", {
 test_that("mixture3p() takes a whole set_size up to rounding error, without a warning", {
   expect_no_condition(mixture3p("y", "nt", set_size = 0.1 * 3 * 10))
   expect_no_condition(mixture3p("y", "nt", set_size = 1e20))
+  expect_no_condition(mixture3p("y", "nt", set_size = 49 * (1 / 49)))
+})
+
+test_that("a set_size just below a whole number is fitted as that number", {
+  dat <- data.frame(y = c(-1, 0, 1, 2), nt1 = c(1, 2, -2, 0), nt2 = c(-1, 3, 0, 2))
+  fit <- bmm(bmf(kappa ~ 1, thetat ~ 1, thetant ~ 1), dat, mixture3p("y", c("nt1", "nt2"), set_size = 1.2 / 0.4),
+    backend = "mock", mock_fit = 1, rename = FALSE
+  )
+  expect_equal(unique(brms::standata(fit)$vint1), 3)
 })
 
 test_that("mixture3p() refuses a missing regex", {
