@@ -20,10 +20,11 @@ old_nt_model <- function(name) {
 }
 
 # brms::update.brmsfit() reads the sampler settings from fit$fit, where the
-# mock fixtures store 1
+# mock fixtures store 1; mode 0 (sampled) because brms >= 2.24.0 restructures an
+# old fit through variables(), which rstan answers only for a set mode
 stanfit_stub <- function() {
   skip_if_not_installed("rstan")
-  methods::new("stanfit", sim = list(
+  methods::new("stanfit", mode = 0L, sim = list(
     iter = 10L, warmup = 5L, chains = 1L, thin = 1L,
     samples = list(structure(list(), args = list(control = list())))
   ))
