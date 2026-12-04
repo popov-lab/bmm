@@ -438,7 +438,7 @@ test_that("a set_size just below a whole number is fitted as that number", {
   fit <- bmm(bmf(kappa ~ 1, thetat ~ 1, thetant ~ 1), dat, mixture3p("y", c("nt1", "nt2"), set_size = 1.2 / 0.4),
     backend = "mock", mock_fit = 1, rename = FALSE
   )
-  expect_equal(unique(brms::standata(fit)$vint1), 3)
+  expect_equal(unique(as.vector(brms::standata(fit)$vint1)), 3)
 })
 
 test_that("mixture3p() refuses a missing regex", {
