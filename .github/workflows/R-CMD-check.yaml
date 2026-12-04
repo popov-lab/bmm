@@ -60,6 +60,10 @@ jobs:
       # As cmdstanr is not yet on CRAN, configure the action to only install the
       # 'Depends' packages by default and then manually specify the 'Suggests'
       # packages that are needed for R CMD CHECK
+      # RcppEigen is pinned: rstan cannot compile `x = exp(x)` against RcppEigen 0.5
+      # on this runner's AVX build while StanHeaders ships Stan Math 5.3, and
+      # test-model_rdm-stability.R compiles through rstan. Drop the pin once
+      # StanHeaders carries Stan Math 5.4.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: NA
@@ -85,6 +89,7 @@ jobs:
             fansi
             yaml
             roxygen2
+            RcppEigen@0.3.4.0.2
 
       # Cache the built CmdStan so it is only compiled when a new version is
       # released (the cache key includes the latest release version)
