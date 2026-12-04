@@ -80,6 +80,14 @@ bmm's `d*`/`r*` functions or the Stan likelihood; the file header says how.
 | `sdt_cdp` | observer: familiarity plus recollection, both normal | 20, 50 x 30, 100, 300, 600 | 100 | to come |
 | `ezcdm` | 2-D Wiener process to the circle's edge, then summarised | 20, 50 x 30, 100, 300 | 50 | to come |
 
+The `ezcdm` calibration differs from the others: 4 chains of 3000 iterations
+(1000 warmup) with ranks thinned by 40, its own calibration prior with a
+printed reason, and a rule (`sbc$accept`) that refuses a data set with a row
+whose RT SD is under 5% of its mean RT. The rule needs bmmtools 0.3.1.9000 or
+later (the development version on GitHub). bmmtools 0.3.1 would apply the
+rule nowhere and say nothing, so the plan stops under it with an error that
+names the build it needs.
+
 To run a plan and render its card (`local/` is untracked):
 
 ```r

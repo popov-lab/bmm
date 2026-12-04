@@ -24,6 +24,14 @@
 # continuous path; the boundary is therefore moved inward by 0.5826 * sqrt(dt)
 # (the Broadie-Glasserman-Kou continuity correction, which holds for any
 # diffusion with unit noise at the boundary).
+#
+# The calibration refuses some simulated data sets (`sbc$accept`, below).
+# That needs bmmtools 0.3.1.9000 or later (the development version on
+# GitHub). bmmtools 0.3.1 would build this plan without an error and apply
+# the rule nowhere, so its calibration would include the data sets the rule
+# refuses; the plan therefore stops under it.
+if (!"accept" %in% names(formals(bmmtools::sbc))) stop("This plan needs bmmtools 0.3.1.9000 or later (sbc(accept =)).")
+
 ezcdm_euler <- function(drift, bound) {
   n <- length(drift)
   dt <- pmin(1e-3 * pmin(pmax(bound^2, 1), 100), 0.02 * bound / pmax(drift, 1e-3))
@@ -107,7 +115,62 @@ bmmtools::validation_plan(
   generator = ezcdm_generator,
   sbc = list(
     generator = ezcdm_sbc_generator, cores_per_fit = 4L,
-    sampler = list(chains = 4L, iter = 1000L, warmup = 500L, control = list(adapt_delta = 0.95))
+    # longer chains for margin, not as a repair: a diagnosis of the stuck fits
+    # found none that needed them; thinning by 40 keeps the maximum rank at
+    # 199, as 1000 iterations gave it, so the per-fit bar and the band read on
+    # one scale
+    sampler = list(chains = 4L, iter = 3000L, warmup = 1000L, control = list(adapt_delta = 0.95)),
+    thin_ranks = 40L,
+    # a data set with a row whose RT SD is under 5% of its mean RT is refused
+    # together with its prior draw; the rule reads the simulated data only and
+    # calls no helper, because the stage key reads the function's own text
+    accept = function(data) all(sqrt(data$var_rt) / data$mean_rt >= 0.05),
+    accept_reason = paste(
+      "A data set is refused when one of its rows has a standard deviation of the response times below 5% of their",
+      "mean, at the 50 trials per row of this calibration. The model reads such a row as a decision of a few",
+      "milliseconds and fixes that subject's non-decision time almost exactly; with a random effect on the",
+      "non-decision time the sampler then often runs at its maximum tree depth for most transitions (called stuck",
+      "below), and some of these fits fail the convergence check. This comes from how brms writes subject effects,",
+      "as an intercept plus an offset; no defect was found in the likelihood.",
+      "The rule reads the simulated data only, so the ranks of a correct implementation stay uniform on the data",
+      "sets it keeps (Modrák et al., 2025, Bayesian Analysis 20(2), section 3.2). It is close to necessary, not",
+      "sufficient: in two runs it was not read off, it caught 24 of 25 and 28 of 34 stuck fits, but only 24 of 39",
+      "and 28 of 36 of the data sets it would refuse got stuck, and 8 and 15 of them failed the convergence check.",
+      "It would have refused 36 and 39 of 200 data sets in two earlier runs under this prior, and 36 of 100 under",
+      "bmm's default priors. The kept draws are therefore not",
+      "distributed as the prior, and the calibration speaks for the region the rule keeps. bmm() warns about such",
+      "rows when it fits an ezcdm() model: below 5% up to 200 trials, rising to 8% at 512; rows of fewer than 30",
+      "trials are not checked."
+    ),
+    # in an earlier calibration under bmm's default priors a third of the fits
+    # got stuck on subjects with boundaries far below any published fit; this
+    # prior was chosen from the literature and the design before any
+    # calibration ran under it, and the card prints the reason
+    prior = brms::prior("normal(0.5, 0.5)", class = "Intercept", dpar = "bound") +
+      brms::prior("normal(0, 0.5)", class = "sd", dpar = "drift") +
+      brms::prior("normal(0, 0.5)", class = "sd", dpar = "bound") +
+      brms::prior("normal(0, 0.5)", class = "sd", dpar = "ndt"),
+    prior_reason = paste(
+      "Published circular diffusion fits (noise 1) put the boundary between 1.6 and 4.1 (Smith et al., 2020;",
+      "Qarehdaghi & Amani Rad, 2024) and imply a between-participant SD near 0.25 to 0.45 on the log scale,",
+      "derived from the ranges of four participants. bmm's default priors (bound intercept normal(0.5, 1),",
+      "between-subject SDs exponential(2)) put a fifth of simulated data sets at two or more subjects with",
+      "boundaries below 0.3, where responses are near uniform and decisions take under 50 ms; most such fits in",
+      "an earlier run did not converge. The calibration uses a bound intercept normal(0.5, 0.5) and",
+      "half-normal(0, 0.5) SDs, fixed before any calibration ran under them; the drift and non-decision time",
+      "intercepts keep bmm's priors. Calibration is shown for that region only."
+    )
+  ),
+  # the prior draws hold the circular mean only (posterior_predict returns
+  # rezcdm()$mean_angle), so no floor or ceiling can be judged; the card prints
+  # the reason
+  prior_check = list(
+    range = c(NA, NA),
+    range_reason = paste(
+      "Not judged: the prior-predictive draws hold the circular mean only,",
+      "which has no floor or ceiling; the RT moments and the circular variance",
+      "need bmmtools to draw through bmm::pp_simulate()."
+    )
   ),
   seed = 2026
 )
