@@ -570,7 +570,7 @@ test_that("the Stan log-likelihood of the sdm() cells keeps its digits for respo
 # inside a function whose signature is built from the stanvars' pll_args, as
 # brms builds partial_log_lik(), called once per slice. The data stanvars and
 # the cell tables come from configure_model(); the parameters are data, one
-# value per row, constant within each run of `run`
+# value per row and, for log c, per cell, constant within each run of `run`
 sdm_grid_stan_program <- function(stanvars) {
   chunk <- function(file) read_lines2(system.file("stan_chunks", file, package = "bmm"))
   funs <- gsub("#include[^\n]*", "", paste(chunk("sdm_kernel_functions.stan"),
@@ -593,7 +593,7 @@ sdm_grid_stan_program <- function(stanvars) {
     "  }\n",
     "}\n",
     "data {\n",
-    "  int<lower=1> N; array[N] int Y; vector[N] par_lc; vector[N] par_kappa; vector[N] par_mu;\n",
+    "  int<lower=1> N; array[N] int Y; array[2, 3] vector[N] par_lc; vector[N] par_kappa; vector[N] par_mu;\n",
     "  int<lower=1> n_slices; array[n_slices] int slice_start; array[n_slices] int slice_end;\n",
     paste(vapply(Filter(function(sv) !sv$name %in% c("sdm_activation", "sdm_scaling"), data_vars),
                  `[[`, "", "scode"), collapse = "\n"), "\n",
@@ -604,7 +604,7 @@ sdm_grid_stan_program <- function(stanvars) {
     "  array[2, 3] real sliced;\n",
     "  for (sdm_activation in 1:2) for (sdm_scaling in 1:3) {\n",
     "    vector[N] mu = par_mu;\n",
-    "    vector[N] c = par_lc;\n",
+    "    vector[N] c = par_lc[sdm_activation, sdm_scaling];\n",
     "    vector[N] kappa = par_kappa;\n",
     "    real lp = sdm_grid_lpmf(Y | mu, c, kappa, sdm_K, sdm_activation, sdm_scaling);\n",
     serial, "\n",
@@ -636,8 +636,9 @@ sdm_grid_stan_compiled <- local({
 
 # One fixed-param run over the design `dat` (columns y, lc, kappa, mu, run and
 # the option columns of `model`); returns Stan's serial and sliced
-# log-likelihood per cell
-sdm_grid_stan_run <- function(model, dat, slice = 7L) {
+# log-likelihood per cell. `lc` holds log c per row and cell, cells in the
+# order of sdm_grid_peak
+sdm_grid_stan_run <- function(model, dat, slice = 7L, lc = matrix(dat$lc, nrow(dat), 6)) {
   formula <- bmf(c ~ 0 + run, kappa ~ 0 + run)
   stanvars <- withr::with_options(list(bmm.sort_data = FALSE), {
     suppressMessages(configure_model(model, check_data(model, dat, formula), formula)$stanvars)
@@ -647,7 +648,8 @@ sdm_grid_stan_run <- function(model, dat, slice = 7L) {
   starts <- seq(1L, nrow(dat), by = slice)
   data <- c(
     list(
-      N = nrow(dat), Y = checked$sdm_bin, par_lc = dat$lc, par_kappa = dat$kappa, par_mu = dat$mu,
+      N = nrow(dat), Y = checked$sdm_bin, par_lc = aperm(array(lc, c(nrow(dat), 3, 2)), c(3, 2, 1)),
+      par_kappa = dat$kappa, par_mu = dat$mu,
       n_slices = length(starts), slice_start = starts, slice_end = pmin(starts + slice - 1L, nrow(dat))
     ),
     stats::setNames(lapply(data_vars, `[[`, "sdata"), vapply(data_vars, `[[`, "", "name"))
@@ -775,4 +777,39 @@ test_that("a coarse wheel keeps the exact grid sum, serial and sliced", {
   }
   expect_lt(max(abs(stan$serial - r)), 1e-10)
   expect_lt(max(abs(stan$sliced - stan$serial)), 1e-10)
+})
+
+test_that("the Stan likelihood of the full wheel keeps its digits at a peak near exp(30)", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  design <- sdm_grid_peak$full
+  stan <- sdm_grid_stan_run(sdm("y", n_options = 360), design$dat, lc = design$lc)
+  # measured 4.1e-12; with the peak in both terms the cells were off by up to 0.10
+  expect_lt(max(abs(stan$serial - design$log_lik)), 1e-9)
+  expect_lt(max(abs(stan$sliced - stan$serial)), 1e-10)
+})
+
+test_that("the Stan likelihood of option sets keeps its digits at a peak near exp(30)", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  design <- sdm_grid_peak$sets
+  model <- sdm("y", n_options = 360, options = grep("^o[0-9]+$", names(design$dat), value = TRUE))
+  stan <- sdm_grid_stan_run(model, design$dat, slice = 4L, lc = design$lc)
+  # measured 3.1e-13, and off by up to 0.091 with the peak in both terms
+  expect_lt(max(abs(stan$serial - design$log_lik)), 1e-9)
+  expect_lt(max(abs(stan$sliced - stan$serial)), 1e-10)
+})
+
+test_that("the Stan likelihood of the von Mises wheel keeps its digits for responses within 1e-5 of mu", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  design <- sdm_grid_peak$near
+  stan <- sdm_grid_stan_run(sdm("y", n_options = 360), design$dat, slice = 2L, lc = design$lc)
+  # off by 0.043 with the peak in both terms; the Laplace cells are not read,
+  # because their terms are near 1e8 at this distance from mu
+  expect_lt(max(abs(stan$serial[1, ] - design$log_lik[1, ])), 1e-9)
+  expect_lt(max(abs(stan$sliced[1, ] - stan$serial[1, ])), 1e-10)
 })

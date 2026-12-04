@@ -217,6 +217,32 @@ test_that("dsdm() with options is the softmax over the offered options", {
   expect_identical(dsdm(deg2rad(90), 0, 4, 2, n_options = 360, options = options, log = TRUE), -Inf)
 })
 
+# the log-likelihood of an sdm_grid_peak design per cell, from dsdm() row by row
+sdm_grid_peak_dsdm <- function(design) {
+  out <- matrix(NA_real_, 2, 3)
+  for (a in 1:2) for (s in 1:3) {
+    out[a, s] <- sum(vapply(seq_along(design$steps), function(i) {
+      dsdm(design$dat$y[i], design$dat$mu[i], exp(design$lc[i, 3 * (a - 1) + s]), design$dat$kappa[i],
+        n_options = 360, options = if (!is.null(design$options)) design$options[[i]] * pi / 180, log = TRUE,
+        activation = c("vonmises", "laplace")[a], scaling = c("density", "peak", "range")[s]
+      )
+    }, numeric(1)))
+  }
+  out
+}
+
+test_that("dsdm() with n_options keeps its digits at a peak near exp(30), on the full wheel and on option sets", {
+  # measured 5.5e-12 and 3.1e-13; with the peak in both terms the cells were
+  # off by up to 0.094 and 0.095
+  expect_lt(max(abs(sdm_grid_peak_dsdm(sdm_grid_peak$full) - sdm_grid_peak$full$log_lik)), 1e-9)
+  expect_lt(max(abs(sdm_grid_peak_dsdm(sdm_grid_peak$sets) - sdm_grid_peak$sets$log_lik)), 1e-9)
+})
+
+test_that("dsdm() with n_options keeps its digits for von Mises responses within 1e-5 of mu", {
+  # measured 1.8e-15, and off by 0.042 with the peak in both terms
+  expect_lt(max(abs(sdm_grid_peak_dsdm(sdm_grid_peak$near)[1, ] - sdm_grid_peak$near$log_lik[1, ])), 1e-9)
+})
+
 test_that("dsdm() refuses options without n_options and a bad n_options", {
   expect_error(dsdm(0, options = c(0, 1)), "need `n_options`")
   expect_error(dsdm(0, n_options = 7), "even whole number of at least 4")

@@ -224,6 +224,24 @@ test_that("log_lik() of an option set is dsdm() with the trial's options", {
   )
 })
 
+test_that("log_lik() of the grid cells keeps its digits at a peak near exp(30)", {
+  # with the peak in both terms the cells were off by 0.004 to 0.095
+  absent <- .option_absent(360L)
+  for (name in c("full", "sets")) {
+    design <- sdm_grid_peak[[name]]
+    vint <- lapply(seq_len(max(0, lengths(design$options))), function(j) {
+      vapply(design$options, function(o) if (j <= length(o)) as.integer(o[j]) else absent, integer(1))
+    })
+    names(vint) <- glue("vint{seq_along(vint)}")
+    for (a in 1:2) for (s in 1:3) {
+      dpars <- list(mu = t(design$dat$mu), c = t(exp(design$lc[, 3 * (a - 1) + s])), kappa = t(design$dat$kappa))
+      prep <- grid_prep(design$steps, dpars, vint, activation = a, scaling = s)
+      log_lik <- sum(vapply(seq_along(design$steps), function(i) log_lik_sdm_grid(i, prep), numeric(1)))
+      expect_lt(abs(log_lik - design$log_lik[a, s]), 1e-9, label = glue("|error| of {name}, cell {a}, {s}"))
+    }
+  }
+})
+
 test_that("log_lik() of a response outside the trial's options is -Inf, as in dsdm()", {
   dpars <- list(mu = matrix(0, 3, 2), c = matrix(5:7, 3, 2), kappa = matrix(2, 3, 2))
   absent <- .option_absent(360L)

@@ -768,11 +768,16 @@ sdm_stanvar_int_matrix <- function(x, name, rows, cols) {
   offsets[offsets != .option_absent(prep$data$sdm_K)]
 }
 
-# the log of the sum over a set of options of exp(c* s(x - mu)), one value per
-# element of the parameter vectors; NULL options is the full wheel. In the
-# form peak + log sum exp(peak expm1(log s)), which loses no digits at a
-# large peak; with mu = 0 the full wheel takes each distance once with its
-# multiplicity
+# the log of the sum over a set of options of exp(c* (s(x - mu) - 1)), one
+# value per element of the parameter vectors; NULL options is the full wheel.
+# The peak c* is left out here and in the numerator, because c* s and the sum
+# cancel and, formed apart, lose a digit of the density per digit of c*. That
+# holds while an offered option lies near mu: where every offered option is
+# so far from mu that its activation is below about 1e-5 of the peak, both
+# terms are near -c* again, and the density loses its digits once c* passes
+# about 1e5. A fit with mu fixed at 0 does not get there, since every trial
+# offers the target. With mu = 0 the full wheel takes each distance once with
+# its multiplicity
 .sdm_grid_log_sum <- function(options, mu, log_cstar, kappa, activation, n_options) {
   n <- max(length(mu), length(log_cstar), length(kappa))
   mu <- rep_len(mu, n)
@@ -788,7 +793,7 @@ sdm_stanvar_int_matrix <- function(x, name, rows, cols) {
     delta <- outer(-mu[rows], offsets * step, `+`)
     terms <- peak[rows] * expm1(.sdm_log_s(delta, kappa[rows], activation)) +
       rep(log_mult, each = length(rows))
-    out[rows] <- peak[rows] + matrixStats::rowLogSumExps(terms)
+    out[rows] <- matrixStats::rowLogSumExps(terms)
   }
   out
 }
@@ -797,7 +802,7 @@ sdm_stanvar_int_matrix <- function(x, name, rows, cols) {
 # minus log(2 pi / n_options): the density scale of the continuous model
 .sdm_grid_log_density <- function(x, mu, log_cstar, kappa, activation, n_options, options = NULL) {
   bins <- .bin_options(x, n_options, "radians")
-  numerator <- exp(log_cstar + .sdm_log_s(bins * 2 * pi / n_options - mu, kappa, activation))
+  numerator <- exp(log_cstar) * expm1(.sdm_log_s(bins * 2 * pi / n_options - mu, kappa, activation))
   out <- numerator - .sdm_grid_log_sum(options, mu, log_cstar, kappa, activation, n_options) -
     log(2 * pi / n_options)
   if (!is.null(options)) {
@@ -840,7 +845,7 @@ log_lik_sdm_grid <- function(i, prep) {
   if (!is.null(d$options) && !is.na(y) && !y %in% d$options) {
     return(rep(-Inf, prep$ndraws))
   }
-  exp(d$log_cstar + .sdm_log_s(y * 2 * pi / n_options - d$mu, d$kappa, d$cell$activation)) -
+  exp(d$log_cstar) * expm1(.sdm_log_s(y * 2 * pi / n_options - d$mu, d$kappa, d$cell$activation)) -
     d$log_sum - log(2 * pi / n_options)
 }
 
