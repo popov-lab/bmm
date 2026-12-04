@@ -38,6 +38,40 @@ sdt_ranking_sbc_generator <- function(draws, data) {
   data
 }
 
+# The prior-predictive row counts simulated subjects, not trials: on one row per
+# trial every response sits at a bound of its own range, so per-trial floor and
+# ceiling rates describe the row format rather than the prior. A (draw, subject)
+# pair counts at the ceiling when the target is ranked first on every trial, and
+# at the floor when the target is ranked last on every trial. The index is the
+# share of trials with the target ranked first; it is below chance when it lies
+# under its 2.5 % quantile for a subject at chance (1/m).
+sdt_ranking_prior_summary <- function(yrep, data) {
+  # the draws hold one 0/1 slice per rank; the target's rank on each trial
+  rank <- Reduce(`+`, lapply(seq_len(dim(yrep)[3]), function(k) yrep[, , k] * k))
+  last <- dim(yrep)[3]
+  pairs <- do.call(rbind, lapply(split(seq_len(nrow(data)), data$id), function(rows) {
+    first <- rowMeans(rank[, rows, drop = FALSE] == 1)
+    data.frame(
+      ceiling = first == 1,
+      floor = rowMeans(rank[, rows, drop = FALSE] == last) == 1,
+      index = first,
+      below = first < stats::qbinom(0.025, length(rows), 1 / last) / length(rows)
+    )
+  }))
+  data.frame(
+    response = "per subject",
+    statistic = c(
+      "floor_rate", "ceiling_rate", "bound_rate_any",
+      "index_q05", "index_q50", "index_q95", "below_chance_rate"
+    ),
+    value = c(
+      mean(pairs$floor), mean(pairs$ceiling), mean(pairs$floor | pairs$ceiling),
+      stats::quantile(pairs$index, c(0.05, 0.5, 0.95), names = FALSE),
+      mean(pairs$below)
+    )
+  )
+}
+
 bmmtools::validation_plan(
   bmm::sdt_ranking(response = "rank", m = sdt_ranking_m, dist = "gumbel_min"),
   # d = 1.6 sits 0.6 prior SDs above the prior centre (1); m = 4 so that the
@@ -51,6 +85,18 @@ bmmtools::validation_plan(
   sbc = list(
     generator = sdt_ranking_sbc_generator, cores_per_fit = 4L,
     sampler = list(chains = 4L, iter = 1000L, warmup = 500L, control = list(adapt_delta = 0.95))
+  ),
+  # floor and ceiling per simulated subject (see the summary above); bmmtools
+  # knows no range for a trial row, and the reason is printed on the card
+  prior_check = list(
+    summary = sdt_ranking_prior_summary, range = c(NA, NA),
+    range_reason = paste(
+      "Rates per simulated subject (draw x subject), not per (trial, rank)",
+      "cell: ceiling = target ranked first on every trial; floor = target",
+      "ranked last on every trial. Reported beside them: quantiles of the",
+      "share of trials at rank 1, and below_chance_rate (under its 2.5 %",
+      "binomial quantile at 1/m)."
+    )
   ),
   seed = 2026
 )
