@@ -1,10 +1,9 @@
-// Frechet drift (shape v, scale s); never frechet_lccdf, see .lba_frechet_log_dF() in R/distributions.R
-
+// log of the Frechet CDF with shape v and scale s
 real lba_frechet_log_F(real x, real v, real s) {
   return -pow(x / s, -v);
 }
 
-// log(F(hi) - F(lo)), from the upper tail once F(lo) > 1/2
+// log(F(hi) - F(lo)) of the Frechet CDF F, for hi > lo
 real lba_frechet_log_dF(real lo, real hi, real v, real s) {
   real lF_lo = lba_frechet_log_F(lo, v, s);
   real lF_hi = lba_frechet_log_F(hi, v, s);
@@ -14,7 +13,7 @@ real lba_frechet_log_dF(real lo, real hi, real v, real s) {
   return log_diff_exp(lF_hi, lF_lo);
 }
 
-// M by 16-point Gauss-Legendre in log space; accuracy envelope by .lba_frechet_log_M() in R
+// log of the drift rate times its Frechet density, integrated over the rates that reach b at time t
 real lba_frechet_log_M(real t, real v, real b, real A, real s) {
   array[16] real nodes = {
     -0.9894009349916499, -0.9445750230732326, -0.8656312023878318,
@@ -46,12 +45,12 @@ real lba_frechet_log_M(real t, real v, real b, real A, real s) {
   return log(half_range) + log_sum_exp(log_terms);
 }
 
-// Single-accumulator log-PDF for LBA with Frechet drift
+// log density of one accumulator's finishing time t, with a Frechet drift rate (shape v, scale s)
 real lba_frechet_single_lpdf(real t, real v, real b, real A, real s) {
   return lba_frechet_log_M(t, v, b, A, s) - log(A);
 }
 
-// Single-accumulator log-survival for LBA with Frechet drift
+// log probability that one accumulator has not finished by time t, with a Frechet drift rate
 real lba_frechet_single_lccdf(real t, real v, real b, real A, real s) {
   real lo = (b - A) / t;
   real hi = b / t;

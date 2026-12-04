@@ -1,18 +1,17 @@
-// Lognormal drift LN(v, s); dz from log1m(A / b) so a tiny A keeps its digits
-
+// log(Phi(z_hi) - Phi(z_lo)) for an interval of width dz
 real lba_lognormal_log_dPhi(real z_lo, real z_hi, real dz) {
   if (dz < 1e-4) return lba_log_phi_int_narrow(z_lo, z_hi);
   return lba_log_Phi_diff(z_lo, z_hi);
 }
 
-// Single-accumulator log-PDF for LBA with lognormal drift
+// log density of one accumulator's finishing time t, with a lognormal drift rate (meanlog v, sdlog s)
 real lba_lognormal_single_lpdf(real t, real v, real b, real A, real s) {
   real z_hi = (log(b / t) - v) / s;
   real dz = -log1m(A / b) / s;
   return v + 0.5 * square(s) + lba_lognormal_log_dPhi(z_hi - dz - s, z_hi - s, dz) - log(A);
 }
 
-// Single-accumulator log-survival for LBA with lognormal drift
+// log probability that one accumulator has not finished by time t, with a lognormal drift rate
 real lba_lognormal_single_lccdf(real t, real v, real b, real A, real s) {
   real z_hi = (log(b / t) - v) / s;
   real dz = -log1m(A / b) / s;
