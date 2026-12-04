@@ -156,11 +156,12 @@ check_data.ddm <- function(model, data, formula) {
 
   data <- check_rt_data(
     data, rt_var, response_var,
-    fast_rt_hint = paste0(
-      "It is likely that the model will not be able to sample with the ",
-      "current settings of the initial values.\n\n",
-      "Either pass your own initial value function or consider filtering ",
-      "reaction times below 0.100 seconds."
+    fast_rt_hint = paste(
+      "Such fast responses are often anticipations and pull the estimate of",
+      "`ndt` down. `ndt` has to stay below every response time it applies to:",
+      "a single fast response lowers `ndt` for all of those trials, and the",
+      "other parameters follow. Remove anticipations trial by trial before the",
+      "fit."
     )
   )
   data[[response_var]] <- code_dec_response(data[[response_var]], response_var)

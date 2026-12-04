@@ -54,13 +54,19 @@
   }
 }
 
-# log Z = log 2 + c* + log of the integral of exp(c* expm1(log s(u))) over
-# [0, pi]: the integrand over its peak, so that exp() neither overflows at
-# large c* (dsdm() before #558 stopped once log Z passed 709) nor loses digits
-# near the peak. The rules are the Stan normalisers of sdm_simple_functions.stan
-# and sdm_kernel_functions.stan, vectorised over cells; one integrate() call per
-# cell would make log_lik(), and so loo(), several times slower than before
-.sdm_log_z <- function(log_cstar, kappa, activation) {
+# base R has no expm1() for a complex argument, and dsdm() has run on a complex
+# column of a data frame since bmm 1.4
+.sdm_expm1 <- function(x) {
+  if (is.complex(x)) exp(x) - 1 else expm1(x)
+}
+
+# log Z less the peak c*: log 2 + log of the integral over [0, pi] of
+# exp(c* expm1(log s(u))), which neither overflows at large c* nor loses digits
+# near the peak. dsdm() subtracts it from c* (s - 1), because c* s and log Z
+# cancel and, formed apart, lose a digit of the density per digit of c*. The
+# rules are the Stan normalisers, vectorised over cells: one integrate() call
+# per cell would make log_lik(), and so loo(), several times slower
+.sdm_log_z_less_peak <- function(log_cstar, kappa, activation) {
   n <- max(length(log_cstar), length(kappa))
   log_cstar <- rep_len(log_cstar, n)
   kappa <- rep_len(kappa, n)
@@ -69,7 +75,7 @@
   if (!any(ok)) {
     return(out)
   }
-  out[ok] <- log(2) + exp(log_cstar[ok]) + .sdm_log_int(log_cstar[ok], kappa[ok], activation)
+  out[ok] <- log(2) + .sdm_log_int(log_cstar[ok], kappa[ok], activation)
   out
 }
 

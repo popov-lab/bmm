@@ -397,8 +397,8 @@ configure_model.sdm <- function(model, data, formula) {
   }
   activation <- model$other_vars$activation
   scaling <- model$other_vars$scaling
-  # the default cell keeps the family, chunks and stanvars of the fits before
-  # #558, so their Stan code stays byte-identical (test-model_sdm-stancode.R);
+  # the default cell keeps the family, chunk files and stanvars of the fits
+  # before #558, and test-model_sdm-stancode.R pins the program it writes;
   # the other cells pass the cell to Stan as two integer codes
   family_name <- if (.sdm_is_default_cell(activation, scaling)) "sdm_simple" else "sdm_cont"
   # note - c has a log link, but I've coded it manually for computational efficiency
@@ -437,11 +437,11 @@ configure_model.sdm <- function(model, data, formula) {
     # Guard direct configure_model.sdm() calls that bypass check_data.sdm().
     run_metadata <- sdm_run_metadata(data, formula, model)
   }
-  # 16 nodes per panel and the 32-node wide rule keep log Z within 4e-12
-  # where it is below 1e4 and, above it, within 5e-10 to log c = 12 and
-  # kappa = 3000 and within 3 ulps beyond; where sdm_simple_ldenom()
-  # switches between them they differ by 4e-14 (#615). The Laplace rule
-  # reuses the 16 nodes (#558). test-model_sdm-stan.R holds the bars
+  # 16 nodes per panel and the 32-node wide rule keep log Z less the peak,
+  # which is what the likelihood subtracts, within 2e-13 over the cells of
+  # test-model_sdm-stan.R, to log c = 12 and kappa = 3000; where
+  # sdm_simple_ldenom() switches between them they differ by 4e-14 (#615).
+  # The Laplace rule reuses the 16 nodes (#558) and holds 2e-12 there
   gl <- .gl_rule(16L)
   wide <- .sdm_wide_rule()
   stanvars <- brms::stanvar(scode = stan_funs, block = "functions") +

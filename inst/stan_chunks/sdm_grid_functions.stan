@@ -38,7 +38,7 @@
     }
     if (activation == 1 && K >= 90
         && fmax(log_peak, 0) + log(kappa) + 2 * log(2.25 * 2 * pi() / K) <= 0) {
-      return log(K) - sdm_vm_ldenom_peak(log_peak, kappa, gl_x, gl_w, wide_cosm1, wide_w);
+      return peak + log(K) - sdm_vm_ldenom_peak(log_peak, kappa, gl_x, gl_w, wide_cosm1, wide_w);
     }
     if (mu == 0) {
       int n = rows(grid_half);

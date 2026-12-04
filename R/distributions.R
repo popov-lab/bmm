@@ -407,16 +407,16 @@ dsdm <- function(x, mu = 0, c = 3, kappa = 3.5, log = FALSE,
   }
   log_cstar <- .sdm_dist_log_cstar(c, kappa, activation, scaling, parametrization)
   log_dens <- if (is.null(grid)) {
-    log_z <- if (n_par > 1 && n_par < n) {
+    log_z_less_peak <- if (n_par > 1 && n_par < n) {
       # 17 significant digits round-trip a double, so two sets share a key
       # only if their values are identical
       set <- paste(format(log_cstar, digits = 17), format(kappa, digits = 17))
       first <- !duplicated(set)
-      .sdm_log_z(log_cstar[first], kappa[first], activation)[match(set, set[first])]
+      .sdm_log_z_less_peak(log_cstar[first], kappa[first], activation)[match(set, set[first])]
     } else {
-      .sdm_log_z(log_cstar, kappa, activation)
+      .sdm_log_z_less_peak(log_cstar, kappa, activation)
     }
-    exp(log_cstar + .sdm_log_s(x - mu, kappa, activation)) - log_z
+    exp(log_cstar) * .sdm_expm1(.sdm_log_s(x - mu, kappa, activation)) - log_z_less_peak
   } else {
     .sdm_grid_log_density(x, mu, log_cstar, kappa, activation, grid$n_options, grid$options)
   }

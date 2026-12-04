@@ -59,7 +59,17 @@ with \code{j}. The integral is evaluated by quadrature, which costs about ten ti
 much per gradient at the default \code{vp_nodes}; expect a larger factor in wall
 time, since the posterior geometry also needs more leapfrog steps. \code{tau} is
 the parameter that needs the most data, and is often only weakly identified
-in small designs.}
+in small designs.
+
+bmm 1.5.0 has no simulation-based calibration or parameter-recovery study
+of the variable-precision versions of \code{mixture2p()}, \code{mixture3p()} and
+\code{imm()}: at the quadrature's cost, such a study does not fit this release.
+What has been checked: the accuracy of the quadrature against a
+high-resolution reference (see \code{vp_nodes}) and, on the data of van den
+Berg, Awh and Ma (2014), the variable-precision versions of \code{mixture3p()}.
+Their log likelihood agreed with an independent implementation of the
+model to within 4e-4, and maximum-likelihood fits at the default 81 nodes
+agreed with fits at up to 601 nodes to within 1e-4.}
 
 \item{vp_nodes}{Number of quadrature nodes used when
 \code{variable_precision = TRUE}; must be an odd number of at least 41. With the
@@ -345,5 +355,8 @@ limitations. PNAS, 109(22), 8780-8785.
 
 Fougnie, D., Suchow, J. W., & Alvarez, G. A. (2012). Variability in the
 quality of visual working memory. Nature Communications, 3(1), 1229.
+
+van den Berg, R., Awh, E., & Ma, W. J. (2014). Factorial comparison of
+working memory models. Psychological Review, 121(1), 124-149.
 }
 \keyword{bmmodel}
