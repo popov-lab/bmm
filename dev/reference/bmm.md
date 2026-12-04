@@ -153,7 +153,8 @@ fit_model(
   rstan backend), bmm adds the starting step size set in
   [`bmm_options()`](https://venpopov.com/bmm/dev/reference/bmm_options.md)
   to it; the other entries of `control` are kept. `stanvars` are added
-  to the ones the model sets up, so pass only your own.
+  to the ones the model sets up, so pass only your own; the fit keeps
+  them for [`update()`](https://rdrr.io/r/stats/update.html).
 
 ## Value
 

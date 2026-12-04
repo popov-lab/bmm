@@ -70,8 +70,20 @@ update(
   Further arguments passed to
   [`brms::update.brmsfit()`](https://paulbuerkner.com/brms/reference/update.brmsfit.html).
   `stanvars` are added to the ones the model sets up. The `stanvars` you
-  gave the original fit are not carried over, so pass them again, as in
-  `update(fit, newdata = d, stanvars = sv)`.
+  gave [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) are
+  carried over, here and in the refits that call
+  [`update()`](https://rdrr.io/r/stats/update.html), such as
+  [`add_chains()`](https://venpopov.com/bmm/dev/reference/add_chains.md),
+  [`brms::kfold()`](https://mc-stan.org/loo/reference/kfold-generic.html)
+  and
+  [`brms::reloo()`](https://paulbuerkner.com/brms/reference/reloo.brmsfit.html).
+  A data stanvar keeps the value you gave it, also with `newdata`, so
+  data that vary with the observations belong in the data, not in
+  `stanvars`. `stanvars` given here replace the carried ones and are
+  carried by later updates in their place; `stanvars = NULL` drops them.
+  A fit saved by a version of bmm before 1.5.0 does not know which of
+  its stanvars are yours: pass them once, as in
+  `update(fit, stanvars = sv)`, and later updates carry them over.
 
 ## Value
 

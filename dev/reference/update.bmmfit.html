@@ -109,8 +109,15 @@ model object.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Further arguments passed to <code><a href="https://paulbuerkner.com/brms/reference/update.brmsfit.html" class="external-link">brms::update.brmsfit()</a></code>.
 <code>stanvars</code> are added to the ones the model sets up. The <code>stanvars</code> you
-gave the original fit are not carried over, so pass them again, as in
-<code>update(fit, newdata = d, stanvars = sv)</code>.</p></dd>
+gave <code><a href="bmm.html">bmm()</a></code> are carried over, here and in the refits that call
+<code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>, such as <code><a href="add_chains.html">add_chains()</a></code>, <code><a href="https://mc-stan.org/loo/reference/kfold-generic.html" class="external-link">brms::kfold()</a></code> and <code><a href="https://paulbuerkner.com/brms/reference/reloo.brmsfit.html" class="external-link">brms::reloo()</a></code>.
+A data stanvar keeps the value you gave it, also with <code>newdata</code>, so data
+that vary with the observations belong in the data, not in <code>stanvars</code>.
+<code>stanvars</code> given here replace the carried ones and are carried by later
+updates in their place; <code>stanvars = NULL</code> drops them. A fit saved by a
+version of bmm before 1.5.0 does not know which of its stanvars are yours:
+pass them once, as in <code>update(fit, stanvars = sv)</code>, and later updates carry
+them over.</p></dd>
 
 </dl></div>
     <div class="section level2">

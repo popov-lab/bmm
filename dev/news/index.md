@@ -427,8 +427,20 @@
   on an [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) fit. A
   stanvar that repeats one of the model’s now stops with a message: pass
   only your own, not `fit$stanvars`, and rename any that share a name.
-  [`update()`](https://rdrr.io/r/stats/update.html) does not carry over
-  the stanvars of the original fit; pass them again.
+- [`update()`](https://rdrr.io/r/stats/update.html) now keeps the
+  `stanvars` you gave
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md), and so do
+  [`brms::kfold()`](https://mc-stan.org/loo/reference/kfold-generic.html)
+  and
+  [`brms::reloo()`](https://paulbuerkner.com/brms/reference/reloo.brmsfit.html),
+  which refit through it
+  ([\#693](https://github.com/popov-lab/bmm/issues/693)). Before, they
+  were left out of the refitted model unless you passed them again in
+  each call. A data stanvar keeps its value when you update with
+  `newdata`. `stanvars` given to
+  [`update()`](https://rdrr.io/r/stats/update.html) replace yours. For a
+  fit saved with an earlier version, pass them once with
+  `update(fit, stanvars = )`.
 - A parameter whose formula has no population-level coefficients (no
   intercept and no predictor), such as `kappa ~ 0 + offset(lkappa)` or
   `thetat ~ 0`, no longer stops
