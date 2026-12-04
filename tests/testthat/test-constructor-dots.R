@@ -91,9 +91,16 @@ test_that("a prefix is matched only to an argument no exact name already took", 
 })
 
 test_that("setsize keeps its deprecation warning and nothing more", {
-  setsize_warning <- "The argument 'setsize' is deprecated. Please use 'set_size' instead."
-  deprecated_function <- function(name, version) {
-    paste0("The function `", name, "()` is deprecated. Please use `imm(version = '", version, "')` instead.")
+  setsize_warning <- paste(
+    "`setsize` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest.",
+    "Use `set_size` instead."
+  )
+  # an IMM*() call with setsize meets two old forms and gets one warning for both
+  deprecated_function <- function(name, replacement) {
+    paste0(
+      "`", name, "()` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest. ",
+      "Use `", replacement, "` instead.\n", setsize_warning
+    )
   }
   expect_identical(
     warnings_of(quote(mixture3p("y", nt_features = "x", setsize = 2))), setsize_warning
@@ -101,15 +108,15 @@ test_that("setsize keeps its deprecation warning and nothing more", {
   expect_identical(warnings_of(quote(imm("y", "nt", "d", setsize = 2))), setsize_warning)
   expect_identical(
     warnings_of(quote(IMMfull("y", "nt", "d", setsize = 2))),
-    c(deprecated_function("IMMfull", "full"), setsize_warning)
+    deprecated_function("IMMfull", "imm()")
   )
   expect_identical(
     warnings_of(quote(IMMbsc("y", "nt", "d", setsize = 2))),
-    c(deprecated_function("IMMbsc", "bsc"), setsize_warning)
+    deprecated_function("IMMbsc", 'imm(version = "bsc")')
   )
   expect_identical(
     warnings_of(quote(IMMabc("y", "nt", setsize = 2))),
-    c(deprecated_function("IMMabc", "abc"), setsize_warning)
+    deprecated_function("IMMabc", 'imm(version = "abc")')
   )
 })
 

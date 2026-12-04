@@ -154,6 +154,66 @@ test_that("the abc version asks for no distances", {
   expect_false(grepl("vreal8", code, fixed = TRUE))
 })
 
+# #722: imm() and the IMM*() wrappers share the argument checks of mixture3p()
+set_size_message <- function(given) {
+  paste0("`set_size` must be the name of one data column or one whole number of at least 1, not ", given, ".")
+}
+regex_message <- function(given) paste0("`regex` must be TRUE or FALSE, not ", given, ".")
+# every imm entry point, called with valid arguments but the ones given
+imm_entry_points <- function(...) {
+  list(
+    imm = function() imm("y", "nt", "d", ...),
+    IMMfull = function() suppressWarnings(IMMfull("y", "nt", "d", ...)),
+    IMMbsc = function() suppressWarnings(IMMbsc("y", "nt", "d", ...)),
+    IMMabc = function() suppressWarnings(IMMabc("y", "nt", ...))
+  )
+}
+
+test_that("imm() and the IMM*() wrappers refuse a set_size that is not a whole number", {
+  for (entry in imm_entry_points(set_size = 2.5)) {
+    expect_error(entry(), set_size_message("2.5"), fixed = TRUE)
+  }
+  for (entry in imm_entry_points(set_size = 2.7)) {
+    expect_error(entry(), set_size_message("2.7"), fixed = TRUE)
+  }
+})
+
+test_that("imm() and the IMM*() wrappers keep a set_size just below a whole number as that number", {
+  for (entry in imm_entry_points(set_size = 1.2 / 0.4)) {
+    expect_identical(entry()$other_vars$set_size, 3)
+  }
+})
+
+test_that("imm() and the IMM*() wrappers refuse more than one set_size", {
+  for (entry in imm_entry_points(set_size = c(2, 3))) {
+    expect_error(entry(), set_size_message("c(2, 3)"), fixed = TRUE)
+  }
+})
+
+test_that("imm() and the IMM*() wrappers refuse a set_size that is not finite", {
+  for (entry in imm_entry_points(set_size = Inf)) {
+    expect_error(entry(), set_size_message("Inf"), fixed = TRUE)
+  }
+})
+
+test_that("imm() and the IMM*() wrappers refuse a missing regex", {
+  for (entry in imm_entry_points(set_size = 2, regex = NA)) {
+    expect_error(entry(), regex_message("NA"), fixed = TRUE)
+  }
+})
+
+test_that("imm() and the IMM*() wrappers refuse more than one regex", {
+  for (entry in imm_entry_points(set_size = 2, regex = c(TRUE, FALSE))) {
+    expect_error(entry(), regex_message("c(TRUE, FALSE)"), fixed = TRUE)
+  }
+})
+
+test_that("imm() and the IMM*() wrappers refuse a regex that is not logical", {
+  for (entry in imm_entry_points(set_size = 2, regex = "yes")) {
+    expect_error(entry(), regex_message('"yes"'), fixed = TRUE)
+  }
+})
+
 test_that("every version runs through the bmm() pipeline", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   dat <- oberauer_lin_2017
@@ -588,7 +648,7 @@ test_that("the deprecated IMM constructors warn and build the model imm() builds
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-    expect_true(any(grepl("'setsize' is deprecated", warnings, fixed = TRUE)), label = version)
+    expect_true(any(grepl("`setsize` is deprecated", warnings, fixed = TRUE)), label = version)
     expect_identical(old$other_vars, current$other_vars)
   }
 })

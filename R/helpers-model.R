@@ -908,8 +908,7 @@ model_names <- function() {
 #' @keywords internal
 #' @export
 supported_models <- function(print_call = TRUE) {
-  warning2("`supported_models()` is deprecated as of bmm 1.4.0; use `bmm_models()`. \\
-            It will be removed in 1.6.0.")
+  warn_deprecated("supported_models()", "bmm_models()", since = "1.4.0", removed_in = "1.6.0")
   if (print_call) bmm_models() else model_names()
 }
 
@@ -1015,6 +1014,45 @@ model_docs.bmmodel <- function(model, components = "all") {
 }
 
 
+
+# The old forms of a mixture3p() or imm() call: the IMM*() wrappers and the
+# `setsize` argument, both deprecated in bmm 0.5.0. One warning names all of
+# them, as CONTRIBUTING.md asks one warning per user call
+.warn_old_circmix_forms <- function(dots, constructor = NULL, replacement = NULL) {
+  setsize <- "setsize" %in% names(dots)
+  warn_deprecated(
+    c(constructor, if (setsize) "setsize"), c(replacement, if (setsize) "set_size"),
+    since = "0.5.0", removed_in = "1.6.0"
+  )
+}
+
+# left to check_data(), a fractional set_size surfaced as a wrong count of
+# nt_features columns (#722); whole up to rounding error and returned rounded,
+# as check_data() truncates 1.2 / 0.4 to 2 (round(), as %% 1 warns when large)
+.check_set_size_regex <- function(set_size, regex) {
+  stopif(
+    !(is.character(set_size) || is.numeric(set_size)) || length(set_size) != 1 || is.na(set_size) ||
+      (is.numeric(set_size) && (!is.finite(set_size) || round(set_size) < 1 ||
+        abs(set_size - round(set_size)) > sqrt(.Machine$double.eps))),
+    "`set_size` must be the name of one data column or one whole number of at least 1, \\
+    not {.shown_value(set_size)}."
+  )
+  stopif(!isTRUE(regex) && !isFALSE(regex), "`regex` must be TRUE or FALSE, not {.shown_value(regex)}.")
+  if (is.numeric(set_size)) round(set_size) else set_size
+}
+
+# an argument value as a message shows it: a data column passed by mistake, as
+# a vector or a one-column data frame, by its class and size, not its every value
+.shown_value <- function(x) {
+  shown <- deparse1(x)
+  if (nchar(shown) <= 60) {
+    shown
+  } else if (is.null(dim(x))) {
+    glue("an object of class {class(x)[1]} and length {length(x)}")
+  } else {
+    glue("an object of class {class(x)[1]} and dimensions {paste(dim(x), collapse = ' x ')}")
+  }
+}
 
 #' @param model A string with the name of the model supplied by the user
 #' @return A function of type .model_*
