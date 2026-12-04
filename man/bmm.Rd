@@ -109,7 +109,8 @@ interactive prompt differently than last time forces a refit.}
 description of \code{\link[brms:brm]{brms::brm()}} for more details. Unless \code{control} names a
 \code{step_size} (\code{stepsize} for the rstan backend), bmm adds the starting step
 size set in \code{\link[=bmm_options]{bmm_options()}} to it; the other entries of \code{control} are kept.
-\code{stanvars} are added to the ones the model sets up, so pass only your own.}
+\code{stanvars} are added to the ones the model sets up, so pass only your own;
+the fit keeps them for \code{\link[=update]{update()}}.}
 }
 \value{
 An object of class brmsfit which contains the posterior draws along
