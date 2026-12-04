@@ -3,9 +3,9 @@
 # constant in R/ would make these tests agree with whatever that constant says.
 
 spec_fields <- c(
-  "name", "package", "version", "domain", "task", "citation", "parameters",
+  "name", "model", "package", "version", "domain", "task", "citation", "parameters",
   "default_priors", "init_ranges", "resp_vars", "other_vars", "data_columns",
-  "functions", "contract_version"
+  "trial_level", "functions", "contract_version"
 )
 parameter_columns <- c(
   "parameter", "description", "link", "fixed", "value", "alternative_group", "softmax"
@@ -49,7 +49,7 @@ test_that("model_spec() returns the contract fields for every model and version"
     expect_identical(names(spec$parameters), parameter_columns, label = label)
     expect_identical(names(spec$default_priors), c("parameter", "main", "effects", "sd"), label = label)
     expect_identical(names(spec$init_ranges), c("parameter", "lower", "upper"), label = label)
-    expect_identical(names(spec$data_columns), c("argument", "role"), label = label)
+    expect_identical(names(spec$data_columns), c("argument", "role", "regex"), label = label)
     expect_identical(names(spec$functions), c("density", "generator"), label = label)
 
     pars <- spec$parameters
@@ -76,6 +76,11 @@ test_that("model_spec() returns the contract fields for every model and version"
     # other_vars is "the arguments the model was created with"; constructor
     # bookkeeping would become a contract item under ADR 0005
     alias <- sub("^\\.model_", "", sub("\\(.*$", "", label))
+    expect_identical(spec$model, alias, label = paste(label, "model"))
+    # a model stating neither would be read as aggregated without a word
+    expect_false(is.null(model$trial_level %||% model$other_vars$trial_level),
+                 label = paste(label, "states trial_level in the constructor or other_vars"))
+    expect_true(isTRUE(spec$trial_level) || isFALSE(spec$trial_level), label = paste(label, "trial_level"))
     expect_true(all(names(spec$other_vars) %in% names(formals(get(alias, envir = asNamespace("bmm"))))),
                 label = paste(label, "other_vars within the arguments of", alias))
 
@@ -177,6 +182,7 @@ test_that("model_spec() of mixture2p() is the documented specification", {
   expect_s3_class(spec, "bmm_model_spec")
   expect_identical(unclass(spec), list(
     name = "Two-Parameter Mixture Model",
+    model = "mixture2p",
     package = "bmm",
     version = "simple",
     domain = "Working memory",
@@ -221,8 +227,10 @@ test_that("model_spec() of mixture2p() is the documented specification", {
     other_vars = list(set_size = NULL),
     data_columns = data.frame(
       argument = "resp_error",
-      role = "response error relative to the target, in radians"
+      role = "response error relative to the target, in radians",
+      regex = FALSE
     ),
+    trial_level = TRUE,
     functions = list(density = "dmixture2p", generator = "rmixture2p"),
     contract_version = "0.9"
   ))
@@ -261,6 +269,8 @@ test_that("model_spec() of a fit adds the bmm version the fit was made with", {
   expect_identical(spec$task, "Continuous reproduction")
   expect_identical(spec$functions, list(density = "dmixture3p", generator = "rmixture3p"))
   expect_identical(spec$parameters$parameter, c("mu1", "kappa", "thetat", "thetant"))
+  expect_identical(spec$model, "mixture3p")
+  expect_true(spec$trial_level)
 })
 
 test_that("model_spec() lists only the constructor's arguments in other_vars", {
@@ -291,4 +301,94 @@ test_that("printing a model specification shows the model and its parameters", {
   expect_true(any(grepl("^Package: +bmm$", out)))
   expect_true(any(grepl("^Version: +none$", out)))
   expect_true(any(grepl("criterion\\|bias", out)))
+})
+
+test_that("model_spec() tells a column pattern from a column name", {
+  columns <- function(model) {
+    spec <- model_spec(model)$data_columns
+    setNames(spec$regex, spec$argument)
+  }
+  expect_identical(columns(mixture3p("y", nt_features = "nt", set_size = "ss", regex = TRUE)),
+                   c(resp_error = FALSE, nt_features = TRUE, set_size = FALSE))
+  expect_identical(columns(mixture3p("y", nt_features = "nt", set_size = "ss")),
+                   c(resp_error = FALSE, nt_features = FALSE, set_size = FALSE))
+  expect_identical(columns(imm("y", "nt", "d", "ss", regex = TRUE)),
+                   c(resp_error = FALSE, nt_features = TRUE, nt_distances = TRUE, set_size = FALSE))
+  expect_identical(columns(imm("y", nt_features = "nt", set_size = "ss", version = "abc", regex = TRUE)),
+                   c(resp_error = FALSE, nt_features = TRUE, set_size = FALSE))
+})
+
+test_that("model_spec() of a fit gives the columns a pattern matched", {
+  # one mock fit: the patterns are replaced only inside bmm()
+  skip_on_cran()
+  data <- withr::with_seed(1, data.frame(
+    y = runif(30, -pi, pi), nt1 = runif(30, -pi, pi), nt2 = runif(30, -pi, pi), ss = 3
+  ))
+  fit <- suppressWarnings(suppressMessages(bmm(
+    bmf(thetat ~ 1, thetant ~ 1, kappa ~ 1), data,
+    mixture3p("y", nt_features = "nt", set_size = "ss", regex = TRUE),
+    backend = "mock", mock_fit = 1, rename = FALSE
+  )))
+  spec <- model_spec(fit)
+  expect_identical(spec$other_vars$nt_features, c("nt1", "nt2"))
+  expect_false(any(spec$data_columns$regex))
+})
+
+test_that("model_spec() of a custom m3 lists the parameters its links name", {
+  pars <- model_spec(m3(
+    resp_cats = c("corr", "other", "npl"), num_options = c("n_corr", "n_other", "n_npl"),
+    choice_rule = "simple", version = "custom", links = list(c = "log", a = "log")
+  ))$parameters
+  expect_identical(pars$parameter, c("b", "c", "a"))
+  expect_identical(pars$link, c("identity", "log", "log"))
+  expect_identical(pars$fixed, c(TRUE, FALSE, FALSE))
+  expect_identical(pars$value, c(0.1, NA, NA))
+  expect_identical(pars$description[2:3], c(NA_character_, NA_character_))
+})
+
+test_that("model_spec() says whether a data row is one trial", {
+  trial_level <- function(model) model_spec(model)$trial_level
+  expect_true(trial_level(ddm("rt", "resp")))
+  expect_true(trial_level(mixture2p("y")))
+  expect_false(trial_level(ezdm("m", "v", "u", "n")))
+  expect_false(trial_level(m3(c("corr", "other", "npl"), num_options = c(1, 4, 5), version = "ss")))
+  expect_true(trial_level(sdt_yn("r", "s")))
+  expect_false(trial_level(sdt_yn("r", "s", "n")))
+  expect_true(trial_level(psychometric_function("r", "x")))
+  expect_false(trial_level(psychometric_function("r", "x", n_trials = "n")))
+  expect_true(trial_level(mpt(mpt_2htm_trees(), tree_id = "item_type", response = "resp")))
+  expect_false(trial_level(mpt(mpt_2htm_trees(), tree_id = "item_type")))
+})
+
+test_that("a prior names any model parameter with dpar =, as model_spec() documents", {
+  # one mock fit for the first simulate case of each model and for trial rows
+  # of sdt_rating(), whose parameters are non-linear for counts and
+  # distributional for trial rows: about 16 fits, the price of covering every
+  # model, as a new one must keep this promise too
+  skip_on_cran()
+  cases <- model_test_cases("simulate")
+  picked <- c(vapply(model_names(), function(name) {
+    if (name %in% names(cases)) name else grep(paste0("^", name, "_"), names(cases), value = TRUE)[1]
+  }, ""), "sdt_rating_trial_level")
+  for (name in picked) {
+    case <- cases[[name]]
+    data <- withr::with_seed(1, simulate_data(case$model, case$pars, case$design, formula = case$formula))
+    data$grp <- factor(rep_len(c("a", "b"), nrow(data)))
+    free <- intersect(setdiff(names(case$model$parameters), names(case$model$fixed_parameters)),
+                      names(case$formula))
+    formula <- unclass(case$formula)
+    formula[free] <- lapply(free, function(par) stats::as.formula(paste(par, "~ 0 + grp")))
+    prior <- Reduce(`+`, lapply(free, function(par) {
+      brms::set_prior("normal(-3, 1)", class = "b", dpar = par)
+    }))
+    expect_no_warning(
+      fit <- suppressMessages(bmm(do.call(bmf, unname(formula)), data, case$model, prior = prior,
+                                  backend = "mock", mock_fit = 1, rename = FALSE)),
+      message = "deprecated"
+    )
+    main <- names(brms::brmsterms(fit$formula)$dpars)[1]
+    rows <- fit$prior[fit$prior$prior == "normal(-3, 1)" & fit$prior$class == "b" & fit$prior$coef == "", ]
+    on <- ifelse(nzchar(rows$nlpar), rows$nlpar, ifelse(nzchar(rows$dpar), rows$dpar, main))
+    expect_setequal(on, free)
+  }
 })
