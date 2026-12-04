@@ -74,8 +74,9 @@
      code <- suppressWarnings(
        stancode(spec$formula, spec$data, spec$model, backend = "rstan")
      )
-     sm <- rstan::stan_model(model_code = code, verbose = FALSE)
-     rstan::expose_stan_functions(sm)
+     # only the functions block is compiled: building the whole model first took
+     # the first test past its time budget on the slower CI runners
+     rstan::expose_stan_functions(rstan::stanc(model_code = code))
      cache[[kind]] <- TRUE
      invisible(TRUE)
    }
@@ -85,7 +86,7 @@
    skip_on_cran()
    skip_unless_stan_tests()
    skip_if_not_installed("rstan")
-   # stan_model() needs the BH headers, which a binary rstan install leaves out
+   # the C++ compile needs the BH headers, which a binary rstan install leaves out
    skip_if_not_installed("BH")
 
    .rdm_expose_stan_functions("simple_fixed")
@@ -134,7 +135,7 @@
    skip_on_cran()
    skip_unless_stan_tests()
    skip_if_not_installed("rstan")
-   # stan_model() needs the BH headers, which a binary rstan install leaves out
+   # the C++ compile needs the BH headers, which a binary rstan install leaves out
    skip_if_not_installed("BH")
 
    .rdm_expose_stan_functions("simple_free")
@@ -187,7 +188,7 @@
    skip_on_cran()
    skip_unless_stan_tests()
    skip_if_not_installed("rstan")
-   # stan_model() needs the BH headers, which a binary rstan install leaves out
+   # the C++ compile needs the BH headers, which a binary rstan install leaves out
    skip_if_not_installed("BH")
 
    .rdm_expose_stan_functions("custom_free")
