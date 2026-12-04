@@ -1044,10 +1044,17 @@ model_docs.bmmodel <- function(model, components = "all") {
   if (is.numeric(set_size)) round(set_size) else set_size
 }
 
-# an argument value as a message shows it: a long vector, such as a data
-# column passed by mistake, by its length rather than its every element
+# an argument value as a message shows it: a data column passed by mistake, as
+# a vector or a one-column data frame, by its class and size, not its every value
 .shown_value <- function(x) {
-  if (length(x) > 3) glue("a vector of length {length(x)}") else deparse1(x)
+  shown <- deparse1(x)
+  if (nchar(shown) <= 60) {
+    shown
+  } else if (is.null(dim(x))) {
+    glue("an object of class {class(x)[1]} and length {length(x)}")
+  } else {
+    glue("an object of class {class(x)[1]} and dimensions {paste(dim(x), collapse = ' x ')}")
+  }
 }
 
 #' @param model A string with the name of the model supplied by the user

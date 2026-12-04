@@ -410,9 +410,20 @@ test_that("mixture3p() refuses a set_size below 1, missing or not a number", {
   expect_error(mixture3p("y", "nt", set_size = list(3)), set_size_message("list(3)"), fixed = TRUE)
 })
 
-test_that("mixture3p() names a long set_size by its length", {
+test_that("mixture3p() names a long set_size or regex by its class and size", {
+  dat <- data.frame(ss = rep(3, 40))
   expect_error(
-    mixture3p("y", "nt", set_size = rep(3, 40)), set_size_message("a vector of length 40"), fixed = TRUE
+    mixture3p("y", "nt", set_size = dat$ss), set_size_message("an object of class numeric and length 40"),
+    fixed = TRUE
+  )
+  expect_error(
+    mixture3p("y", "nt", set_size = dat["ss"]), set_size_message("an object of class data.frame and dimensions 40 x 1"),
+    fixed = TRUE
+  )
+  expect_error(
+    mixture3p("y", "nt", set_size = 3, regex = dat["ss"]),
+    regex_message("an object of class data.frame and dimensions 40 x 1"),
+    fixed = TRUE
   )
 })
 
