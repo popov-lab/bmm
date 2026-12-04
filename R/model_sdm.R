@@ -47,6 +47,7 @@
         kappa = c(2.5,3.5),
         c = c(4,6)
       ),
+      trial_level = TRUE,
       functions = list(density = "dsdm", generator = "rsdm")
     ),
     class = c("bmmodel", "circular", "sdm", paste0("sdm_", version)),

@@ -1136,7 +1136,9 @@ use_model_template <- function(model_name,
      # `model_spec()` (R/model-spec.R) returns what companion packages may rely
      # on: every field it reads must be filled in the constructor, and a
      # `data_column_roles` entry gives its `data_columns` (a test checks every
-     # model and version)
+     # model and version). `trial_level` is TRUE when a data row is one trial and
+     # FALSE when it holds counts or summaries; a model that takes both layouts
+     # stores the choice in `other_vars$trial_level` instead
      #
      # In this file, `domain` and `task` take one or more values of `model_domains`
      # and `model_tasks` in R/helpers-model.R, and `task` decides the group
@@ -1252,6 +1254,7 @@ use_model_template <- function(model_name,
             fixed_parameters = .<<model_name>>_version_table[[version]][["fixed_parameters"]],
             default_priors = .<<model_name>>_version_table[[version]][["priors"]],
             init_ranges = .<<model_name>>_version_table[[version]][["init_ranges"]],
+            trial_level = TRUE,
             functions = list(density = "d<<model_name>>", generator = "r<<model_name>>")
           ),
           class = c("bmmodel", "<<model_name>>", paste0("<<model_name>>_", version)),
@@ -1287,6 +1290,7 @@ use_model_template <- function(model_name,
             fixed_parameters = .<<model_name>>_defaults[["fixed_parameters"]],
             default_priors = .<<model_name>>_defaults[["priors"]],
             init_ranges = .<<model_name>>_defaults[["init_ranges"]],
+            trial_level = TRUE,
             functions = list(density = "d<<model_name>>", generator = "r<<model_name>>")
           ),
           class = c("bmmodel", "<<model_name>>"),
