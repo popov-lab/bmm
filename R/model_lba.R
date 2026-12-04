@@ -5,7 +5,7 @@
   normal = list(
     s_desc = "drift rate SD (fixed to 1 by default, i.e. `s = 0` on the log scale)",
     drift = list(
-      desc = "mean drift rate",
+      desc = "mean drift rate (before truncation at zero)",
       link = "identity",
       priors = list(
         driftc = list(main = "normal(3, 1)", effects = "normal(0, 0.5)", sd = "exponential(1)"),
@@ -166,8 +166,9 @@ settable_links.lba_custom <- function(model) {
 #'   }
 #' @param distribution A character string specifying the trial-to-trial drift
 #'   rate distribution. Currently `"normal"`: drift rates drawn from a normal
-#'   distribution truncated at zero, with `driftc`/`drifte` the mean drift rate
-#'   (identity link) and `s` its SD (fixed to 1).
+#'   distribution truncated at zero, with `driftc`/`drifte` its mean and `s`
+#'   its SD before the truncation (identity link; `s` fixed to 1). See the
+#'   section on negative mean drift rates.
 #' @param accumulators For `version = "custom"` only. A named vector
 #'   specifying the number of racing accumulators per response category.
 #'   Can be a named integer vector for constant counts or a named character
@@ -189,6 +190,22 @@ settable_links.lba_custom <- function(model) {
 #'   0.30-0.60 for `driftc`, 0.20-0.50 for `drifte`, and 0.10-0.25 on the log
 #'   scale for `gap`, `sp`, `ndt`): `exponential(1)` puts 36% of its mass
 #'   below 0.45, `exponential(2)` puts 29% below 0.17.
+#' @section Negative mean drift rates: The drift parameters (`driftc` and
+#'   `drifte`, or one per category for `version = "custom"`) are the mean of
+#'   the normal distribution before it is truncated at zero, the `posdrift`
+#'   convention of the rtdists package. They can be negative, and often are
+#'   for a response that is rarely given. Such an accumulator still has a
+#'   positive drift rate on every trial, and a negative estimate says that
+#'   these rates lie close to zero. For an estimate `v`, the mean drift rate
+#'   after truncation is `v + s * dnorm(v / s) / pnorm(v / s)`: with `s = 1`
+#'   that is 3.004 for `v = 3`, 0.525 for `v = -1` and 0.226 for `v = -4`.
+#'   Apply the formula to the posterior draws to report drift rates on that
+#'   scale, here for a `drifte` without predictors and the default `s = 1`:
+#'
+#'   ```r
+#'   v <- posterior::as_draws_df(fit)$b_drifte_Intercept
+#'   mean(v + dnorm(v) / pnorm(v))
+#'   ```
 #' @section Identifiability of `s`: The evidence scale of the LBA is
 #'   arbitrary: multiplying every drift rate, `gap`, `sp` and `s` by the same
 #'   constant leaves the likelihood unchanged. `s` is therefore fixed to 1 by

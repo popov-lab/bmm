@@ -54,8 +54,11 @@ qlba(
 (1, 2, ..., K). May be recycled to the length of \code{rt}, and may contain
 \code{NA}; the corresponding density is \code{NA}.}
 
-\item{drift}{Numeric vector of mean drift rates (one per accumulator). The
-mean may take any real value; the drawn drift rates are truncated at zero.}
+\item{drift}{Numeric vector with the mean of each accumulator's drift rate
+distribution before its truncation at zero (one per accumulator). It may
+take any real value, and is negative for an accumulator whose drift rates
+lie close to zero; see the section on negative mean drift rates in
+\code{\link[=lba]{lba()}}.}
 
 \item{gap}{Numeric. Threshold gap (> 0). The distance between the maximum
 starting point and the decision threshold. The total threshold is computed

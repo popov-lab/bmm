@@ -50,8 +50,9 @@ Supports per-category \code{accumulators}.
 
 \item{distribution}{A character string specifying the trial-to-trial drift
 rate distribution. Currently \code{"normal"}: drift rates drawn from a normal
-distribution truncated at zero, with \code{driftc}/\code{drifte} the mean drift rate
-(identity link) and \code{s} its SD (fixed to 1).}
+distribution truncated at zero, with \code{driftc}/\code{drifte} its mean and \code{s}
+its SD before the truncation (identity link; \code{s} fixed to 1). See the
+section on negative mean drift rates.}
 
 \item{accumulators}{For \code{version = "custom"} only. A named vector
 specifying the number of racing accumulators per response category.
@@ -91,8 +92,8 @@ Linear Ballistic Accumulator
 \itemize{
 \item \strong{Parameters:}
 \itemize{
-\item \code{driftc}: mean drift rate for correct accumulator
-\item \code{drifte}: mean drift rate for error accumulators
+\item \code{driftc}: mean drift rate (before truncation at zero) for correct accumulator
+\item \code{drifte}: mean drift rate (before truncation at zero) for error accumulators
 \item \code{gap}: threshold gap: the threshold is b = gap + sp
 \item \code{sp}: maximum starting point (uniform on 0 to sp)
 \item \code{ndt}: non-decision time
@@ -169,6 +170,24 @@ simulation design used for the LBA recovery (between-subject SDs
 0.30-0.60 for \code{driftc}, 0.20-0.50 for \code{drifte}, and 0.10-0.25 on the log
 scale for \code{gap}, \code{sp}, \code{ndt}): \code{exponential(1)} puts 36\% of its mass
 below 0.45, \code{exponential(2)} puts 29\% below 0.17.
+}
+
+\section{Negative mean drift rates}{
+ The drift parameters (\code{driftc} and
+\code{drifte}, or one per category for \code{version = "custom"}) are the mean of
+the normal distribution before it is truncated at zero, the \code{posdrift}
+convention of the rtdists package. They can be negative, and often are
+for a response that is rarely given. Such an accumulator still has a
+positive drift rate on every trial, and a negative estimate says that
+these rates lie close to zero. For an estimate \code{v}, the mean drift rate
+after truncation is \code{v + s * dnorm(v / s) / pnorm(v / s)}: with \code{s = 1}
+that is 3.004 for \code{v = 3}, 0.525 for \code{v = -1} and 0.226 for \code{v = -4}.
+Apply the formula to the posterior draws to report drift rates on that
+scale, here for a \code{drifte} without predictors and the default \code{s = 1}:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{v <- posterior::as_draws_df(fit)$b_drifte_Intercept
+mean(v + dnorm(v) / pnorm(v))
+}\if{html}{\out{</div>}}
 }
 
 \section{Identifiability of \code{s}}{

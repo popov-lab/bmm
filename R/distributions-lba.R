@@ -19,8 +19,11 @@
 #' @param response Integer vector indicating the winning accumulator
 #'   (1, 2, ..., K). May be recycled to the length of `rt`, and may contain
 #'   `NA`; the corresponding density is `NA`.
-#' @param drift Numeric vector of mean drift rates (one per accumulator). The
-#'   mean may take any real value; the drawn drift rates are truncated at zero.
+#' @param drift Numeric vector with the mean of each accumulator's drift rate
+#'   distribution before its truncation at zero (one per accumulator). It may
+#'   take any real value, and is negative for an accumulator whose drift rates
+#'   lie close to zero; see the section on negative mean drift rates in
+#'   [lba()].
 #' @param gap Numeric. Threshold gap (> 0). The distance between the maximum
 #'   starting point and the decision threshold. The total threshold is computed
 #'   as `b = gap + sp`, ensuring `b > sp` structurally. Recycled with `rt`,
@@ -169,25 +172,21 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   if (log) out else exp(out)
 }
 
-# Draw trial-to-trial drift rates for a single LBA accumulator. `mean` and `s`
-# must be conformable (equal-length vectors or equal-shape matrices). The normal
-# distribution resamples non-positive draws so drifts stay positive, matching the
-# posdrift likelihood. This is the single source of drift sampling shared by
-# rlba() and the posterior predict/epred methods.
+# Trial-to-trial drift rates of one accumulator, shared by rlba(), pp_check()
+# and posterior_predict(). The normal drift is truncated at zero by inverting
+# its upper tail: a redraw until positive does not end for a mean far below zero
 .rlba_drift <- function(distribution, mean, s) {
   d <- switch(distribution,
-    normal = {
-      # brms passes a fixed s as one number, which s[neg] would turn into NA
-      # and the redraw below into an endless loop
-      s <- rep_len(s, length(mean))
-      out <- stats::rnorm(length(mean), mean, s)
-      neg <- which(out <= 0)
-      while (length(neg) > 0) {
-        out[neg] <- stats::rnorm(length(neg), mean[neg], s[neg])
-        neg <- neg[out[neg] <= 0]
-      }
-      out
-    }
+    # the floor keeps the drift positive where mean + s * z rounds to zero,
+    # from a mean some 1e6 SDs below zero
+    normal = pmax(
+      mean + s * stats::qnorm(
+        log(stats::runif(length(mean))) +
+          stats::pnorm(0, mean, s, lower.tail = FALSE, log.p = TRUE),
+        lower.tail = FALSE, log.p = TRUE
+      ),
+      .Machine$double.xmin
+    )
   )
   if (is.matrix(mean)) dim(d) <- dim(mean)
   d
