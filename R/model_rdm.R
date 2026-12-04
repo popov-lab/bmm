@@ -482,6 +482,7 @@ bmf2bf.rdm_custom <- function(model, formula) {
   }, character(1))
 
   paste(c(
+    "// log likelihood of all trials: the winner's density times the survivors of the accumulators it beat",
     glue("real {family_name}_lpdf(vector rt, vector mu, {cat_args}, vector gap, ",
          "vector ndt, vector s, vector sp, array[] int response, {n_args}) {{"),
     "  int N = rows(rt);",

@@ -1,21 +1,18 @@
-// Racing diffusion model (Tillman et al., 2020); R twins .dwald_full() / .pwald_full() in R/distributions-rdm.R
-
-// log Phi(z) via erfc; upper tails as lcdf(-z), never the lccdf of z (-inf from z = 8.26 on Stan Math 5.3)
+// log of the standard normal CDF
 real rdm_log_Phi(real z) {
   if (z < -37.5) return std_normal_lcdf(z | );
   return log(0.5 * erfc(-0.7071067811865475 * z));
 }
 
-// log(Phi(b) - Phi(a)) for b > a; log-differences go through swald_log_diff_exp() to keep the gradient finite
+// log(Phi(b) - Phi(a)) for b > a
 real rdm_log_Phi_diff(real a, real b) {
   if (b <= a) return negative_infinity();
   if (a >= 0) return swald_log_diff_exp(rdm_log_Phi(-a), rdm_log_Phi(-b));
   if (b <= 0) return swald_log_diff_exp(rdm_log_Phi(b), rdm_log_Phi(a));
-  // straddling: both O(1), exact directly; the midpoint fallback keeps b - a >= 1e-4
   return log(Phi(b) - Phi(a));
 }
 
-// log(y Phi(y) + phi(y)) given log Phi(y): direct above -1, log space to -12, Mills-ratio series below
+// log(y * Phi(y) + phi(y)), given log Phi(y)
 real rdm_log_g(real y, real log_Phi_y) {
   if (y < -12) {
     real y2 = square(y);
@@ -32,7 +29,7 @@ real rdm_log_g(real y, real log_Phi_y) {
   return log(y * exp(log_Phi_y) + exp(log_phi_y));
 }
 
-// log density at decision time t > 0 (Tillman et al., 2020, Eq. 5); midpoint plain Wald for small A
+// log density of one accumulator's decision time t > 0, racing diffusion model (Tillman et al., 2020, Eq. 5)
 real rdm_log_pdf(real t, real drift, real gap, real A, real s) {
   real st = sqrt(t);
   if (A < 1e-4 * s * st) return swald_lpdf(t | drift, gap + 0.5 * A, 0, s);
@@ -52,7 +49,7 @@ real rdm_log_pdf(real t, real drift, real gap, real A, real s) {
   return lnum - log(A);
 }
 
-// log survivor at decision time t > 0 (Tillman et al., 2020, Appendix A); midpoint plain Wald for small A
+// log probability that one accumulator has not finished by time t > 0 (Tillman et al., 2020, Appendix A)
 real rdm_log_surv(real t, real drift, real gap, real A, real s) {
   real st = sqrt(t);
   if (A < 1e-4 * s * st) return swald_lccdf(t | drift, gap + 0.5 * A, 0, s);
@@ -69,7 +66,6 @@ real rdm_log_surv(real t, real drift, real gap, real A, real s) {
   real s2 = square(s);
   real lEb = 2 * drift * b / s2 + rdm_log_Phi(-(b + drift * t) / denom);
   real lEk = 2 * drift * gap / s2 + rdm_log_Phi(-(gap + drift * t) / denom);
-  // the lower-half difference reuses the two log Phi already in hand
   real lP = (beta <= 0) ? swald_log_diff_exp(lPb, lPa) : rdm_log_Phi_diff(alpha, beta);
   real lD2;
   if (lEb >= lEk) {
