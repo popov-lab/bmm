@@ -1,5 +1,5 @@
 # Transcriptions of the CURRENT inst/stan_chunks/lba_*_functions.stan algebra,
-# written independently of R/distributions.R's .lba_*_lpdf()/.lba_*_lsurv()
+# written independently of R/distributions-lba.R's .lba_*_lpdf()/.lba_*_lsurv()
 # twins so that a bug shared by both (e.g. in the derivation itself) is not
 # hidden by comparing a function against itself. .ref_lba_simple_loglik()
 # below is the production reference (.dlba_single()/.plba_single()).

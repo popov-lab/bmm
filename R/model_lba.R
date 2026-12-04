@@ -425,6 +425,7 @@ bmf2bf.lba_custom <- function(model, formula) {
   prefix <- paste0("lba_", distribution)
 
   main_fn <- glue(
+    "// log likelihood of all trials: the winner's density times the survivors of the accumulators it beat\n",
     "real {family_name}_lpdf(vector rt, vector mu, {cat_args}, ",
     "vector gap, vector sp, vector ndt, vector s, array[] int response, ",
     "{n_args}) {{\n",

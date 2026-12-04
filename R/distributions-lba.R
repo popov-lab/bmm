@@ -293,6 +293,17 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # cancellation of v + s z_m. phi(near) - phi(far) = phi(near) (1 - exp(-x));
 # the term is exactly zero when z_lo = -z_hi. With v < 0, z_lo > 0, so the
 # phi term is positive and the larger one.
+#
+# The Stan twins (inst/stan_chunks/lba_normal_functions.stan and
+# lba_shared_functions.stan) follow the same derivation and differ where the
+# gradient asks for it:
+# - No branch returns -Inf with an infinite partial, because Stan keeps the
+#   adjoint of a branch whose value is discarded: a numerator that has rounded
+#   to zero is floored at log(1e-300), and x = 0 never reaches log1m_exp(),
+#   whose partial there is +Inf.
+# - log Phi(z) is spelled with erfc down to z = -37 for its exact derivative
+#   (std_normal_lcdf's is approximate), with the upper tail through log1m so
+#   that expm1() of the result keeps 1 - Phi(z) at full relative precision.
 .lba_normal_log_M <- function(t, v, b, A, s) {
   z_lo <- ((b - A) / t - v) / s
   z_hi <- (b / t - v) / s
