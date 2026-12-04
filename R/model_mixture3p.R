@@ -318,10 +318,8 @@ mixture3p <- function(resp_error, nt_features, set_size, regex = FALSE,
   call <- match.call()
   .check_constructor_dots(list(...), deprecated = "setsize")
   dots <- list(...)
-  if ("setsize" %in% names(dots)) {
-    set_size <- dots$setsize
-    warning2("The argument 'setsize' is deprecated. Please use 'set_size' instead.")
-  }
+  .warn_old_circmix_forms(dots)
+  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
   version <- match.arg(version)
   .circmix_check_variable_precision(variable_precision, vp_nodes)

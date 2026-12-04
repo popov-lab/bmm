@@ -7,9 +7,13 @@ test_that("bmm_models() returns the model names as a character vector", {
 })
 
 test_that("supported_models() is deprecated and returns bmm_models() or the plain names", {
-  expect_warning(out <- supported_models(), "deprecated.*bmm_models\\(\\)")
+  deprecation <- paste(
+    "`supported_models()` is deprecated since bmm 1.4.0 and will be removed in bmm 1.6.0 at the earliest.",
+    "Use `bmm_models()` instead."
+  )
+  expect_identical(collect_warnings(out <- supported_models())$warnings, deprecation)
   expect_identical(out, bmm_models())
-  expect_warning(out <- supported_models(print_call = FALSE), "deprecated")
+  expect_identical(collect_warnings(out <- supported_models(print_call = FALSE))$warnings, deprecation)
   expect_identical(out, model_names())
 })
 

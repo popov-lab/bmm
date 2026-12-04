@@ -366,8 +366,7 @@ parameter_info.bmmfit <- function(x, ...) {
 #' @keywords internal
 #' @export
 parameters <- function(x, ...) {
-  warning2("`parameters()` is deprecated as of bmm 1.4.0; use `parameter_info()`. \\
-            It will be removed in 1.6.0.")
+  warn_deprecated("parameters()", "parameter_info()", since = "1.4.0", removed_in = "1.6.0")
   parameter_info(x, ...)
 }
 

@@ -908,8 +908,7 @@ model_names <- function() {
 #' @keywords internal
 #' @export
 supported_models <- function(print_call = TRUE) {
-  warning2("`supported_models()` is deprecated as of bmm 1.4.0; use `bmm_models()`. \\
-            It will be removed in 1.6.0.")
+  warn_deprecated("supported_models()", "bmm_models()", since = "1.4.0", removed_in = "1.6.0")
   if (print_call) bmm_models() else model_names()
 }
 
@@ -1015,6 +1014,17 @@ model_docs.bmmodel <- function(model, components = "all") {
 }
 
 
+
+# The old forms of a mixture3p() or imm() call: the IMM*() wrappers and the
+# `setsize` argument, both deprecated in bmm 0.5.0. One warning names all of
+# them, as CONTRIBUTING.md asks one warning per user call
+.warn_old_circmix_forms <- function(dots, constructor = NULL, replacement = NULL) {
+  setsize <- "setsize" %in% names(dots)
+  warn_deprecated(
+    c(constructor, if (setsize) "setsize"), c(replacement, if (setsize) "set_size"),
+    since = "0.5.0", removed_in = "1.6.0"
+  )
+}
 
 #' @param model A string with the name of the model supplied by the user
 #' @return A function of type .model_*

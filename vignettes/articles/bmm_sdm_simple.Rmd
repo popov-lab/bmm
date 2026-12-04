@@ -220,7 +220,7 @@ parameters vary over conditions. In this case, we want them to vary over the
 ff <- bmf(c ~ 0 + cond, kappa ~ 0 + cond)
 ```
 
-Then we specify the model, which in this case is just `sdmSimple()`, and we
+Then we specify the model, which in this case is just `sdm()`, and we
 provide the name of the response error variable in the dataset:
 
 ```{r}

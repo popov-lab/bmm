@@ -131,7 +131,8 @@ bmm <- function(formula, data, model,
                 backend = getOption("brms.backend", NULL),
                 file = NULL, file_compress = TRUE,
                 file_refit = getOption("bmm.file_refit", FALSE), ...) {
-  deprecated_args(...)
+  # fit_model() passes its call on to bmm(), whose one warning names both
+  deprecated_args(..., fit_model = identical(sys.function(sys.parent()), fit_model))
   dots <- list(...)
   local_brms_threads(dots)
   file <- check_rds_file(file)
@@ -208,7 +209,6 @@ fit_model <- function(formula, data, model,
                       silent = getOption("bmm.silent", 1),
                       backend = getOption("brms.backend", NULL),
                       ...) {
-  warning2("The function `fit_model()` is deprecated. Please use `bmm()` instead.")
   bmm(
     formula = formula, data = data, model = model, prior = prior,
     sort_data = sort_data, silent = silent, backend = backend, ...

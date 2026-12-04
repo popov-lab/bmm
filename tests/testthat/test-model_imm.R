@@ -588,7 +588,7 @@ test_that("the deprecated IMM constructors warn and build the model imm() builds
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-    expect_true(any(grepl("'setsize' is deprecated", warnings, fixed = TRUE)), label = version)
+    expect_true(any(grepl("`setsize` is deprecated", warnings, fixed = TRUE)), label = version)
     expect_identical(old$other_vars, current$other_vars)
   }
 })
