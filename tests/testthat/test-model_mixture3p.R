@@ -383,6 +383,58 @@ test_that("mixture3p and imm end their set-size-1 warnings with the same sentenc
   )
 })
 
+# #722: before, set_size = 2.5 stopped in bmm() with a message about the number
+# of nt_features columns, c(2, 3) with two messages run together, and a regex
+# other than TRUE or FALSE was accepted
+set_size_message <- function(given) {
+  paste0("`set_size` must be the name of one data column or one whole number of at least 1, not ", given, ".")
+}
+regex_message <- function(given) paste0("`regex` must be TRUE or FALSE, not ", given, ".")
+
+test_that("mixture3p() refuses a set_size that is not a whole number", {
+  expect_error(mixture3p("y", "nt", set_size = 2.5), set_size_message("2.5"), fixed = TRUE)
+})
+
+test_that("mixture3p() refuses more than one set_size", {
+  expect_error(mixture3p("y", "nt", set_size = c(2, 3)), set_size_message("c(2, 3)"), fixed = TRUE)
+})
+
+test_that("mixture3p() refuses a set_size that is not finite", {
+  expect_error(mixture3p("y", "nt", set_size = Inf), set_size_message("Inf"), fixed = TRUE)
+})
+
+test_that("mixture3p() refuses a set_size below 1, missing or not a number", {
+  expect_error(mixture3p("y", "nt", set_size = 0), set_size_message("0"), fixed = TRUE)
+  expect_error(mixture3p("y", "nt", set_size = NA), set_size_message("NA"), fixed = TRUE)
+  expect_error(mixture3p("y", "nt", set_size = TRUE), set_size_message("TRUE"), fixed = TRUE)
+  expect_error(mixture3p("y", "nt", set_size = list(3)), set_size_message("list(3)"), fixed = TRUE)
+})
+
+test_that("mixture3p() names a long set_size by its length", {
+  expect_error(
+    mixture3p("y", "nt", set_size = rep(3, 40)), set_size_message("a vector of length 40"), fixed = TRUE
+  )
+})
+
+test_that("mixture3p() takes a whole set_size up to rounding error, without a warning", {
+  expect_no_condition(mixture3p("y", "nt", set_size = 0.1 * 3 * 10))
+  expect_no_condition(mixture3p("y", "nt", set_size = 1e20))
+})
+
+test_that("mixture3p() refuses a missing regex", {
+  expect_error(mixture3p("y", "nt", set_size = 2, regex = NA), regex_message("NA"), fixed = TRUE)
+})
+
+test_that("mixture3p() refuses more than one regex", {
+  expect_error(
+    mixture3p("y", "nt", set_size = 2, regex = c(TRUE, FALSE)), regex_message("c(TRUE, FALSE)"), fixed = TRUE
+  )
+})
+
+test_that("mixture3p() refuses a regex that is not logical", {
+  expect_error(mixture3p("y", "nt", set_size = 2, regex = "yes"), regex_message('"yes"'), fixed = TRUE)
+})
+
 test_that("every version runs through the bmm() pipeline", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   dat <- oberauer_lin_2017
