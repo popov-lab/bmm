@@ -127,6 +127,18 @@
 #'   `residuals(method = "posterior_predict")`, read the placeholders as data
 #'   in cells whose `rt_used_upper` is 0, so leave those cells out first, for
 #'   example with `newdata = subset(fit$data, rt_used_upper == 1)`.
+#'
+#' @section Nearly constant reaction times: A row whose reaction times barely
+#'   vary is read by the model as decisions of a few milliseconds, so its mean
+#'   reaction time fixes that row's non-decision time almost exactly. With a
+#'   random effect on `ndt`, the sampler can then run at the maximum treedepth
+#'   and fail to converge; at a standard deviation of about 1% of the mean it
+#'   ran at the maximum treedepth in every fit we simulated. `bmm()` warns when the standard deviation of the
+#'   reaction times is below 5% of their mean, a limit that grows beyond 200
+#'   trials to 8% at 512 trials, because more trials fix the non-decision
+#'   time more tightly; summaries of fewer than 30 trials, or in version
+#'   "4par" of fewer than 30 responses at a boundary, are not checked.
+#'   Check such rows for errors in the summaries first.
 #' @param mean_rt The names of the variable or variables (for 4par version) coding the mean reaction time in seconds in the data.
 #' @param var_rt The names of the variable or variables (for 4par version) coding the variance of the reaction time in seconds in the data
 #' @param n_upper The name of the variable coding the number of responses that hit the upper response threshold (typically the number of correct responses) in the data.
@@ -258,19 +270,11 @@ check_data.ezdm <- function(model, data, formula) {
     "The following required variables are missing from the data: {collapse_comma(missing_vars)}"
   )
 
-  # check that n_trials is a positive integer
-  n_trials_values <- data[[n_trials]]
-  stopif(
-    any(n_trials_values <= 2, na.rm = TRUE),
-    "Number of trials (n_trials) must be larger than two."
-  )
-  warnif(
-    any(n_trials_values != round(n_trials_values), na.rm = TRUE),
-    "Number of trials (n_trials) should be whole numbers. Found non-integer values."
-  )
+  check_n_trials_var(data, n_trials)
 
   # check that n_upper is a non-negative integer
   n_upper_values <- data[[n_upper]]
+  n_trials_values <- data[[n_trials]]
   stopif(
     any(n_upper_values < 0, na.rm = TRUE),
     "Number of upper boundary responses (n_upper) needs to be positive."
@@ -301,27 +305,12 @@ check_data.ezdm <- function(model, data, formula) {
     TRUE
   }
 
-  # check that mean RT values are plausible (warn if likely in milliseconds)
-  # typical RTs in seconds are 0.2-3s; values > 10 suggest milliseconds
-  mean_rt_values <- as.matrix(data[mean_rt])[rt_used %in% TRUE]
-  warnif(
-    any(mean_rt_values > 10, na.rm = TRUE),
-    "Some mean RT values are greater than 10. If your reaction times are in
-    milliseconds, please convert them to seconds before fitting the model.
-    The model assumes reaction times are measured in seconds."
-  )
-
-  # check that mean RT values are positive
-  stopif(
-    any(mean_rt_values <= 0, na.rm = TRUE),
-    "Mean RT values must be positive. Found non-positive values in the data."
-  )
-
-  # check that variance values are positive
-  var_rt_values <- as.matrix(data[var_rt])[rt_used %in% TRUE]
-  stopif(
-    any(var_rt_values <= 0, na.rm = TRUE),
-    "Variance of RT must be positive. Found non-positive values in the data."
+  check_rt_summary_vars(data, mean_rt, var_rt, used = rt_used)
+  # a 4par boundary's summaries rest on the responses at that boundary only
+  check_near_constant_rt(
+    data, mean_rt, var_rt,
+    n = if (model$version == "4par") cbind(n_upper_values, n_trials_values - n_upper_values) else n_trials_values,
+    help = "ezdm", used = rt_used
   )
 
   if (model$version == "4par") {
