@@ -63,10 +63,12 @@ qlba(
 \code{NA}; the corresponding density is \code{NA}.}
 
 \item{drift}{Numeric vector of drift rate parameters (one per accumulator).
-Interpretation depends on \code{distribution}: mean drift for \code{"normal"}, shape
-for \code{"gamma"} and \code{"frechet"}, meanlog for \code{"lognormal"}. The lognormal
-meanlog may take any real value, unlike the gamma and Frechet shapes,
-which must be positive.}
+Interpretation depends on \code{distribution}: the mean before truncation at
+zero for \code{"normal"}, shape for \code{"gamma"} and \code{"frechet"}, meanlog for
+\code{"lognormal"}. The normal mean and the lognormal meanlog may take any real
+value, unlike the gamma and Frechet shapes, which must be positive. A
+negative normal mean belongs to an accumulator whose drift rates lie
+close to zero; see the section on negative mean drift rates in \code{\link[=lba]{lba()}}.}
 
 \item{gap}{Numeric. Threshold gap (> 0). The distance between the maximum
 starting point and the decision threshold. The total threshold is computed

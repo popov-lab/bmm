@@ -53,8 +53,10 @@ rate distribution. All distributions use \code{driftc}/\code{drifte} as drift
 parameters (for the simple version), but their interpretation and link
 function differ:
 \itemize{
-\item \code{"normal"} (default): Drift rates drawn from a normal distribution.
-\code{driftc}/\code{drifte} = mean drift rate (identity link), \code{s} = SD (fixed=1).
+\item \code{"normal"} (default): Drift rates drawn from a normal distribution
+truncated at zero. \code{driftc}/\code{drifte} = its mean before the truncation
+(identity link), \code{s} = its SD (fixed=1). See the section on negative
+mean drift rates.
 \item \code{"gamma"}: Drift rates drawn from a gamma distribution.
 \code{driftc}/\code{drifte} = shape parameter (log link), \code{s} = rate (fixed=1).
 \item \code{"frechet"}: Drift rates drawn from a Frechet distribution.
@@ -102,8 +104,8 @@ Linear Ballistic Accumulator
 \itemize{
 \item \strong{Parameters:}
 \itemize{
-\item \code{driftc}: mean drift rate for correct accumulator
-\item \code{drifte}: mean drift rate for error accumulators
+\item \code{driftc}: mean drift rate (before truncation at zero) for correct accumulator
+\item \code{drifte}: mean drift rate (before truncation at zero) for error accumulators
 \item \code{gap}: threshold gap: the threshold is b = gap + sp
 \item \code{sp}: maximum starting point (uniform on 0 to sp)
 \item \code{ndt}: non-decision time
@@ -199,6 +201,25 @@ For \code{distribution = "frechet"}, the accumulator's moment integral has no
 closed form and is evaluated by a 16-point Gauss-Legendre rule, accurate
 to 1e-6 nats for \code{sp / gap <= 6}, 6e-5 nats at 10, and 8.7e-3 nats at 40;
 the default priors put \code{sp / gap} near 0.6.
+}
+
+\section{Negative mean drift rates}{
+ With \code{distribution = "normal"}, the
+drift parameters (\code{driftc} and
+\code{drifte}, or one per category for \code{version = "custom"}) are the mean of
+the normal distribution before it is truncated at zero, the \code{posdrift}
+convention of the rtdists package. They can be negative, and often are
+for a response that is rarely given. Such an accumulator still has a
+positive drift rate on every trial, and a negative estimate says that
+these rates lie close to zero. For an estimate \code{v}, the mean drift rate
+after truncation is \code{v + s * dnorm(v / s) / pnorm(v / s)}: with \code{s = 1}
+that is 3.004 for \code{v = 3}, 0.525 for \code{v = -1} and 0.226 for \code{v = -4}.
+Apply the formula to the posterior draws to report drift rates on that
+scale, here for a \code{drifte} without predictors and the default \code{s = 1}:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{v <- posterior::as_draws_df(fit)$b_drifte_Intercept
+mean(v + dnorm(v) / pnorm(v))
+}\if{html}{\out{</div>}}
 }
 
 \section{Identifiability of \code{s}}{

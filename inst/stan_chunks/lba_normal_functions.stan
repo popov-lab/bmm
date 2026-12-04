@@ -1,20 +1,19 @@
-// Normal drift truncated at d > 0 (rtdists posdrift); derivation by .lba_normal_log_M() in R/distributions-lba.R
-
+// z * Phi(z) + phi(z), an antiderivative of the standard normal CDF
 real lba_normal_g(real z) {
   return z * Phi(z) + exp(std_normal_lpdf(z |));
 }
 
+// z * Phi(-z) - phi(z), an antiderivative of the standard normal upper tail
 real lba_normal_h(real z) {
   return z * Phi(-z) - exp(std_normal_lpdf(z |));
 }
 
-// log M, assembled from signed terms in log space
+// log of the drift rate times its normal density, integrated over the rates that reach b at time t
 real lba_normal_log_M(real t, real v, real b, real A, real s) {
   real z_lo = ((b - A) / t - v) / s;
   real z_hi = (b / t - v) / s;
   real delta = A / (t * s);
   if (delta < 1e-4) {
-    // midpoint rule; u_m = v + s z_m written without its cancellation
     real z_m = 0.5 * (z_lo + z_hi);
     real u_m = (b - 0.5 * A) / t;
     real bracket = u_m + square(delta) / 24 * (u_m * (square(z_m) - 1) - 2 * s * z_m);
@@ -24,7 +23,6 @@ real lba_normal_log_M(real t, real v, real b, real A, real s) {
   {
     real log_dPhi = lba_log_Phi_diff(z_lo, z_hi);
     real sum_z = z_lo + z_hi;
-    // x = 0 guarded: log1m_exp(0) would put +Inf on the tape
     real x = 0.5 * delta * abs(sum_z);
     real log_dphi = x > 0
       ? log(s) + std_normal_lpdf((sum_z >= 0 ? z_lo : z_hi) |) + log1m_exp(-x)
@@ -35,7 +33,6 @@ real lba_normal_log_M(real t, real v, real b, real A, real s) {
       return l1 > log_dphi ? log_diff_exp(l1, log_dphi) : lba_log_floor();
     }
     if (v < 0) {
-      // z_lo > 0 here, so the phi term is the larger one
       real l1 = log(-v) + log_dPhi;
       return log_dphi > l1 ? log_diff_exp(log_dphi, l1) : lba_log_floor();
     }
@@ -43,7 +40,7 @@ real lba_normal_log_M(real t, real v, real b, real A, real s) {
   }
 }
 
-// Accumulator integral M over the drifts that finish at time t, in probability space
+// the drift rate times its normal density, integrated from z_lo to z_hi
 real lba_normal_M_lin(real z_lo, real z_hi, real u_lo, real s) {
   real sum_z = z_lo + z_hi;
   real dz = z_hi - z_lo;
@@ -56,7 +53,7 @@ real lba_normal_M_lin(real z_lo, real z_hi, real u_lo, real s) {
   return u_lo * dPhi + s * (dphi - z_lo * dPhi);
 }
 
-// log of M over the interval width, by a series around the midpoint of a narrow interval
+// log of that integral divided by the interval width, for a narrow interval around z_m
 real lba_normal_log_M_series(real z_m, real h, real u_m, real s, real r) {
   real h2 = square(h);
   real bracket;
@@ -84,7 +81,7 @@ real lba_normal_log_M_series(real z_m, real h, real u_m, real s, real r) {
   return std_normal_lpdf(z_m |) + log(bracket);
 }
 
-// Single-accumulator log-PDF for LBA with normal drift
+// log density of one accumulator's finishing time t, with a normal drift rate truncated at zero
 real lba_normal_single_lpdf(real t, real v, real b, real A, real s) {
   real delta = A / (t * s);
   if (delta < 1e-4) return lba_normal_log_M(t, v, b, A, s) - log(A) - lba_log_Phi(v / s);
@@ -121,7 +118,7 @@ real lba_normal_single_lpdf(real t, real v, real b, real A, real s) {
   return lba_normal_log_M(t, v, b, A, s) - log(A) - lba_log_Phi(v / s);
 }
 
-// Single-accumulator log-survival for LBA with normal drift
+// log probability that one accumulator has not finished by time t, with a normal drift truncated at zero
 real lba_normal_single_lccdf(real t, real v, real b, real A, real s) {
   real z_lo = ((b - A) / t - v) / s;
   real z_hi = (b / t - v) / s;

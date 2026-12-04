@@ -682,6 +682,28 @@ test_that("rlba reproduces its own choice probability", {
   expect_lt(abs(p_hat - p_true), 4 * se)
 })
 
+test_that("rlba() follows dlba() and plba() when the mean drifts are far below zero", {
+  # a sampler that redraws until the drift is positive hangs here; fail the test instead
+  withr::local_seed(349)
+  setTimeLimit(elapsed = 20, transient = TRUE)
+  withr::defer(setTimeLimit(elapsed = Inf))
+  n <- 20000
+  drift <- c(-8, -6); gap <- 0.5; sp <- 0.5; ndt <- 0.2
+  dat <- rlba(n, drift = drift, gap = gap, sp = sp, ndt = ndt)
+  expect_true(all(is.finite(dat$rt) & dat$rt > ndt))
+
+  p_true <- stats::integrate(
+    function(rt) dlba(rt, 2, drift = drift, gap = gap, sp = sp, ndt = ndt),
+    lower = ndt, upper = Inf, rel.tol = 1e-10
+  )$value
+  expect_lt(abs(mean(dat$response == 2) - p_true), 4 * sqrt(p_true * (1 - p_true) / n))
+
+  q <- c(2, 4, 10)
+  cdf <- plba(q, drift = drift, gap = gap, sp = sp, ndt = ndt)
+  expect_true(all(abs(vapply(q, function(x) mean(dat$rt <= x), numeric(1)) - cdf) <
+                    4 * sqrt(cdf * (1 - cdf) / n)))
+})
+
 test_that("pp_simulate() draws rt and response jointly for the simple version", {
   withr::local_seed(11)
   n_draws <- 20000
@@ -1196,13 +1218,16 @@ test_that("lba accepts categories named like the likelihood's former locals", {
 
 # a hand-built prep may store a fixed dpar as a single number (a real fit fixes
 # constants through a constant() prior on an intercept, and brms::get_dpar()
-# then returns one value per draw), so redrawing the non-positive normal drifts
-# has to recycle it
-test_that("posterior_predict_lba_simple() returns with a fixed s and frequent negative drifts", {
+# then returns one value per draw), so the drift draws have to recycle it. The
+# mean drifts are those of responses that are almost never given, where a
+# redraw until the drift is positive does not return
+test_that("posterior_predict_lba_simple() returns with a fixed s and mean drifts far below zero", {
+  setTimeLimit(elapsed = 20, transient = TRUE)
+  withr::defer(setTimeLimit(elapsed = Inf))
   n_draws <- 200
   prep <- structure(list(
     ndraws = n_draws, nobs = 1L,
-    dpars = list(driftc = matrix(0.2, n_draws, 1), drifte = matrix(0.1, n_draws, 1),
+    dpars = list(driftc = matrix(-6, n_draws, 1), drifte = matrix(-8, n_draws, 1),
                  gap = matrix(0.5, n_draws, 1), sp = matrix(0.5, n_draws, 1),
                  ndt = matrix(0.2, n_draws, 1), s = 1),
     data = list(Y = 0.6, vint1 = 1L, vint2 = 1L, vint3 = 1L),

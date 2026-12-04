@@ -20,10 +20,12 @@
 #'   (1, 2, ..., K). May be recycled to the length of `rt`, and may contain
 #'   `NA`; the corresponding density is `NA`.
 #' @param drift Numeric vector of drift rate parameters (one per accumulator).
-#'   Interpretation depends on `distribution`: mean drift for `"normal"`, shape
-#'   for `"gamma"` and `"frechet"`, meanlog for `"lognormal"`. The lognormal
-#'   meanlog may take any real value, unlike the gamma and Frechet shapes,
-#'   which must be positive.
+#'   Interpretation depends on `distribution`: the mean before truncation at
+#'   zero for `"normal"`, shape for `"gamma"` and `"frechet"`, meanlog for
+#'   `"lognormal"`. The normal mean and the lognormal meanlog may take any real
+#'   value, unlike the gamma and Frechet shapes, which must be positive. A
+#'   negative normal mean belongs to an accumulator whose drift rates lie
+#'   close to zero; see the section on negative mean drift rates in [lba()].
 #' @param gap Numeric. Threshold gap (> 0). The distance between the maximum
 #'   starting point and the decision threshold. The total threshold is computed
 #'   as `b = gap + sp`, ensuring `b > sp` structurally. Recycled with `rt`,
@@ -174,26 +176,21 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   if (log) out else exp(out)
 }
 
-# Draw trial-to-trial drift rates for a single LBA accumulator. `mean` and `s`
-# must be conformable (equal-length vectors or equal-shape matrices). The normal
-# distribution resamples non-positive draws so drifts stay positive, matching the
-# posdrift likelihood; the other distributions are positive by construction. This
-# is the single source of drift sampling shared by rlba() and the posterior
-# predict/epred methods.
+# Trial-to-trial drift rates of one accumulator, shared by rlba(), pp_check()
+# and posterior_predict(). The normal drift is truncated at zero by inverting
+# its upper tail: a redraw until positive does not end for a mean far below zero
 .rlba_drift <- function(distribution, mean, s) {
   d <- switch(distribution,
-    normal = {
-      # brms passes a fixed s as one number, which s[neg] would turn into NA
-      # and the redraw below into an endless loop
-      s <- rep_len(s, length(mean))
-      out <- stats::rnorm(length(mean), mean, s)
-      neg <- which(out <= 0)
-      while (length(neg) > 0) {
-        out[neg] <- stats::rnorm(length(neg), mean[neg], s[neg])
-        neg <- neg[out[neg] <= 0]
-      }
-      out
-    },
+    # the floor keeps the drift positive where mean + s * z rounds to zero,
+    # from a mean some 1e6 SDs below zero
+    normal = pmax(
+      mean + s * stats::qnorm(
+        log(stats::runif(length(mean))) +
+          stats::pnorm(0, mean, s, lower.tail = FALSE, log.p = TRUE),
+        lower.tail = FALSE, log.p = TRUE
+      ),
+      .Machine$double.xmin
+    ),
     gamma = stats::rgamma(length(mean), shape = mean, rate = s),
     frechet = .rfrechet(length(mean), shape = mean, scale = s),
     lognormal = stats::rlnorm(length(mean), meanlog = mean, sdlog = s)
@@ -310,6 +307,17 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # cancellation of v + s z_m. phi(near) - phi(far) = phi(near) (1 - exp(-x));
 # the term is exactly zero when z_lo = -z_hi. With v < 0, z_lo > 0, so the
 # phi term is positive and the larger one.
+#
+# The Stan twins (inst/stan_chunks/lba_normal_functions.stan and
+# lba_shared_functions.stan) follow the same derivation and differ where the
+# gradient asks for it:
+# - No branch returns -Inf with an infinite partial, because Stan keeps the
+#   adjoint of a branch whose value is discarded: a numerator that has rounded
+#   to zero is floored at log(1e-300), and x = 0 never reaches log1m_exp(),
+#   whose partial there is +Inf.
+# - log Phi(z) is spelled with erfc down to z = -37 for its exact derivative
+#   (std_normal_lcdf's is approximate), with the upper tail through log1m so
+#   that expm1() of the result keeps 1 - Phi(z) at full relative precision.
 .lba_normal_log_M <- function(t, v, b, A, s) {
   z_lo <- ((b - A) / t - v) / s
   z_hi <- (b / t - v) / s

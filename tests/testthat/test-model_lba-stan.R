@@ -313,8 +313,8 @@ test_that("generated LBA families equal the race density of their accumulators",
   skip_on_cran()
 
   expected <- c(
-    normal.simple_11 = 184.377755400365, normal.simple_12 = 224.388338751899,
-    normal.custom = 320.303798671168,
+    normal.simple_11 = 158.141799440002, normal.simple_12 = 242.59187147746,
+    normal.custom = 293.882567904931,
     gamma.simple_11 = 20.5433214490832, gamma.simple_12 = 112.55543143727,
     gamma.custom = 164.739857185403,
     lognormal.simple_11 = -77.6012065227148, lognormal.simple_12 = 26.7895300280186,
