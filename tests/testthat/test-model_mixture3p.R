@@ -393,6 +393,7 @@ regex_message <- function(given) paste0("`regex` must be TRUE or FALSE, not ", g
 
 test_that("mixture3p() refuses a set_size that is not a whole number", {
   expect_error(mixture3p("y", "nt", set_size = 2.5), set_size_message("2.5"), fixed = TRUE)
+  expect_error(mixture3p("y", "nt", set_size = 2.7), set_size_message("2.7"), fixed = TRUE)
 })
 
 test_that("mixture3p() refuses more than one set_size", {

@@ -173,6 +173,9 @@ test_that("imm() and the IMM*() wrappers refuse a set_size that is not a whole n
   for (entry in imm_entry_points(set_size = 2.5)) {
     expect_error(entry(), set_size_message("2.5"), fixed = TRUE)
   }
+  for (entry in imm_entry_points(set_size = 2.7)) {
+    expect_error(entry(), set_size_message("2.7"), fixed = TRUE)
+  }
 })
 
 test_that("imm() and the IMM*() wrappers keep a set_size just below a whole number as that number", {
