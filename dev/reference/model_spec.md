@@ -37,7 +37,14 @@ A list of class `bmm_model_spec` with these elements, in this order:
 
 - `name`:
 
-  The model's name.
+  The model's name, for display.
+
+- `model`:
+
+  The name of the model's constructor, as
+  [`bmm_models()`](https://venpopov.com/bmm/dev/reference/bmm_models.md)
+  lists it, such as `"mixture2p"`. With `package` and `version` it
+  identifies the model. `NA` for a model defined by another package.
 
 - `package`:
 
@@ -70,9 +77,11 @@ A list of class `bmm_model_spec` with these elements, in this order:
   transformed together through a softmax, whose `link` then does not
   apply on its own). For
   [`m3()`](https://venpopov.com/bmm/dev/reference/m3.md) with
-  `version = "custom"` the formula defines the parameters, so the
-  specification of the constructor lists `b` only and the specification
-  of a fit lists them all. A model with variable precision
+  `version = "custom"` the formula defines the parameters, and each
+  needs a link: the specification of the constructor lists `b` and the
+  parameters named in `links`, with `description` `NA`, and the
+  specification of a fit lists every parameter of its formula. A model
+  with variable precision
   ([`mixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p.md),
   [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md)
   or [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md) with
@@ -107,8 +116,25 @@ A list of class `bmm_model_spec` with these elements, in this order:
 
 - `data_columns`:
 
-  A data frame with the columns `argument` and `role`: what the data
-  column named by each argument of the constructor must hold.
+  A data frame with the columns `argument`, `role` and `regex`: what the
+  data column named by each argument of the constructor must hold, and
+  whether the argument holds a regular expression for the names of
+  several columns rather than the names themselves (`regex = TRUE` in
+  [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md)
+  or [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md)). In the
+  specification of a fit `regex` is always `FALSE`: `other_vars` then
+  holds the names of the matched columns.
+
+- `trial_level`:
+
+  `TRUE` when each row of the data is one trial, `FALSE` when a row
+  holds counts or summaries of several trials, as in
+  [`m3()`](https://venpopov.com/bmm/dev/reference/m3.md),
+  [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md), or
+  [`sdt_yn()`](https://venpopov.com/bmm/dev/reference/sdt_yn.md) with
+  `n_trials`. `NA` where bmm cannot know: a model of another package
+  that does not state it, and a fit whose model no installed constructor
+  of bmm has any more.
 
 - `functions`:
 
@@ -146,6 +172,34 @@ and internal functions stay outside the contract." A change to an
 element is announced in the NEWS under "Companion packages" before the
 release that makes it. Fields of a `bmmodel` object that `model_spec()`
 does not return can change in any release.
+
+A prior names a parameter listed in `parameters` with
+`dpar = "<parameter>"`, as in
+`brms::set_prior("normal(2, 1)", class = "Intercept", dpar = "kappa")`,
+in every model. brms makes some parameters distributional and others
+non-linear, depending on the model and its data layout;
+[`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) moves the prior
+to the parameter either way, so a package that writes priors needs no
+table of which is which. The one exception is a member of a `simplex`
+group of [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md): its
+prior goes on its `<member>raw` parameter, which `parameters` also
+lists, and the last member of a group, which is derived as 1 minus the
+others, takes no prior. An intercept is named with
+`class = "Intercept"`, which
+[`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) moves to the
+coefficient where brms keeps the intercept there; `class = "b"` names
+the coefficients of predictors, and with them the intercept where brms
+keeps it as a coefficient, unless the intercept has a prior of its own.
+[`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md),
+[`stancode()`](https://venpopov.com/bmm/dev/reference/stancode.bmmformula.md)
+and [`update()`](https://rdrr.io/r/stats/update.html) move the prior;
+[`standata()`](https://venpopov.com/bmm/dev/reference/standata.bmmformula.md)
+does not, and can stop on it. The promise covers `dpar =`; `nlpar =`
+warns as deprecated for
+[`mixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p.md),
+[`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md) and
+[`imm()`](https://venpopov.com/bmm/dev/reference/imm.md), whose
+parameters have been distributional since bmm 1.5.0.
 
 ## See also
 

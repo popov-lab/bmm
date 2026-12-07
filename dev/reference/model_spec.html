@@ -89,7 +89,12 @@ object returned by <code><a href="bmm.html">bmm()</a></code>.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list of class <code>bmm_model_spec</code> with these elements, in this order:</p><dl><dt><code>name</code></dt>
-<dd><p>The model's name.</p></dd>
+<dd><p>The model's name, for display.</p></dd>
+
+<dt><code>model</code></dt>
+<dd><p>The name of the model's constructor, as <code><a href="bmm_models.html">bmm_models()</a></code>
+lists it, such as <code>"mixture2p"</code>. With <code>package</code> and <code>version</code> it
+identifies the model. <code>NA</code> for a model defined by another package.</p></dd>
 
 <dt><code>package</code></dt>
 <dd><p>The package that defines the model: <code>"bmm"</code> for the
@@ -115,9 +120,10 @@ parameters of which a formula may use only one, joined by <code>"|"</code>, such
 as <code>"criterion|bias"</code>, else <code>NA</code>) and <code>softmax</code> (<code>TRUE</code> for mixture
 weights that are transformed together through a softmax, whose
 <code>link</code> then does not apply on its own). For <code><a href="m3.html">m3()</a></code> with
-<code>version = "custom"</code> the formula defines the parameters, so the
-specification of the constructor lists <code>b</code> only and the
-specification of a fit lists them all. A model with variable
+<code>version = "custom"</code> the formula defines the parameters, and each
+needs a link: the specification of the constructor lists <code>b</code> and the
+parameters named in <code>links</code>, with <code>description</code> <code>NA</code>, and the
+specification of a fit lists every parameter of its formula. A model with variable
 precision (<code><a href="mixture2p.html">mixture2p()</a></code>, <code><a href="mixture3p.html">mixture3p()</a></code> or <code><a href="imm.html">imm()</a></code> with
 <code>variable_precision = TRUE</code>) is recognised by <code>tau</code> among its
 parameters; <code>variable_precision</code> and <code>vp_nodes</code> are not items of the
@@ -144,9 +150,20 @@ in them, such as the branches of <code><a href="mpt.html">mpt()</a></code> trees
 strings.</p></dd>
 
 <dt><code>data_columns</code></dt>
-<dd><p>A data frame with the columns <code>argument</code> and
-<code>role</code>: what the data column named by each argument of the
-constructor must hold.</p></dd>
+<dd><p>A data frame with the columns <code>argument</code>,
+<code>role</code> and <code>regex</code>: what the data column named by each argument of the
+constructor must hold, and whether the argument holds a regular
+expression for the names of several columns rather than the names
+themselves (<code>regex = TRUE</code> in <code><a href="mixture3p.html">mixture3p()</a></code> or <code><a href="imm.html">imm()</a></code>). In the
+specification of a fit <code>regex</code> is always <code>FALSE</code>: <code>other_vars</code> then
+holds the names of the matched columns.</p></dd>
+
+<dt><code>trial_level</code></dt>
+<dd><p><code>TRUE</code> when each row of the data is one trial,
+<code>FALSE</code> when a row holds counts or summaries of several trials, as in
+<code><a href="m3.html">m3()</a></code>, <code><a href="ezdm.html">ezdm()</a></code>, or <code><a href="sdt_yn.html">sdt_yn()</a></code> with <code>n_trials</code>. <code>NA</code> where bmm cannot
+know: a model of another package that does not state it, and a fit
+whose model no installed constructor of bmm has any more.</p></dd>
 
 <dt><code>functions</code></dt>
 <dd><p>A list with the names of the model's exported
@@ -181,6 +198,22 @@ attributes, and internal functions stay outside the contract." A change
 to an element is announced in the NEWS under "Companion packages" before
 the release that makes it. Fields of a <code>bmmodel</code> object that
 <code>model_spec()</code> does not return can change in any release.</p>
+<p>A prior names a parameter listed in <code>parameters</code> with
+<code>dpar = "&lt;parameter&gt;"</code>, as in <code>brms::set_prior("normal(2, 1)", class = "Intercept", dpar = "kappa")</code>, in every model. brms makes some parameters
+distributional and others non-linear, depending on the model and its
+data layout; <code><a href="bmm.html">bmm()</a></code> moves the prior to the parameter either way, so a
+package that writes priors needs no table of which is which. The one
+exception is a member of a <code>simplex</code> group of <code><a href="mpt.html">mpt()</a></code>: its prior goes on
+its <code>&lt;member&gt;raw</code> parameter, which <code>parameters</code> also lists, and the last
+member of a group, which is derived as 1 minus the others, takes no prior.
+An intercept is named with <code>class = "Intercept"</code>, which <code><a href="bmm.html">bmm()</a></code> moves to
+the coefficient where brms keeps the intercept there; <code>class = "b"</code> names
+the coefficients of predictors, and with them the intercept where brms
+keeps it as a coefficient, unless the intercept has a prior of its own.
+<code><a href="bmm.html">bmm()</a></code>, <code><a href="stancode.bmmformula.html">stancode()</a></code> and <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> move the prior; <code><a href="standata.bmmformula.html">standata()</a></code> does
+not, and can stop on it. The promise covers
+<code>dpar =</code>; <code>nlpar =</code> warns as deprecated for <code><a href="mixture2p.html">mixture2p()</a></code>, <code><a href="mixture3p.html">mixture3p()</a></code>
+and <code><a href="imm.html">imm()</a></code>, whose parameters have been distributional since bmm 1.5.0.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

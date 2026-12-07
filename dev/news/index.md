@@ -611,6 +611,19 @@
   which take the parameters of every version, `K` and `ptarget`
   included; select the version with their `version` argument
   ([\#711](https://github.com/popov-lab/bmm/issues/711)).
+- [`model_spec()`](https://venpopov.com/bmm/dev/reference/model_spec.md)
+  gains `model`, the constructor’s name as
+  [`bmm_models()`](https://venpopov.com/bmm/dev/reference/bmm_models.md)
+  lists it, `trial_level`, `TRUE` when a data row is one trial and `NA`
+  where bmm cannot know, and the column `regex` of `data_columns`,
+  `TRUE` for an argument that holds a pattern for column names. For
+  `m3(version = "custom")` it lists the parameters named in `links`. A
+  prior names a parameter with `dpar =` in every model
+  (`class = "Intercept"` for an intercept), part of the contract now;
+  for a member of an
+  [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md) simplex group
+  it names the `<member>raw` parameter, and the last member has none
+  ([\#756](https://github.com/popov-lab/bmm/issues/756)).
 
 #### Other changes
 
