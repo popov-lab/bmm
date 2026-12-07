@@ -122,8 +122,10 @@ its \verb{<member>raw} parameter, which \code{parameters} also lists, and the la
 member of a group, which is derived as 1 minus the others, takes no prior.
 An intercept is named with \code{class = "Intercept"}, which \code{\link[=bmm]{bmm()}} moves to
 the coefficient where brms keeps the intercept there; \code{class = "b"} names
-the coefficients of predictors. \code{\link[=bmm]{bmm()}}, \code{\link[=stancode]{stancode()}} and \code{\link[=update]{update()}} move
-the prior; \code{\link[=standata]{standata()}} does not, and can stop on it. The promise covers
+the coefficients of predictors, and with them the intercept where brms
+keeps it as a coefficient, unless the intercept has a prior of its own.
+\code{\link[=bmm]{bmm()}}, \code{\link[=stancode]{stancode()}} and \code{\link[=update]{update()}} move the prior; \code{\link[=standata]{standata()}} does
+not, and can stop on it. The promise covers
 \verb{dpar =}; \verb{nlpar =} warns as deprecated for \code{\link[=mixture2p]{mixture2p()}}, \code{\link[=mixture3p]{mixture3p()}}
 and \code{\link[=imm]{imm()}}, whose parameters have been distributional since bmm 1.5.0.
 }

@@ -106,8 +106,10 @@
 #'   member of a group, which is derived as 1 minus the others, takes no prior.
 #'   An intercept is named with `class = "Intercept"`, which [bmm()] moves to
 #'   the coefficient where brms keeps the intercept there; `class = "b"` names
-#'   the coefficients of predictors. [bmm()], [stancode()] and [update()] move
-#'   the prior; [standata()] does not, and can stop on it. The promise covers
+#'   the coefficients of predictors, and with them the intercept where brms
+#'   keeps it as a coefficient, unless the intercept has a prior of its own.
+#'   [bmm()], [stancode()] and [update()] move the prior; [standata()] does
+#'   not, and can stop on it. The promise covers
 #'   `dpar =`; `nlpar =` warns as deprecated for [mixture2p()], [mixture3p()]
 #'   and [imm()], whose parameters have been distributional since bmm 1.5.0.
 #'
