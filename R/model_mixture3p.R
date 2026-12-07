@@ -159,6 +159,7 @@
       fixed_parameters = list(mu = 0),
       default_priors = spec$priors,
       init_ranges = spec$init_ranges,
+      trial_level = TRUE,
       functions = list(density = "dmixture3p", generator = "rmixture3p"),
       deprecated_parameters = list(mu1 = "mu"),
       dpar_since = "1.5.0",
