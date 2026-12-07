@@ -104,12 +104,10 @@
 #'   exception is a member of a `simplex` group of [mpt()]: its prior goes on
 #'   its `<member>raw` parameter, which `parameters` also lists, and the last
 #'   member of a group, which is derived as 1 minus the others, takes no prior.
-#'   The prior on an intercept takes `class = "Intercept"`, which [bmm()] moves
-#'   to the coefficient where brms keeps the intercept there. `class = "b"`
-#'   does not reach an intercept-only formula of a distributional parameter.
-#'   [bmm()], [stancode()] and [update()] move the prior; [standata()] does
-#'   not, and stops on such a prior for models with non-linear parameters, as
-#'   [m3()], [mpt()] and [sdt_rating()] with counts. The promise covers
+#'   An intercept is named with `class = "Intercept"`, which [bmm()] moves to
+#'   the coefficient where brms keeps the intercept there; `class = "b"` names
+#'   the coefficients of predictors. [bmm()], [stancode()] and [update()] move
+#'   the prior; [standata()] does not, and can stop on it. The promise covers
 #'   `dpar =`; `nlpar =` warns as deprecated for [mixture2p()], [mixture3p()]
 #'   and [imm()], whose parameters have been distributional since bmm 1.5.0.
 #'
