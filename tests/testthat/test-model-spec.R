@@ -364,7 +364,7 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
   # one mock fit for every simulate case of the registry, the trial-row cases of
   # sdt_rating() included, whose parameters are non-linear for counts and
   # distributional for trial rows: a new model must keep this promise too;
-  # 55 fits take about 27 s
+  # 55 fits take about 18 s
   skip_on_cran()
   for (name in names(cases <- model_test_cases("simulate"))) {
     case <- cases[[name]]
@@ -372,14 +372,20 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
     data$grp <- factor(rep_len(c("a", "b"), nrow(data)))
     free <- intersect(setdiff(names(case$model$parameters), names(case$model$fixed_parameters)),
                       names(case$formula))
+    # class = "b" on a formula with coefficients for the first parameter,
+    # class = "Intercept" on `~ 1` for the others: brms keeps an intercept as
+    # a coefficient in some parameters and apart in others
     formula <- unclass(case$formula)
-    formula[free] <- lapply(free, function(par) stats::as.formula(paste(par, "~ 0 + grp")))
+    formula[free] <- lapply(seq_along(free), function(i) {
+      stats::as.formula(paste(free[i], if (i == 1) "~ 0 + grp" else "~ 1"))
+    })
     # a member of a simplex group has no parameter of its own: its formula
     # goes to `<member>raw`, which the prior must name
     members <- unlist(model_spec(case$model)$other_vars$simplex)
     named <- ifelse(free %in% members, paste0(free, "raw"), free)
-    prior <- Reduce(`+`, lapply(named, function(par) {
-      brms::set_prior("normal(-3, 1)", class = "b", dpar = par)
+    strings <- paste0("normal(", -2 - seq_along(free), ", 1)")
+    prior <- Reduce(`+`, lapply(seq_along(free), function(i) {
+      brms::set_prior(strings[i], class = if (i == 1) "b" else "Intercept", dpar = named[i])
     }))
     # other warnings, such as the note on default priors, are not this test's
     expect_no_warning(
@@ -391,8 +397,10 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
       message = "deprecated"
     )
     main <- names(brms::brmsterms(fit$formula)$dpars)[1]
-    rows <- fit$prior[fit$prior$prior == "normal(-3, 1)" & fit$prior$class == "b" & fit$prior$coef == "", ]
-    on <- ifelse(nzchar(rows$nlpar), rows$nlpar, ifelse(nzchar(rows$dpar), rows$dpar, main))
-    expect_setequal(on, named)
+    for (i in seq_along(free)) {
+      rows <- fit$prior[fit$prior$prior == strings[i] & fit$prior$class %in% c("b", "Intercept"), ]
+      on <- ifelse(nzchar(rows$nlpar), rows$nlpar, ifelse(nzchar(rows$dpar), rows$dpar, main))
+      expect_identical(on, named[i], label = paste(name, named[i]))
+    }
   }
 })

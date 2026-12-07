@@ -111,13 +111,16 @@ the release that makes it. Fields of a \code{bmmodel} object that
 \code{model_spec()} does not return can change in any release.
 
 A prior names a parameter listed in \code{parameters} with
-\code{dpar = "<parameter>"}, as in \code{brms::set_prior("normal(0, 1)", class = "b", dpar = "kappa")}, in every model. brms makes some parameters
+\code{dpar = "<parameter>"}, as in \code{brms::set_prior("normal(2, 1)", class = "Intercept", dpar = "kappa")}, in every model. brms makes some parameters
 distributional and others non-linear, depending on the model and its
 data layout; \code{\link[=bmm]{bmm()}} moves the prior to the parameter either way, so a
 package that writes priors needs no table of which is which. The one
 exception is a member of a \code{simplex} group of \code{\link[=mpt]{mpt()}}: its prior goes on
 its \verb{<member>raw} parameter, which \code{parameters} also lists, and the last
 member of a group, which is derived as 1 minus the others, takes no prior.
+The prior on an intercept takes \code{class = "Intercept"}, which \code{\link[=bmm]{bmm()}} moves
+to the coefficient where brms keeps the intercept there. \code{class = "b"}
+does not reach an intercept-only formula of a distributional parameter.
 \verb{nlpar =} works too, but warns for \code{\link[=mixture2p]{mixture2p()}}, \code{\link[=mixture3p]{mixture3p()}} and
 \code{\link[=imm]{imm()}}, whose parameters have been distributional since bmm 1.5.0.
 }

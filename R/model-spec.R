@@ -94,14 +94,17 @@
 #'   `model_spec()` does not return can change in any release.
 #'
 #'   A prior names a parameter listed in `parameters` with
-#'   `dpar = "<parameter>"`, as in `brms::set_prior("normal(0, 1)", class =
-#'   "b", dpar = "kappa")`, in every model. brms makes some parameters
+#'   `dpar = "<parameter>"`, as in `brms::set_prior("normal(2, 1)", class =
+#'   "Intercept", dpar = "kappa")`, in every model. brms makes some parameters
 #'   distributional and others non-linear, depending on the model and its
 #'   data layout; [bmm()] moves the prior to the parameter either way, so a
 #'   package that writes priors needs no table of which is which. The one
 #'   exception is a member of a `simplex` group of [mpt()]: its prior goes on
 #'   its `<member>raw` parameter, which `parameters` also lists, and the last
 #'   member of a group, which is derived as 1 minus the others, takes no prior.
+#'   The prior on an intercept takes `class = "Intercept"`, which [bmm()] moves
+#'   to the coefficient where brms keeps the intercept there. `class = "b"`
+#'   does not reach an intercept-only formula of a distributional parameter.
 #'   `nlpar =` works too, but warns for [mixture2p()], [mixture3p()] and
 #'   [imm()], whose parameters have been distributional since bmm 1.5.0.
 #'
