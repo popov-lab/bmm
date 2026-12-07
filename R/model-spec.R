@@ -192,7 +192,10 @@ print.bmm_model_spec <- function(x, ...) {
 }
 
 spec_parameters <- function(model) {
-  pars <- spec_parameter_names(model)
+  pars <- names(model$parameters) %||% character(0)
+  # a custom m3 takes its parameters from the formula, and check_model() refuses
+  # one without a link, so before a fit its links name them
+  if (inherits(model, "m3_custom")) pars <- union(pars, names(model$links))
   fixed <- pars %in% names(model$fixed_parameters)
   value <- rep(NA_real_, length(pars))
   value[fixed] <- vapply(model$fixed_parameters[pars[fixed]], as.numeric, numeric(1))
@@ -209,13 +212,6 @@ spec_parameters <- function(model) {
     }, "", USE.NAMES = FALSE),
     softmax = vapply(pars, .is_softmax_param, TRUE, model = model, USE.NAMES = FALSE)
   )
-}
-
-# a custom m3 takes its parameters from the formula, and check_model() refuses
-# one without a link, so before a fit its links name them
-spec_parameter_names <- function(model) {
-  pars <- names(model$parameters) %||% character(0)
-  if (inherits(model, "m3_custom")) union(pars, names(model$links)) else pars
 }
 
 spec_default_priors <- function(priors) {
@@ -266,16 +262,11 @@ spec_data_columns <- function(model) {
   data.frame(
     argument = names(roles) %||% character(0),
     role = unname(roles) %||% character(0),
-    regex = names(roles) %in% pattern_arguments(model)
+    # check_data() replaces the patterns by the names of the matched columns, so
+    # the model of a fit has none left
+    regex = isTRUE(attr(model, "regex")) & !isTRUE(attr(model, "regex_applied")) &
+      names(roles) %in% attr(model, "regex_vars")
   )
-}
-
-# check_data() replaces the patterns by the names of the matched columns, so
-# the model of a fit has none left
-pattern_arguments <- function(model) {
-  if (isTRUE(attr(model, "regex")) && !isTRUE(attr(model, "regex_applied"))) {
-    attr(model, "regex_vars")
-  }
 }
 
 # an empty named list is a JSON object, as a filled one is; list() would be an
