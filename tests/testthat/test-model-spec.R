@@ -382,14 +382,16 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
   # one mock fit for every simulate case of the registry, the trial-row cases of
   # sdt_rating() included, whose parameters are non-linear for counts and
   # distributional for trial rows: a new model must keep this promise too;
-  # 55 fits take about 18 s
+  # 55 fits take about 19 s
   skip_on_cran()
   for (name in names(cases <- model_test_cases("simulate"))) {
     case <- cases[[name]]
     data <- withr::with_seed(1, simulate_data(case$model, case$pars, case$design, formula = case$formula))
     data$grp <- factor(rep_len(c("a", "b"), nrow(data)))
-    free <- intersect(setdiff(names(case$model$parameters), names(case$model$fixed_parameters)),
-                      names(case$formula))
+    # the specification, not the model's fields: a custom m3 lists its free
+    # parameters only through its links before a fit
+    spec_pars <- model_spec(case$model)$parameters
+    free <- intersect(spec_pars$parameter[!spec_pars$fixed], names(case$formula))
     # class = "b" on a formula with coefficients for the first parameter,
     # class = "Intercept" on `~ 1` for the others: brms keeps an intercept as
     # a coefficient in some parameters and apart in others
