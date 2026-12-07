@@ -40,8 +40,15 @@ model object.}
 
 \item{...}{Further arguments passed to \code{\link[brms:update.brmsfit]{brms::update.brmsfit()}}.
 \code{stanvars} are added to the ones the model sets up. The \code{stanvars} you
-gave the original fit are not carried over, so pass them again, as in
-\code{update(fit, newdata = d, stanvars = sv)}.}
+gave \code{\link[=bmm]{bmm()}} are carried over, here and in the refits that call
+\code{update()}, such as \code{\link[=add_chains]{add_chains()}}, \code{\link[brms:kfold]{brms::kfold()}} and \code{\link[brms:reloo]{brms::reloo()}}.
+A data stanvar keeps the value you gave it, also with \code{newdata}, so data
+that vary with the observations belong in the data, not in \code{stanvars}.
+\code{stanvars} given here replace the carried ones and are carried by later
+updates in their place; \code{stanvars = NULL} drops them. A fit saved by a
+version of bmm before 1.5.0 does not know which of its stanvars are yours:
+pass them once, as in \code{update(fit, stanvars = sv)}, and later updates carry
+them over.}
 }
 \value{
 An updated \code{bmmfit} object refit to the new data and/or formula. If

@@ -97,6 +97,7 @@
       fixed_parameters = list(mu = 0, b = 0),
       default_priors = spec$priors,
       init_ranges = spec$init_ranges,
+      trial_level = TRUE,
       functions = list(density = "dimm", generator = "rimm"),
       deprecated_parameters = list(mu1 = "mu"),
       dpar_since = "1.5.0",
@@ -170,7 +171,9 @@ settable_links.imm <- function(model) {
 #'   [mixture2p()] for the parameterisation. The capacity models of Zhang and
 #'   Luck (2008) do not apply to the IMM, which has no discrete slots -- its
 #'   bottleneck is the ratio of context to general activation -- so variable
-#'   precision is the only extension offered here.
+#'   precision is the only extension offered here. bmm 1.5.0 has no
+#'   simulation-based calibration or parameter-recovery study of this version;
+#'   see [mixture2p()] for what has been checked instead.
 #' @param vp_nodes Number of quadrature nodes used when
 #'   `variable_precision = TRUE`; must be an odd number of at least 41, default
 #'   81. See [mixture2p()] for the accuracy this gives.

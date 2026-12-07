@@ -299,7 +299,10 @@ test_that("the deprecated sdmSimple() warns and builds the model sdm() builds", 
 # brms and bmm versions, taken on develop 4ae8bfff with brms 2.23.0 before
 # sdm() gained `activation` and `scaling` (#558), and taken again when the
 # chunk comments were cut: the hash covers comments, and the code without
-# them hashed the same before and after. A new brms can change the
+# them hashed the same before and after. Taken a third time when the
+# likelihood left the peak out of its numerator and its normalising term:
+# with the lines of sdm_simple_lpdf() and sdm_simple_ldenom() put back, the
+# four programs hashed to the values before. A new brms can change the
 # code it writes around the chunks, so the hashes are pinned to that version.
 # The lines go through a binary connection: a path opens in text mode, which
 # on Windows writes CRLF and hashes the same code to another value.
@@ -313,14 +316,14 @@ sdm_stancode_md5 <- function(formula, ...) {
   unname(tools::md5sum(file))
 }
 
-test_that("the default sdm() cell writes the Stan code it wrote before activation and scaling", {
+test_that("the default sdm() cell writes its pinned Stan code", {
   skip_on_cran()
   skip_if_not(packageVersion("brms") == "2.24.0", "hashes pinned with brms 2.24.0")
 
   intercept <- bmf(c ~ 1, kappa ~ 1)
   hierarchical <- bmf(c ~ set_size + (1 | ID), kappa ~ set_size + (1 | ID))
-  expect_identical(sdm_stancode_md5(intercept), "772e9ca304c67f4d7374df8ebc496b9e")
-  expect_identical(sdm_stancode_md5(intercept, threads = brms::threading(2)), "f735c4fc2734ccdb148a22a979c240b6")
-  expect_identical(sdm_stancode_md5(hierarchical), "986b097f46b8b3315c216765f1b0b4fc")
-  expect_identical(sdm_stancode_md5(hierarchical, threads = brms::threading(2)), "28516aece656a0f9252bc2c0f80c6721")
+  expect_identical(sdm_stancode_md5(intercept), "a15dd91ae931f1c5ad6fb1aa6cf633d6")
+  expect_identical(sdm_stancode_md5(intercept, threads = brms::threading(2)), "ca98b0f427cd0dd19bc587885a66876d")
+  expect_identical(sdm_stancode_md5(hierarchical), "b2adb4f1a5adc080b9fe6c81e43bb449")
+  expect_identical(sdm_stancode_md5(hierarchical, threads = brms::threading(2)), "fff527b55d73e5ceaab571ed1c4166af")
 })

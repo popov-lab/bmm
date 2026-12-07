@@ -521,16 +521,17 @@ test_that("model constructors and the template list their fields in the canonica
   canonical <- c(
     "resp_vars", "other_vars", "domain", "task", "name", "citation", "version",
     "requirements", "parameters", "links", "links_fixed", "fixed_parameters",
-    "alternative_parameters", "default_priors", "init_ranges", "functions",
+    "alternative_parameters", "default_priors", "init_ranges", "trial_level", "functions",
     "deprecated_parameters", "dpar_since", "variable_precision", "vp_nodes"
   )
   # m3 builds its inits in create_initfun.m3() and drops an empty
   # default_priors; only models with interchangeable parameters declare
   # alternative_parameters; links_fixed lists the parameters whose links the
   # model sets itself, which check_links() leaves alone (mpt simplex groups);
-  # the last four belong to the circular mixture models only
+  # models that take counts and trial rows keep trial_level in other_vars; the
+  # last four belong to the circular mixture models only
   optional <- c(
-    "links_fixed", "alternative_parameters", "default_priors", "init_ranges",
+    "links_fixed", "alternative_parameters", "default_priors", "init_ranges", "trial_level",
     "deprecated_parameters", "dpar_since", "variable_precision", "vp_nodes"
   )
   expect_canonical <- function(model, label) {

@@ -94,6 +94,7 @@
       fixed_parameters = .ezdm_version_table[[version]][["fixed_parameters"]],
       default_priors = .ezdm_version_table[[version]][["priors"]],
       init_ranges = .ezdm_version_table[[version]][["init_ranges"]],
+      trial_level = FALSE,
       functions = list(density = "dezdm", generator = "rezdm")
     ),
     class = c("bmmodel", "ezdm", paste0("ezdm_", version)),
