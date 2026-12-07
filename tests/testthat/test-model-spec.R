@@ -437,4 +437,8 @@ test_that("model_spec() gives NA for trial_level where bmm cannot know it", {
   fit <- load_fixture_fit("bmmfit_mixture3p.rds")
   fit$bmm$model$version <- "no_such_version"
   expect_identical(model_spec(fit)$trial_level, NA)
+
+  # a count model's fit made before trial rows existed carries no marker, and
+  # its constructor has none at the top level
+  expect_false(model_spec(load_fixture_fit("bmmfit_mpt_ppcheck.rds"))$trial_level)
 })
