@@ -220,4 +220,6 @@ has non-linear parameters for counts and distributional ones for trial rows)
 and changes when a model moves to a custom family, as mixture2p, mixture3p
 and imm did in 1.5.0. The contract states instead that a prior names any
 parameter listed in `parameters` with `dpar =`, which `bmm()` moves to the
-column brms uses; a test covers every model.
+column brms uses. The members of an `mpt()` simplex group are the exception:
+a prior names their `<member>raw` parameter, which `parameters` lists too. A
+test covers every case of the model registry.

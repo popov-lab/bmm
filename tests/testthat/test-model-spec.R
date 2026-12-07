@@ -361,16 +361,12 @@ test_that("model_spec() says whether a data row is one trial", {
 })
 
 test_that("a prior names any model parameter with dpar =, as model_spec() documents", {
-  # one mock fit for the first simulate case of each model and for trial rows
-  # of sdt_rating(), whose parameters are non-linear for counts and
-  # distributional for trial rows: about 16 fits, the price of covering every
-  # model, as a new one must keep this promise too
+  # one mock fit for every simulate case of the registry, the trial-row cases of
+  # sdt_rating() included, whose parameters are non-linear for counts and
+  # distributional for trial rows: a new model must keep this promise too;
+  # 55 fits take about 27 s
   skip_on_cran()
-  cases <- model_test_cases("simulate")
-  picked <- c(vapply(model_names(), function(name) {
-    if (name %in% names(cases)) name else grep(paste0("^", name, "_"), names(cases), value = TRUE)[1]
-  }, ""), "sdt_rating_trial_level")
-  for (name in picked) {
+  for (name in names(cases <- model_test_cases("simulate"))) {
     case <- cases[[name]]
     data <- withr::with_seed(1, simulate_data(case$model, case$pars, case$design, formula = case$formula))
     data$grp <- factor(rep_len(c("a", "b"), nrow(data)))
@@ -378,17 +374,25 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
                       names(case$formula))
     formula <- unclass(case$formula)
     formula[free] <- lapply(free, function(par) stats::as.formula(paste(par, "~ 0 + grp")))
-    prior <- Reduce(`+`, lapply(free, function(par) {
+    # a member of a simplex group has no parameter of its own: its formula
+    # goes to `<member>raw`, which the prior must name
+    members <- unlist(model_spec(case$model)$other_vars$simplex)
+    named <- ifelse(free %in% members, paste0(free, "raw"), free)
+    prior <- Reduce(`+`, lapply(named, function(par) {
       brms::set_prior("normal(-3, 1)", class = "b", dpar = par)
     }))
+    # other warnings, such as the note on default priors, are not this test's
     expect_no_warning(
-      fit <- suppressMessages(bmm(do.call(bmf, unname(formula)), data, case$model, prior = prior,
-                                  backend = "mock", mock_fit = 1, rename = FALSE)),
+      fit <- suppressMessages(withCallingHandlers(
+        bmm(do.call(bmf, unname(formula)), data, case$model, prior = prior,
+            backend = "mock", mock_fit = 1, rename = FALSE),
+        warning = function(w) if (!grepl("deprecated", conditionMessage(w))) invokeRestart("muffleWarning")
+      )),
       message = "deprecated"
     )
     main <- names(brms::brmsterms(fit$formula)$dpars)[1]
     rows <- fit$prior[fit$prior$prior == "normal(-3, 1)" & fit$prior$class == "b" & fit$prior$coef == "", ]
     on <- ifelse(nzchar(rows$nlpar), rows$nlpar, ifelse(nzchar(rows$dpar), rows$dpar, main))
-    expect_setequal(on, free)
+    expect_setequal(on, named)
   }
 })

@@ -98,9 +98,12 @@
 #'   "b", dpar = "kappa")`, in every model. brms makes some parameters
 #'   distributional and others non-linear, depending on the model and its
 #'   data layout; [bmm()] moves the prior to the parameter either way, so a
-#'   package that writes priors needs no table of which is which. `nlpar =`
-#'   works too, but warns for [mixture2p()], [mixture3p()] and [imm()], whose
-#'   parameters have been distributional since bmm 1.5.0.
+#'   package that writes priors needs no table of which is which. The one
+#'   exception is a member of a `simplex` group of [mpt()]: its prior goes on
+#'   its `<member>raw` parameter, which `parameters` also lists, and the last
+#'   member of a group, which is derived as 1 minus the others, takes no prior.
+#'   `nlpar =` works too, but warns for [mixture2p()], [mixture3p()] and
+#'   [imm()], whose parameters have been distributional since bmm 1.5.0.
 #'
 #' @family model information
 #' @export
