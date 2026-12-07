@@ -346,6 +346,24 @@ test_that("model_spec() of a custom m3 lists the parameters its links name", {
   expect_identical(pars$description[2:3], c(NA_character_, NA_character_))
 })
 
+test_that("model_spec() of a custom m3 fit lists the parameters its formula uses", {
+  # a model object that names a link the formula does not use is an ordinary
+  # way to compare nested formulas; the mock fit takes 0.4 s, past the CRAN-tier
+  # limit of R10
+  skip_on_cran()
+  model <- m3(
+    resp_cats = c("corr", "other", "npl"), num_options = c(1, 4, 5),
+    choice_rule = "simple", version = "custom", links = list(a = "log", c = "log", d = "log")
+  )
+  data <- withr::with_seed(3, data.frame(corr = rpois(20, 30), other = rpois(20, 10), npl = rpois(20, 5)))
+  fit <- suppressWarnings(suppressMessages(bmm(
+    bmf(corr ~ b + a + c, other ~ b + a, npl ~ b, a ~ 1, c ~ 1), data, model,
+    backend = "mock", mock_fit = 1, rename = FALSE
+  )))
+  expect_identical(model_spec(fit)$parameters$parameter, c("b", "a", "c"))
+  expect_identical(model_spec(model)$parameters$parameter, c("b", "a", "c", "d"))
+})
+
 test_that("model_spec() says whether a data row is one trial", {
   trial_level <- function(model) model_spec(model)$trial_level
   expect_true(trial_level(ddm("rt", "resp")))

@@ -169,6 +169,9 @@ model_spec.bmmfit <- function(x, ...) {
   }
   model$functions <- model$functions %||% current$functions
   model$trial_level <- model$trial_level %||% current$trial_level
+  # the links of a custom m3 may name a parameter its formula does not use;
+  # check_model() has settled the parameters of a fit
+  model$links <- model$links[intersect(names(model$links), names(model$parameters))]
   spec <- model_spec(model)
   spec$bmm_version <- as.character(x$version$bmm)
   spec
