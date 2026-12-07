@@ -121,8 +121,11 @@ member of a group, which is derived as 1 minus the others, takes no prior.
 The prior on an intercept takes \code{class = "Intercept"}, which \code{\link[=bmm]{bmm()}} moves
 to the coefficient where brms keeps the intercept there. \code{class = "b"}
 does not reach an intercept-only formula of a distributional parameter.
-\verb{nlpar =} works too, but warns for \code{\link[=mixture2p]{mixture2p()}}, \code{\link[=mixture3p]{mixture3p()}} and
-\code{\link[=imm]{imm()}}, whose parameters have been distributional since bmm 1.5.0.
+\code{\link[=bmm]{bmm()}}, \code{\link[=stancode]{stancode()}} and \code{\link[=update]{update()}} move the prior; \code{\link[=standata]{standata()}} does
+not, and stops on such a prior for models with non-linear parameters, as
+\code{\link[=m3]{m3()}}, \code{\link[=mpt]{mpt()}} and \code{\link[=sdt_rating]{sdt_rating()}} with counts. The promise covers
+\verb{dpar =}; \verb{nlpar =} warns as deprecated for \code{\link[=mixture2p]{mixture2p()}}, \code{\link[=mixture3p]{mixture3p()}}
+and \code{\link[=imm]{imm()}}, whose parameters have been distributional since bmm 1.5.0.
 }
 
 \examples{

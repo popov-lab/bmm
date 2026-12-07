@@ -105,8 +105,11 @@
 #'   The prior on an intercept takes `class = "Intercept"`, which [bmm()] moves
 #'   to the coefficient where brms keeps the intercept there. `class = "b"`
 #'   does not reach an intercept-only formula of a distributional parameter.
-#'   `nlpar =` works too, but warns for [mixture2p()], [mixture3p()] and
-#'   [imm()], whose parameters have been distributional since bmm 1.5.0.
+#'   [bmm()], [stancode()] and [update()] move the prior; [standata()] does
+#'   not, and stops on such a prior for models with non-linear parameters, as
+#'   [m3()], [mpt()] and [sdt_rating()] with counts. The promise covers
+#'   `dpar =`; `nlpar =` warns as deprecated for [mixture2p()], [mixture3p()]
+#'   and [imm()], whose parameters have been distributional since bmm 1.5.0.
 #'
 #' @family model information
 #' @export
