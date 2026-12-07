@@ -444,3 +444,13 @@ test_that("model_spec() gives NA for trial_level where bmm cannot know it", {
   # its constructor has none at the top level
   expect_false(model_spec(load_fixture_fit("bmmfit_mpt_ppcheck.rds"))$trial_level)
 })
+
+test_that("model_spec() of a trial-row fit says one row is one trial", {
+  # the marker sits in other_vars for the models that take both layouts
+  data <- withr::with_seed(1, data.frame(r = rbinom(40, 1, 0.5), s = rep(0:1, 20)))
+  fit <- suppressWarnings(suppressMessages(bmm(
+    bmf(d ~ 1, criterion ~ 1), data, sdt_yn("r", "s"),
+    backend = "mock", mock_fit = 1, rename = FALSE
+  )))
+  expect_true(model_spec(fit)$trial_level)
+})
