@@ -21,7 +21,17 @@ imm_cd_generator <- function(pars, n_trials, model) {
     out[seq_len(n)]
   }
   wrap <- function(x) (x + pi) %% (2 * pi) - pi
-  vm_2pi <- function(cos_d, kappa) exp(kappa * (cos_d - 1)) / besselI(kappa, 0, TRUE)
+  # besselI() returns 0 above kappa 1e5 (a hierarchical prior draw reaches it),
+  # which turned the density into 0/0 and the response into NA; the
+  # asymptotic I0 takes over there, and below it the data stay as before
+  vm_2pi <- function(cos_d, kappa) {
+    if (kappa <= 1e5) {
+      exp(kappa * (cos_d - 1)) / besselI(kappa, 0, TRUE)
+    } else {
+      exp(kappa * (cos_d - 1) + 0.5 * log(2 * pi * kappa) -
+            log1p(1 / (8 * kappa)))
+    }
+  }
 
   nt_names <- model$other_vars$nt_features
   dist_names <- model$other_vars$nt_distances
