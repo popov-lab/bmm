@@ -71,7 +71,9 @@ specification of a fit \code{regex} is always \code{FALSE}: \code{other_vars} th
 holds the names of the matched columns.}
 \item{\code{trial_level}}{\code{TRUE} when each row of the data is one trial,
 \code{FALSE} when a row holds counts or summaries of several trials, as in
-\code{\link[=m3]{m3()}}, \code{\link[=ezdm]{ezdm()}}, or \code{\link[=sdt_yn]{sdt_yn()}} with \code{n_trials}.}
+\code{\link[=m3]{m3()}}, \code{\link[=ezdm]{ezdm()}}, or \code{\link[=sdt_yn]{sdt_yn()}} with \code{n_trials}. \code{NA} where bmm cannot
+know: a model of another package that does not state it, and a fit
+whose model no installed constructor of bmm has any more.}
 \item{\code{functions}}{A list with the names of the model's exported
 \code{density} and \code{generator} (random generation) functions, such as
 \code{"dsdm"} and \code{"rsdm"}; \code{NA} where a model has none.}

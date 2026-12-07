@@ -422,3 +422,19 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
     }
   }
 })
+
+test_that("model_spec() gives NA for trial_level where bmm cannot know it", {
+  # a model of another package that states nothing: the class chain names no
+  # bmm model
+  foreign <- mixture2p("y")
+  class(foreign) <- c("other_model", "bmmodel")
+  foreign$trial_level <- NULL
+  foreign$other_vars$trial_level <- NULL
+  expect_identical(model_spec(foreign)$model, NA_character_)
+  expect_identical(model_spec(foreign)$trial_level, NA)
+
+  # a stored fit whose model version no current constructor has
+  fit <- load_fixture_fit("bmmfit_mixture3p.rds")
+  fit$bmm$model$version <- "no_such_version"
+  expect_identical(model_spec(fit)$trial_level, NA)
+})

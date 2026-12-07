@@ -63,7 +63,9 @@
 #'       holds the names of the matched columns.}
 #'     \item{`trial_level`}{`TRUE` when each row of the data is one trial,
 #'       `FALSE` when a row holds counts or summaries of several trials, as in
-#'       [m3()], [ezdm()], or [sdt_yn()] with `n_trials`.}
+#'       [m3()], [ezdm()], or [sdt_yn()] with `n_trials`. `NA` where bmm cannot
+#'       know: a model of another package that does not state it, and a fit
+#'       whose model no installed constructor of bmm has any more.}
 #'     \item{`functions`}{A list with the names of the model's exported
 #'       `density` and `generator` (random generation) functions, such as
 #'       `"dsdm"` and `"rsdm"`; `NA` where a model has none.}
@@ -144,8 +146,9 @@ model_spec.bmmodel <- function(x, ...) {
       resp_vars = plain_data(named_list(x$resp_vars)),
       other_vars = plain_data(named_list(spec_other_vars(x))),
       data_columns = spec_data_columns(x),
-      # models that take both layouts keep the choice in other_vars
-      trial_level = x$trial_level %||% is_trial_level(x),
+      # models that take both layouts keep the choice in other_vars; NA where a
+      # model states neither
+      trial_level = x$trial_level %||% x$other_vars$trial_level %||% NA,
       functions = list(
         density = x$functions$density %||% NA_character_,
         generator = x$functions$generator %||% NA_character_
@@ -163,12 +166,15 @@ model_spec.bmmfit <- function(x, ...) {
   current <- current_constructor(model)
   # name, domain and task are bmm's vocabulary (#554), not a property of the
   # fit; fits made before bmm 1.5.0 carry a model object without `functions`
-  # and `trial_level`
+  # and `trial_level`. A current constructor without the field is a model that
+  # takes counts and trial rows, and a fit without the marker was made before
+  # trial rows existed; without a current constructor the layout is unknown.
   if (!is.null(current)) {
     model[c("name", "domain", "task")] <- current[c("name", "domain", "task")]
   }
   model$functions <- model$functions %||% current$functions
-  model$trial_level <- model$trial_level %||% current$trial_level
+  model$trial_level <- model$trial_level %||% model$other_vars$trial_level %||%
+    (if (is.null(current)) NA else current$trial_level %||% FALSE)
   # the links of a custom m3 may name a parameter its formula does not use;
   # check_model() has settled the parameters of a fit
   model$links <- model$links[intersect(names(model$links), names(model$parameters))]
