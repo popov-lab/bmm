@@ -593,6 +593,17 @@
 - bmm now states its policy on default priors: a default prior changes
   only in a minor release (1.5.0, 1.6.0) and is listed under this
   heading; no default changes in a patch release (1.5.x).
+- [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) now uses
+  normal(0, 2) as the default prior on `drift` and normal(0.25, 0.4) on
+  `bound` (log scale), instead of cauchy(0, 1) and normal(0, 0.5)
+  ([\#759](https://github.com/popov-lab/bmm/issues/759)). This applies
+  to the intercept, or to condition levels in a formula without one
+  (`drift ~ 0 + condition`). The old priors gave about one simulated
+  participant in five a mean decision time under 50 ms, which published
+  diffusion model fits reach only at their extremes. With few trials per
+  participant, estimates can differ from earlier versions.
+  [`update()`](https://rdrr.io/r/stats/update.html) keeps a fit’s
+  priors. To keep the old defaults, pass them with `prior =`.
 
 #### Companion packages
 
@@ -624,6 +635,12 @@
   [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md) simplex group
   it names the `<member>raw` parameter, and the last member has none
   ([\#756](https://github.com/popov-lab/bmm/issues/756)).
+- [`model_spec()`](https://venpopov.com/bmm/dev/reference/model_spec.md)
+  of [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) returns
+  new default priors, in both versions: `main` of `drift` is normal(0,2)
+  (before: cauchy(0,1)) and `main` of `bound` is normal(0.25,0.4)
+  (before: normal(0,0.5))
+  ([\#759](https://github.com/popov-lab/bmm/issues/759)).
 
 #### Other changes
 

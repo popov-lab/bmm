@@ -131,11 +131,11 @@ four parameter version (version = "4par"), that allows to freely estimate the st
 </ul></li>
 <li><p><strong>Default parameter links:</strong></p><ul><li><p>drift = identity; bound = log; ndt = log; zr = logit; s = log</p></li>
 </ul></li>
-<li><p><strong>Default priors:</strong></p><ul><li><p><code>drift</code>:</p><ul><li><p><code>main</code>: cauchy(0,1)</p></li>
+<li><p><strong>Default priors:</strong></p><ul><li><p><code>drift</code>:</p><ul><li><p><code>main</code>: normal(0,2)</p></li>
 <li><p><code>effects</code>: normal(0,0.5)</p></li>
 <li><p><code>sd</code>: exponential(1)</p></li>
 </ul></li>
-<li><p><code>bound</code>:</p><ul><li><p><code>main</code>: normal(0,0.5)</p></li>
+<li><p><code>bound</code>:</p><ul><li><p><code>main</code>: normal(0.25,0.4)</p></li>
 <li><p><code>effects</code>: normal(0,0.5)</p></li>
 <li><p><code>sd</code>: exponential(2)</p></li>
 </ul></li>
@@ -151,7 +151,19 @@ four parameter version (version = "4par"), that allows to freely estimate the st
 <li><p><code>effects</code>: normal(0,0.3)</p></li>
 <li><p><code>sd</code>: exponential(2)</p></li>
 </ul></li>
-</ul><p>In version "4par", a boundary reached fewer than twice, or without RT
+</ul><p>The <code>main</code> priors of <code>drift</code> and <code>bound</code> changed in bmm 1.5.0. To keep
+the earlier ones, pass
+<code>brms::set_prior("cauchy(0,1)", class = "Intercept", dpar = "drift") + brms::set_prior("normal(0,0.5)", class = "Intercept", dpar = "bound")</code>
+as <code>prior</code> to <code><a href="bmm.html">bmm()</a></code>, with <code>class = "b"</code> for a parameter that has one
+predictor and no intercept (<code>drift ~ 0 + condition</code>). With further
+predictors and no intercept (<code>drift ~ 0 + condition + session</code>), call
+<code><a href="default_prior.bmmformula.html">default_prior()</a></code> with your formula, data and model, and give each row
+of <code>drift</code> and <code>bound</code> that shows the new prior the earlier one, as in
+<code>brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")</code>.
+A fit made with an earlier version keeps its priors, also when it is
+passed to <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> or when its <code>fit$bmm$model</code> is reused in a new call
+to <code><a href="bmm.html">bmm()</a></code>.</p>
+<p>In version "4par", a boundary reached fewer than twice, or without RT
 summaries (<code>NA</code>), enters the model through the response counts only.
 <code><a href="bmm.html">bmm()</a></code> adds two columns to the data, <code>rt_used_upper</code> and
 <code>rt_used_lower</code>, which it sets to 0 for such a boundary and to 1

@@ -137,7 +137,7 @@ An object of class `bmmodel`
 
   - `drift`:
 
-    - `main`: cauchy(0,1)
+    - `main`: normal(0,2)
 
     - `effects`: normal(0,0.5)
 
@@ -145,7 +145,7 @@ An object of class `bmmodel`
 
   - `bound`:
 
-    - `main`: normal(0,0.5)
+    - `main`: normal(0.25,0.4)
 
     - `effects`: normal(0,0.5)
 
@@ -174,6 +174,23 @@ An object of class `bmmodel`
     - `effects`: normal(0,0.3)
 
     - `sd`: exponential(2)
+
+  The `main` priors of `drift` and `bound` changed in bmm 1.5.0. To keep
+  the earlier ones, pass
+  `brms::set_prior("cauchy(0,1)", class = "Intercept", dpar = "drift") + brms::set_prior("normal(0,0.5)", class = "Intercept", dpar = "bound")`
+  as `prior` to
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md), with
+  `class = "b"` for a parameter that has one predictor and no intercept
+  (`drift ~ 0 + condition`). With further predictors and no intercept
+  (`drift ~ 0 + condition + session`), call
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md)
+  with your formula, data and model, and give each row of `drift` and
+  `bound` that shows the new prior the earlier one, as in
+  `brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")`.
+  A fit made with an earlier version keeps its priors, also when it is
+  passed to [`update()`](https://rdrr.io/r/stats/update.html) or when
+  its `fit$bmm$model` is reused in a new call to
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md).
 
   In version "4par", a boundary reached fewer than twice, or without RT
   summaries (`NA`), enters the model through the response counts only.
