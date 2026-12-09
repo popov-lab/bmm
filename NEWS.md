@@ -66,6 +66,7 @@
 ### Changes to default priors
 <!-- From 1.5.0 every change to a default prior is listed here (ADR 0008 § D4); defaults do not change inside a minor line. -->
 * bmm now states its policy on default priors: a default prior changes only in a minor release (1.5.0, 1.6.0) and is listed under this heading; no default changes in a patch release (1.5.x).
+* `ezdm()` now uses normal(0, 2) as the default prior on `drift` and normal(0.25, 0.4) on `bound` (log scale), instead of cauchy(0, 1) and normal(0, 0.5). This applies to the intercept, or to condition levels in a formula without one (`drift ~ 0 + condition`). The old priors gave about one simulated participant in five a mean decision time under 50 ms, which published diffusion model fits reach only at their extremes. With few trials per participant, estimates can differ from earlier versions. `update()` keeps a fit's priors. To keep the old defaults, pass them with `prior =`.
 
 ### Companion packages
 <!-- Contract items that change in 1.5.0 (ADR 0005 announcement rule). Filled by the pull request that lands each change. -->
