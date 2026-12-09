@@ -66,6 +66,7 @@
 ### Changes to default priors
 <!-- From 1.5.0 every change to a default prior is listed here (ADR 0008 § D4); defaults do not change inside a minor line. -->
 * bmm now states its policy on default priors: a default prior changes only in a minor release (1.5.0, 1.6.0) and is listed under this heading; no default changes in a patch release (1.5.x).
+* `ezdm()` now uses normal(0, 2) as the default prior on `drift` and normal(0.25, 0.4) on `bound` (log scale), instead of cauchy(0, 1) and normal(0, 0.5) (#759). This applies to the intercept, or to condition levels in a formula without one (`drift ~ 0 + condition`). The old priors gave about one simulated participant in five a mean decision time under 50 ms, which published diffusion model fits reach only at their extremes. With few trials per participant, estimates can differ from earlier versions. `update()` keeps a fit's priors. To keep the old defaults, pass them with `prior =`.
 
 ### Companion packages
 <!-- Contract items that change in 1.5.0 (ADR 0005 announcement rule). Filled by the pull request that lands each change. -->
@@ -74,6 +75,7 @@
 * `model_spec()` is the model contract for packages that build on bmm, at contract version 0.9 (`"1.0"` in bmm 1.6.0). bmmtools and bmm-explorer read it from this release on. A later change to a field it returns is announced under this heading (#633).
 * `model_spec()$functions` of `mixture3p()` names `dmixture3p()` and `rmixture3p()`, which take the parameters of every version, `K` and `ptarget` included; select the version with their `version` argument (#711).
 * `model_spec()` gains `model`, the constructor's name as `bmm_models()` lists it, `trial_level`, `TRUE` when a data row is one trial and `NA` where bmm cannot know, and the column `regex` of `data_columns`, `TRUE` for an argument that holds a pattern for column names. For `m3(version = "custom")` it lists the parameters named in `links`. A prior names a parameter with `dpar =` in every model (`class = "Intercept"` for an intercept), part of the contract now; for a member of an `mpt()` simplex group it names the `<member>raw` parameter, and the last member has none (#756).
+* `model_spec()` of `ezdm()` returns new default priors, in both versions: `main` of `drift` is normal(0,2) (before: cauchy(0,1)) and `main` of `bound` is normal(0.25,0.4) (before: normal(0,0.5)) (#759).
 
 ### Other changes
 * **mixture3p** and **imm** with constant precision (the default) take less time than with the brms mixture families of bmm 1.4: on `oberauer_lin_2017` without set size 1, each sampling step is 1.26 times as fast. **mixture2p** takes more time: each sampling step takes 1.84 times as long. Values of the likelihood are unchanged (#434).

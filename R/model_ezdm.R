@@ -15,8 +15,8 @@
     ),
     fixed_parameters = list(s = 0, mu = 0),
     priors = list(
-      drift = list(main = "cauchy(0,1)", effects = "normal(0,0.5)", sd = "exponential(1)"),
-      bound = list(main = "normal(0,0.5)", effects = "normal(0,0.5)", sd = "exponential(2)"),
+      drift = list(main = "normal(0,2)", effects = "normal(0,0.5)", sd = "exponential(1)"),
+      bound = list(main = "normal(0.25,0.4)", effects = "normal(0,0.5)", sd = "exponential(2)"),
       ndt = list(main = "normal(-1.5,0.5)", effects = "normal(0,0.3)", sd = "exponential(2)"),
       s = list(main = "normal(0,1)", effects = "normal(0,0.3)", sd = "exponential(2)")
     ),
@@ -41,8 +41,8 @@
     ),
     fixed_parameters = list(s = 0, mu = 0),
     priors = list(
-      drift = list(main = "cauchy(0,1)", effects = "normal(0,0.5)", sd = "exponential(1)"),
-      bound = list(main = "normal(0,0.5)", effects = "normal(0,0.5)", sd = "exponential(2)"),
+      drift = list(main = "normal(0,2)", effects = "normal(0,0.5)", sd = "exponential(1)"),
+      bound = list(main = "normal(0.25,0.4)", effects = "normal(0,0.5)", sd = "exponential(2)"),
       ndt = list(main = "normal(-1.5,0.5)", effects = "normal(0,0.3)", sd = "exponential(2)"),
       zr = list(main = "normal(0,0.5)", effects = "normal(0,0.3)", sd = "exponential(2)"),
       s = list(main = "normal(0,1)", effects = "normal(0,0.3)", sd = "exponential(2)")
@@ -110,6 +110,20 @@
 #' @title `r .model_ezdm()$name`
 #' @name ezdm
 #' @details `r model_docs(.model_ezdm(version = "4par"))`
+#'
+#'   The `main` priors of `drift` and `bound` changed in bmm 1.5.0. To keep
+#'   the earlier ones, pass
+#'   `brms::set_prior("cauchy(0,1)", class = "Intercept", dpar = "drift") +
+#'   brms::set_prior("normal(0,0.5)", class = "Intercept", dpar = "bound")`
+#'   as `prior` to `bmm()`, with `class = "b"` for a parameter that has one
+#'   predictor and no intercept (`drift ~ 0 + condition`). With further
+#'   predictors and no intercept (`drift ~ 0 + condition + session`), call
+#'   `default_prior()` with your formula, data and model, and give each row
+#'   of `drift` and `bound` that shows the new prior the earlier one, as in
+#'   `brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")`.
+#'   A fit made with an earlier version keeps its priors, also when it is
+#'   passed to `update()` or when its `fit$bmm$model` is reused in a new call
+#'   to `bmm()`.
 #'
 #'   In version "4par", a boundary reached fewer than twice, or without RT
 #'   summaries (`NA`), enters the model through the response counts only.
