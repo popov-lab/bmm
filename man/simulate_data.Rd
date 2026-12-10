@@ -55,7 +55,7 @@ holds the simulated values, and its old values are not read. Response
 columns that \code{design} lacks are added after its last column. All other
 columns are returned unchanged and in their order, so the data of a
 model, responses included, can be passed as \code{design} to draw new
-responses for them. For \code{\link[=ezdm]{ezdm()}}, rows whose simulated mean
+responses for the same rows. For \code{\link[=ezdm]{ezdm()}}, rows whose simulated mean
 response time is not positive are dropped with a warning, because \code{\link[=bmm]{bmm()}}
 rejects them; their row numbers are in the attribute \code{dropped_rows}. A
 mean response time below the non-decision time is a valid draw and is
@@ -88,12 +88,14 @@ A seed reproduces a call with the same model, \code{pars} and \code{design}. The
 values drawn for a row depend on the other rows, though: adding, removing
 or reordering rows can change the draws of rows that did not change, and
 one call per row does not in general give the rows of one call on the
-whole design. Some methods draw rows that share their values together, not
+whole design. Some models draw rows that share their values together, not
 in row order: \code{\link[=m3]{m3()}} and \code{\link[=mpt]{mpt()}} the rows that share the values of the
 columns they read and of the parameters, \code{\link[=mixture3p]{mixture3p()}} and \code{\link[=imm]{imm()}} the
-rows that share a display (set size and non-target values), \code{\link[=ddm]{ddm()}} and
-\code{\link[=cswald]{cswald()}} the rows that share their parameter values, and
-\code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of options.
+rows that share the set size and the values of every \code{nt_features} column
+(those beyond a row's set size included; for \code{\link[=imm]{imm()}} also of every
+\code{nt_distances} column), \code{\link[=ddm]{ddm()}} and \code{\link[=cswald]{cswald()}} the rows that share their
+parameter values, and \code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of
+options.
 }
 \section{Design}{
 

@@ -35,6 +35,14 @@ test_that("simulate_data() output passes check_data() and a mock fit for every s
     response <- case$response %||% unlist(case$model$resp_vars, use.names = FALSE)
     expect_in(c(names(case$design), response), names(data))
     expect_identical(nrow(data), nrow(case$design), label = name)
+    # the help page promises every model that its data can be the next design,
+    # its response columns replaced where they stand
+    expect_named(
+      withr::with_preserve_seed(
+        simulate_data(case$model, case$pars, data[rev(names(data))], formula = case$formula)
+      ),
+      rev(names(data)), label = name
+    )
     expect_no_warning(suppressMessages(check_data(case$model, data, case$formula)),
                       message = name)
     # the custom m3 version warns that its default priors follow its links
@@ -219,10 +227,12 @@ test_that("a design column named like a response column is replaced in place", {
   # bmmtools' sbc() passes a model's data, responses included, as the design
   model <- sdt_rating(paste0("r", 1:3), "stim")
   design <- data.frame(r1 = -1L, stim = 0:1, n_trials = 10, r3 = -1L, cond = c("a", "b"))
-  data <- withr::with_seed(1, simulate_data(model, list(d = 1, criterion = 0, spacing = 0), design))
+  pars <- list(d = 1, criterion = 0, spacing = 0)
+  data <- withr::with_seed(1, simulate_data(model, pars, design))
   expect_identical(names(data), c("r1", "stim", "n_trials", "r3", "cond", "r2"))
   expect_identical(data$cond, design$cond)
   expect_identical(unname(rowSums(data[c("r1", "r2", "r3")])), c(10, 10))
+  expect_identical(withr::with_seed(1, simulate_data(model, pars, transform(design, r1 = NA, r3 = 0L))), data)
   data <- simulate_data(mixture2p("y"), list(kappa = 2, thetat = 0), data.frame(y = NA_real_, x = 1:3))
   expect_identical(names(data), c("y", "x"))
   expect_false(anyNA(data$y))

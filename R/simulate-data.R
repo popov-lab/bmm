@@ -57,12 +57,14 @@
 #' values drawn for a row depend on the other rows, though: adding, removing
 #' or reordering rows can change the draws of rows that did not change, and
 #' one call per row does not in general give the rows of one call on the
-#' whole design. Some methods draw rows that share their values together, not
+#' whole design. Some models draw rows that share their values together, not
 #' in row order: [m3()] and [mpt()] the rows that share the values of the
 #' columns they read and of the parameters, [mixture3p()] and [imm()] the
-#' rows that share a display (set size and non-target values), [ddm()] and
-#' [cswald()] the rows that share their parameter values, and
-#' [sdt_ranking()] the rows with the same number of options.
+#' rows that share the set size and the values of every `nt_features` column
+#' (those beyond a row's set size included; for [imm()] also of every
+#' `nt_distances` column), [ddm()] and [cswald()] the rows that share their
+#' parameter values, and [sdt_ranking()] the rows with the same number of
+#' options.
 #'
 #' @section Design:
 #' The columns each model reads from `design`, under the names the model was
@@ -96,7 +98,7 @@
 #'   columns that `design` lacks are added after its last column. All other
 #'   columns are returned unchanged and in their order, so the data of a
 #'   model, responses included, can be passed as `design` to draw new
-#'   responses for them. For [ezdm()], rows whose simulated mean
+#'   responses for the same rows. For [ezdm()], rows whose simulated mean
 #'   response time is not positive are dropped with a warning, because [bmm()]
 #'   rejects them; their row numbers are in the attribute `dropped_rows`. A
 #'   mean response time below the non-decision time is a valid draw and is
