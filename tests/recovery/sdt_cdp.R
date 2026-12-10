@@ -85,13 +85,10 @@ sdt_cdp_prior_summary <- function(yrep, data) {
     o <- order(diff)
     diff[o][which(cumsum(p[o]) >= 0.025)[1]]
   }
-  categories <- dimnames(yrep)[[3]]
-  if (is.null(categories)) {
-    stop("The prior-predictive draws carry no category names.")
-  }
-  # the multinomial's categories are new<k>, then the "old" judgments
-  old <- rowSums(yrep[, , !grepl("new[0-9]+$", categories), drop = FALSE], dims = 2)
-  category <- Reduce(`+`, lapply(seq_along(categories), function(k) yrep[, , k] * k))
+  # bmm names the slices cdp<k>, so only their order tells "new" from "old":
+  # the first n_new are the "new" judgments
+  old <- rowSums(yrep[, , -seq_len(sdt_cdp_n_new), drop = FALSE], dims = 2)
+  category <- Reduce(`+`, lapply(seq_len(dim(yrep)[3]), function(k) yrep[, , k] * k))
   pairs <- do.call(rbind, lapply(split(seq_len(nrow(data)), data$id), function(rows) {
     studied <- rows[data$stimulus[rows] == 1]
     unstudied <- rows[data$stimulus[rows] == 0]
