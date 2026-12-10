@@ -279,6 +279,8 @@ simulate_data.default <- function(model, pars, design = NULL, scale = c("link", 
 # the design with the response columns added and the attributes of the call
 .simulate_result <- function(design, responses, sim) {
   design[names(responses)] <- responses
+  # an earlier result passed as design brings the rows its own call dropped
+  attr(design, "dropped_rows") <- NULL
   attr(design, "simulate_pars") <- sim$link
   attr(design, "simulate_call") <- sim$call
   design
