@@ -239,6 +239,95 @@ test_that("default priors are set correctly with fixed effects only and sdm mode
   expect_equal(pr[pr$coef == "" & pr$class == "b", ]$prior, c("student_t(5, 2, 0.75)", "student_t(5, 1.75, 0.75)"))
 })
 
+test_that("the main prior reaches every coefficient of a first predictor of any type (#760)", {
+  data <- data.frame(
+    y = seq(-3, 3, length.out = 40),
+    cond = rep(c("A", "B"), each = 20),
+    session = factor(rep(rep(c("s1", "s2"), each = 10), 2)),
+    ss = rep(c(2L, 4L), each = 20)
+  )
+  data$cond_lgl <- data$cond == "A"
+  data$cond_unused <- factor(data$cond, levels = c("A", "B", "C"))
+  data$cond_punct <- factor(ifelse(data$cond == "A", "set size 2", "a-b"))
+  # brms names a coefficient after the values that occur, drops spaces and
+  # writes "-" as "M"
+  expected <- list(
+    "0 + cond + session" = c("condA", "condB"),
+    "0 + cond_lgl + session" = c("cond_lglFALSE", "cond_lglTRUE"),
+    "0 + cond_unused + session" = c("cond_unusedA", "cond_unusedB"),
+    "0 + cond_punct + session" = c("cond_punctaMb", "cond_punctsetsize2"),
+    "0 + factor(ss) + session" = c("factorss2", "factorss4"),
+    "0 + cond + session + cond:session" = c("condA", "condB")
+  )
+  for (rhs in names(expected)) {
+    pr <- default_prior(bmf(stats::as.formula(paste("c ~", rhs)), kappa ~ 1), data, sdm("y"))
+    main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
+    expect_equal(sort(main$coef), expected[[rhs]], info = rhs)
+  }
+
+  # brm()'s drop_unused_levels = FALSE keeps the unused level as a coefficient,
+  # and the main prior has to follow it
+  pr <- default_prior(bmf(c ~ 0 + cond_unused + session, kappa ~ 1), data, sdm("y"), drop_unused_levels = FALSE)
+  main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
+  expect_equal(sort(main$coef), c("cond_unusedA", "cond_unusedB", "cond_unusedC"))
+})
+
+test_that("a freed mu and brms's Intercept keyword keep the main prior with several predictors (#760)", {
+  data <- data.frame(
+    y = seq(-3, 3, length.out = 40),
+    cond = rep(c("A", "B"), each = 20),
+    session = factor(rep(rep(c("s1", "s2"), each = 10), 2)),
+    x = seq(0, 1, length.out = 40)
+  )
+  data$cond_fct <- factor(data$cond)
+  # mu is the family's own parameter, which brms addresses without a prefix
+  for (first in c("cond", "cond_fct")) {
+    formula <- bmf(stats::as.formula(paste("mu ~ 0 +", first, "+ session")), c ~ 1, kappa ~ 1)
+    pr <- default_prior(formula, data, sdm("y"))
+    main <- pr[pr$dpar == "" & pr$class == "b" & pr$prior == "normal(0, 0.5)", ]
+    expect_equal(sort(main$coef), paste0(first, c("A", "B")), info = first)
+  }
+
+  # brms's Intercept keyword gives an intercept column instead of the levels
+  pr <- default_prior(bmf(c ~ 0 + Intercept + cond + session, kappa ~ 1), data, sdm("y"))
+  main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
+  expect_equal(main$coef, "Intercept")
+  pr <- default_prior(bmf(c ~ 0 + x + Intercept + session, kappa ~ 1), data, sdm("y"))
+  main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
+  expect_equal(main$coef, "x")
+})
+
+test_that("bmm() fits a no-intercept formula led by a character column (#760)", {
+  data <- data.frame(
+    y = seq(-3, 3, length.out = 40),
+    cond = rep(c("A", "B"), each = 20),
+    session = factor(rep(rep(c("s1", "s2"), each = 10), 2)),
+    id = factor(rep(c("p1", "p2"), 20)),
+    mean_rt = 0.7, var_rt = 0.04, n_upper = 70L, n_trials = 100L
+  )
+  m3_data <- small_data(oberauer_lewandowsky_2019_e1)
+  m3_data$cond <- rep(c("A", "B"), length.out = nrow(m3_data))
+  m3_data$session <- factor(rep(c("s1", "s1", "s2", "s2"), length.out = nrow(m3_data)))
+  # m3's c is a brms nlpar, the others dpars: a prior row carries the two
+  # kinds in different columns
+  cases <- list(
+    list(bmf(c ~ 0 + cond + session + (0 + cond | id), kappa ~ 1), sdm("y"), data, "student_t(5, 2, 0.75)"),
+    list(bmf(kappa ~ 0 + cond + session, thetat ~ 1), mixture2p("y"), data, "normal(2, 1)"),
+    list(bmf(drift ~ 0 + cond + session, bound ~ 1, ndt ~ 1),
+         ezdm("mean_rt", "var_rt", "n_upper", "n_trials"), data, "normal(0,2)"),
+    list(bmf(c ~ 0 + cond + session, a ~ 1),
+         m3(resp_cats = c("corr", "other", "npl"), num_options = c("n_corr", "n_other", "n_npl"),
+            choice_rule = "simple", version = "ss"), m3_data, "normal(3,1)")
+  )
+  for (case in cases) {
+    par <- names(case[[1]])[1]
+    fit <- suppressMessages(bmm(case[[1]], case[[3]], case[[2]], backend = "mock", mock_fit = 1, rename = FALSE))
+    ps <- brms::prior_summary(fit)
+    main <- ps[(ps$dpar == par | ps$nlpar == par) & ps$class == "b" & ps$prior == case[[4]], ]
+    expect_equal(sort(main$coef), c("condA", "condB"), info = par)
+  }
+})
+
 
 test_that("default priors work when there are no fixed parameters", {
   formula <- bmf(
