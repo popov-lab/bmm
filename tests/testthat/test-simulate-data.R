@@ -35,6 +35,14 @@ test_that("simulate_data() output passes check_data() and a mock fit for every s
     response <- case$response %||% unlist(case$model$resp_vars, use.names = FALSE)
     expect_in(c(names(case$design), response), names(data))
     expect_identical(nrow(data), nrow(case$design), label = name)
+    # the help page promises every model that its data can be the next design,
+    # its response columns replaced where they stand
+    expect_named(
+      withr::with_preserve_seed(
+        simulate_data(case$model, case$pars, data[rev(names(data))], formula = case$formula)
+      ),
+      rev(names(data)), label = name
+    )
     expect_no_warning(suppressMessages(check_data(case$model, data, case$formula)),
                       message = name)
     # the custom m3 version warns that its default priors follow its links
@@ -199,6 +207,35 @@ test_that("ezdm drops the summaries bmm() rejects and keeps those below ndt", {
   expect_identical(nrow(attr(data, "simulate_pars")), nrow(data))
   expect_true(all(data$mean_rt > 0))
   expect_true(any(data$mean_rt < exp(-1)))
+})
+
+test_that("an earlier ezdm result as design carries only the new call's dropped rows", {
+  # a result passed back as design brings its attributes; dropped_rows must
+  # not name rows the new call kept
+  model <- ezdm("mean_rt", "var_rt", "n_upper", "n_trials")
+  pars <- list(drift = 0, bound = 1.5, ndt = -1)
+  first <- withr::with_seed(4, suppressWarnings(simulate_data(model, pars, data.frame(n_trials = rep(3, 100)))))
+  expect_identical(attr(first, "dropped_rows"), c(28L, 66L))
+  kept <- withr::with_seed(2, simulate_data(model, pars, first))
+  expect_identical(nrow(kept), 98L)
+  expect_null(attr(kept, "dropped_rows"))
+  again <- withr::with_seed(9, suppressWarnings(simulate_data(model, pars, first)))
+  expect_identical(attr(again, "dropped_rows"), 8L)
+})
+
+test_that("a design column named like a response column is replaced in place", {
+  # bmmtools' sbc() passes a model's data, responses included, as the design
+  model <- sdt_rating(paste0("r", 1:3), "stim")
+  design <- data.frame(r1 = -1L, stim = 0:1, n_trials = 10, r3 = -1L, cond = c("a", "b"))
+  pars <- list(d = 1, criterion = 0, spacing = 0)
+  data <- withr::with_seed(1, simulate_data(model, pars, design))
+  expect_identical(names(data), c("r1", "stim", "n_trials", "r3", "cond", "r2"))
+  expect_identical(data$cond, design$cond)
+  expect_identical(unname(rowSums(data[c("r1", "r2", "r3")])), c(10, 10))
+  expect_identical(withr::with_seed(1, simulate_data(model, pars, transform(design, r1 = NA, r3 = 0L))), data)
+  data <- simulate_data(mixture2p("y"), list(kappa = 2, thetat = 0), data.frame(y = NA_real_, x = 1:3))
+  expect_identical(names(data), c("y", "x"))
+  expect_false(anyNA(data$y))
 })
 
 test_that("simulated statistics of the circular models match their densities", {

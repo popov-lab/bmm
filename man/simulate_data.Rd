@@ -49,7 +49,13 @@ A data frame: \code{design} with the response columns added. It carries
 the attribute \code{simulate_pars}, a data frame with the value of every
 parameter (fixed ones included) for every row on the link scale, the
 values a recovery study compares the estimates with, and \code{simulate_call},
-the model's class and the scale. For \code{\link[=ezdm]{ezdm()}}, rows whose simulated mean
+the model's class and the scale. A column of \code{design} that has the name
+of a response column is replaced in place: it keeps its position and
+holds the simulated values, and its old values are not read. Response
+columns that \code{design} lacks are added after its last column. All other
+columns are returned unchanged and in their order, so the data of a
+model, responses included, can be passed as \code{design} to draw new
+responses for the same rows. For \code{\link[=ezdm]{ezdm()}}, rows whose simulated mean
 response time is not positive are dropped with a warning, because \code{\link[=bmm]{bmm()}}
 rejects them; their row numbers are in the attribute \code{dropped_rows}. A
 mean response time below the non-decision time is a valid draw and is
@@ -77,6 +83,19 @@ The data are drawn with the model's \verb{r*()} function, such as \code{\link[=r
 or \code{\link[=rsdt_rating]{rsdt_rating()}}. They are not independent of the model's density
 functions: a recovery study that has to rule out an error shared by the two
 needs a generator written separately.
+
+A seed reproduces a call with the same model, \code{pars} and \code{design}. The
+values drawn for a row depend on the other rows, though: adding, removing
+or reordering rows can change the draws of rows that did not change, and
+one call per row does not in general give the rows of one call on the
+whole design. Some models draw rows that share their values together, not
+in row order: \code{\link[=m3]{m3()}} and \code{\link[=mpt]{mpt()}} the rows that share the values of the
+columns they read and of the parameters, \code{\link[=mixture3p]{mixture3p()}} and \code{\link[=imm]{imm()}} the
+rows that share the set size and the values of every \code{nt_features} column
+(those beyond a row's set size included; for \code{\link[=imm]{imm()}} also of every
+\code{nt_distances} column), \code{\link[=ddm]{ddm()}} and \code{\link[=cswald]{cswald()}} the rows that share their
+parameter values, and \code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of
+options.
 }
 \section{Design}{
 
