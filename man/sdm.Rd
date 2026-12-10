@@ -142,7 +142,8 @@ one step, and by more below.
 step; the discrete likelihood is then still exact, but a comparison with
 a continuous fit is not. For the Laplace activation the two never agree
 to that precision, because its kink at the target makes the sum over the
-options differ from the integral by a term of the order of the step.
+options differ from the integral by a term of the order of the squared
+step.
 
 The likelihood needs one sum over the options per combination of
 parameter values and option set. As in the continuous model, rows share

@@ -176,7 +176,8 @@ settable_links.sdm <- function(model) {
 #'   step; the discrete likelihood is then still exact, but a comparison with
 #'   a continuous fit is not. For the Laplace activation the two never agree
 #'   to that precision, because its kink at the target makes the sum over the
-#'   options differ from the integral by a term of the order of the step.
+#'   options differ from the integral by a term of the order of the squared
+#'   step.
 #'
 #'   The likelihood needs one sum over the options per combination of
 #'   parameter values and option set. As in the continuous model, rows share
@@ -547,9 +548,9 @@ postprocess_brm.sdm <- function(model, fit, ...) {
   narrow <- narrowest < step
   warnif(
     any(narrow),
-    "In {sum(narrow)} of {length(narrow)} posterior draws, the activation is narrower \
-    than one step of the response grid (2 * pi / {prep$data$sdm_K}): the response \
-    grid is coarser than the fitted precision. The discrete likelihood is exact, but \
+    "In {sum(narrow)} of {length(narrow)} posterior draws, the activation is narrower \\
+    than one step of the response grid (2 * pi / {prep$data$sdm_K}): the response \\
+    grid is coarser than the fitted precision. The discrete likelihood is exact, but \\
     comparisons with continuous fits are not."
   )
 }

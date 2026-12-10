@@ -736,6 +736,22 @@ test_that("the Stan likelihood of the full wheel matches dsdm(), serial and slic
   expect_lt(max(abs(stan$sliced - stan$serial)), 1e-10)
 })
 
+# The switch reads w = 1 / sqrt(max(c*, 1) kappa). At c* = 0.02 and kappa =
+# 13,000 (peak and range cells) w is half a step, so the grid sum stays; with
+# 1 / sqrt(c* kappa) the continuous normaliser would be taken, off by 1e-6
+test_that("a full-wheel row with c* below 1 keeps the exact grid sum", {
+  skip_unless_stan_tests()
+  skip_on_cran()
+
+  # log c at the 15 significant digits that reach Stan as JSON; one row, since
+  # a row with mu half a step off errs the other way and cancels it in the sum
+  dat <- data.frame(lc = signif(log(0.02), 15), kappa = 13000, mu = 0, run = "r1", y = 0)
+  stan <- sdm_grid_stan_run(sdm("y", n_options = 360), dat)
+  r <- sdm_grid_r_log_lik(dat, function(i) NULL)
+  expect_lt(max(abs(stan$serial - r)), 1e-8)
+  expect_lt(max(abs(stan$sliced - stan$serial)), 1e-10)
+})
+
 test_that("rows with a different number and spacing of options each match dsdm(options = )", {
   skip_unless_stan_tests()
   skip_on_cran()
@@ -754,7 +770,7 @@ test_that("rows with a different number and spacing of options each match dsdm(o
 
 # On a coarse wheel the grid sum and the continuous normaliser differ by 2.6e-6
 # per row at w = 2.25 steps with K = 4 (measured from K = 90 up, the bound is
-# 5e-12), so the switch is limited to K >= 90; rows near w = 2.25 steps, kappa
+# 1.8e-11, and 5e-12 from K = 360 up), so the switch is limited to K >= 90; rows near w = 2.25 steps, kappa
 # about 0.08 with c* about 1 for K = 4
 test_that("a coarse wheel keeps the exact grid sum, serial and sliced", {
   skip_unless_stan_tests()

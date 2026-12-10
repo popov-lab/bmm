@@ -86,12 +86,14 @@ test_that("option columns become integer offsets and a set id from the sorted of
 
 test_that("NA padding may sit anywhere in a row, and the n_alternatives column is optional", {
   dat <- options_data()
-  dat[3, c("o2", "o3")] <- dat[3, c("o3", "o2")]
+  # row 3 becomes 0, NA, 45, -45: its response (-45) comes after the NA
+  dat[3, c("o2", "o3", "o4")] <- deg2rad(c(NA, 45, -45))
   with_m <- check_options(sdm("y", n_options = 360, options = paste0("o", 1:4), n_alternatives = "m"), dat)
   without <- check_options(sdm("y", n_options = 360, options = paste0("o", 1:4)), dat)
   expect_identical(with_m$opt_set_id, without$opt_set_id)
   expect_identical(with_m[paste0("OptIdx", 1:4)], without[paste0("OptIdx", 1:4)])
   expect_identical(with_m$OptIdx2[3], 45L)
+  expect_identical(with_m$OptIdx3[3], -45L)
 })
 
 test_that("the scalar n_alternatives is the equally spaced set written out as columns", {
@@ -180,6 +182,7 @@ test_that("units = 'bins' takes whole option steps for the response and the opti
   expect_error(check_options(sdm("y", n_options = 360, units = "bins"), data.frame(y = 1.5)), "whole numbers")
   # option steps beyond 2 pi are no sign of degrees here
   expect_no_warning(check_options(sdm("y", n_options = 360, units = "bins"), data.frame(y = c(0, 100))))
+  expect_output(print(model), "resp_error = y (whole option steps from the target)", fixed = TRUE)
 })
 
 test_that("a normaliser cell is a run of equal parameters times an option set", {

@@ -158,6 +158,7 @@ test_that("a model with n_options gets the sdm_grid family and the density-scale
     expect_match(code, "target += sdm_grid_lpmf(Y | mu, c, kappa, sdm_K, sdm_activation, sdm_scaling);",
                  fixed = TRUE)
     expect_match(code, "target += -sdm_grid_cells_lse(", fixed = TRUE)
+    expect_false(grepl("target += -sdm_grid_cells_lse_slice(", code, fixed = TRUE))
     expect_match(code, "target += -N * log(2 * pi() / sdm_K);", fixed = TRUE)
     expect_match(code, "array[N] int Y;", fixed = TRUE)
     expect_false(grepl("sdm_simple_lpdf|sdm_cont_lpdf", code))
@@ -169,7 +170,10 @@ test_that("a model with n_options gets the sdm_grid family and the density-scale
   threaded <- stancode(formula, dat, sdm("y", n_options = 360), threads = brms::threading(2))
   expect_match(threaded, "ptarget += sdm_grid_lpmf(Y[start:end] | mu, c, kappa, sdm_K, sdm_activation, sdm_scaling);",
                fixed = TRUE)
-  expect_match(threaded, "sdm_grid_cells_lse_slice(", fixed = TRUE)
+  # the functions block defines both sums in every program, so the call is what tells them apart
+  expect_match(threaded, "ptarget += -sdm_grid_cells_lse_slice(mu, c, kappa, sdm_activation, sdm_scaling, sdm_K, start,",
+               fixed = TRUE)
+  expect_false(grepl("target += -sdm_grid_cells_lse(", threaded, fixed = TRUE))
 })
 
 # brms 2.23 passes vint columns to the threaded partial_log_lik() although the
@@ -280,6 +284,33 @@ test_that("a draw whose activation is narrower than a step gives a post-fit warn
   prep$dpars$kappa[] <- 3
   expect_no_warning(.sdm_check_grid(model, prep))
   expect_no_warning(.sdm_check_grid(sdm("y"), prep))
+})
+
+# a stanfit that holds chosen draws, so that the mock pipeline runs the post-fit
+# check without Stan
+draws_stanfit <- function(draws) {
+  skip_if_not_installed("rstan")
+  n <- length(draws[[1]])
+  draws$lp__ <- rep(0, n)
+  dims <- rep(list(numeric(0)), length(draws))
+  methods::new("stanfit", mode = 0L, model_pars = names(draws), par_dims = dims, sim = list(
+    samples = list(structure(draws, sampler_params = list(), args = list(control = list()))),
+    iter = n, warmup = 0L, thin = 1L, chains = 1L, n_save = n, warmup2 = 0L, permutation = list(seq_len(n)),
+    pars_oi = names(draws), dims_oi = dims, fnames_oi = names(draws), n_flatnames = length(draws)
+  ))
+}
+
+test_that("bmm() warns after a fit with draws narrower than a step, c* below 1 included", {
+  dat <- data.frame(y = deg2rad(c(0, 1, -2)))
+  model <- sdm("y", n_options = 90, scaling = "peak")
+  # the step is 2 pi / 90 = 0.070 and w = 1 / sqrt(max(c*, 1) kappa): c* = 50 with
+  # kappa = 300 gives 0.008, c* = 0.5 with kappa = 300 gives 0.058 (0.082 without
+  # the max), c* = 2 with kappa = 3 gives 0.41
+  draws <- list(b_Intercept = c(0, 0, 0), b_c_Intercept = log(c(50, 0.5, 2)), b_kappa_Intercept = log(c(300, 300, 3)))
+  expect_warning(
+    bmm(bmf(c ~ 1, kappa ~ 1), dat, model, backend = "mock", mock_fit = draws_stanfit(draws), rename = FALSE),
+    "In 2 of 3 posterior draws"
+  )
 })
 
 test_that("each grid cell runs the bmm() pipeline on the mock backend", {

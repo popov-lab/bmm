@@ -479,7 +479,11 @@ warn_link_range <- function(links, defaults) {
 # annotations stay short, uniform and reviewable in one place
 response_annotations <- function(model) {
   if (inherits(model, "circular")) {
-    return(list(resp_error = "radians in [-pi, pi]"))
+    return(list(resp_error = if (identical(model$other_vars$units, "bins")) {
+      "whole option steps from the target"
+    } else {
+      "radians in [-pi, pi]"
+    }))
   }
   if (inherits(model, "ddm") || inherits(model, "cswald")) {
     return(list(
@@ -707,7 +711,7 @@ data_column_roles <- list(
     covariates = "numeric columns used in branch expressions, e.g. design-fixed guessing rates (optional)"
   ),
   sdm = c(
-    resp_error = "response error relative to the target, in radians",
+    resp_error = "response error relative to the target, in radians (in whole option steps with `units = \"bins\"`)",
     options = "options offered on each trial, relative to the target, one column per option (optional, with `n_options`)",
     n_alternatives = "number of options offered on each trial (a column, or one number; optional)"
   ),
