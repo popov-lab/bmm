@@ -584,7 +584,7 @@ fit <- bmm(
   model = model,
   cores = 4,
   backend = "cmdstanr",
-  file = "assets/bmmfit_ezdm_vignette"
+  file = "fits/bmmfit_ezdm_vignette_v2"
 )
 ```
 
@@ -614,10 +614,10 @@ Formula: drift ~ 0 + condition
 
 Regression Coefficients:
                     Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-bound_Intercept         0.43      0.01     0.41     0.46 1.00     1231     1134
-ndt_Intercept          -1.29      0.02    -1.33    -1.25 1.00     1230     1195
-drift_conditioneasy     2.74      0.06     2.63     2.85 1.00     1358     1196
-drift_conditionhard     1.37      0.04     1.29     1.44 1.00     1424     1365
+bound_Intercept         0.43      0.01     0.40     0.46 1.01      993      812
+ndt_Intercept          -1.29      0.02    -1.33    -1.25 1.01      969     1148
+drift_conditioneasy     2.74      0.05     2.63     2.84 1.00     1328     1225
+drift_conditionhard     1.37      0.04     1.30     1.44 1.00     1296     1218
 
 Constant Parameters:
                 Value
@@ -638,13 +638,13 @@ so we exponentiate them:
 fixef_est <- brms::fixef(fit)
 
 cat("Drift rate (easy):", fixef_est["drift_conditioneasy", "Estimate"], "\n")
-#> Drift rate (easy): 2.735912
+#> Drift rate (easy): 2.7366
 cat("Drift rate (hard):", fixef_est["drift_conditionhard", "Estimate"], "\n")
-#> Drift rate (hard): 1.36663
+#> Drift rate (hard): 1.366628
 cat("Boundary:", exp(fixef_est["bound_Intercept", "Estimate"]), "\n")
-#> Boundary: 1.543554
+#> Boundary: 1.541764
 cat("Non-decision time:", exp(fixef_est["ndt_Intercept", "Estimate"]), "\n")
-#> Non-decision time: 0.2750842
+#> Non-decision time: 0.2753737
 ```
 
 The generating values were:
