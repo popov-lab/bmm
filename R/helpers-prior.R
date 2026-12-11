@@ -648,7 +648,7 @@ set_default_prior <- function(model, data, formula, ...) {
   pars <- intersect(lhs_vars(bterms), names(default_priors))
 
   priors <- lapply(pars, function(par) {
-    construct_default_priors_list(par, bterms, default_priors, data)
+    construct_default_priors_list(par, bterms, default_priors, data, formula, ...)
   })
   priors <- c(unnest_list(priors), list(.construct_cor_prior(formula, data, ...)))
   Reduce(combine_prior, priors, init = brms::empty_prior())
@@ -687,9 +687,11 @@ validate_default_priors <- function(model, formula) {
 #' @param bterms The parsed `brms` model terms
 #' @param default_priors The prior descriptions for the parameter
 #' @param data The data frame used in the model
+#' @param formula The `brmsformula` of the model
+#' @param ... The frame arguments of brm(), such as `data2`
 #' @return A list of prior objects
 #' @noRd
-construct_default_priors_list <- function(par, bterms, default_priors, data) {
+construct_default_priors_list <- function(par, bterms, default_priors, data, formula, ...) {
   bterms$allpars <- c(bterms$dpars, bterms$nlpars)
   terms <- stats::terms(bterms$allpars[[par]]$fe)
   prior_desc <- default_priors[[par]]
@@ -727,10 +729,21 @@ construct_default_priors_list <- function(par, bterms, default_priors, data) {
     return(priors)
   }
 
-  # edge case: with multiple predictors and no intercept, set the main prior on
-  # the levels of the first predictor
-  first_predictor_coefs <- paste0(rhs_vars(terms)[1], levels(data[[rhs_vars(terms)[1]]]))
-  for (coef in first_predictor_coefs) {
+  # with several predictors and no intercept the main prior goes on the first
+  # predictor's coefficients; brms names them after the values that occur and
+  # renames special characters, so they come from its own X (just X for mu)
+  X <- brms::standata(formula, data = data, ...)[[paste0("X", if (par != "mu") paste0("_", par))]]
+  # brms's Intercept keyword strips the assign attribute; then the columns
+  # named like a term (Intercept, a numeric) carry it. split() stops on a
+  # missing X. No column belongs to a term only where Intercept sits inside
+  # interactions alone, whose columns brms names apart from the term
+  coefs <- split(colnames(X), attr(X, "assign") %||% match(colnames(X), attr(terms, "term.labels")))
+  stopif(length(coefs) == 0,
+         "bmm cannot tell which coefficients of {par} belong to its first predictor: brms's \\
+         `Intercept` appears in the formula of {par} only inside an interaction. Write \\
+         `Intercept` as a term of its own ({par} ~ 0 + Intercept + ...), or set all priors \\
+         yourself after bmm_options(default_priors = FALSE).")
+  for (coef in coefs[[1]]) {
     first_predictor_prior <- .build_prior(prior_desc[[1]], "b", par, coef = coef, bterms = bterms)
     priors <- c(priors, list(first_predictor_prior))
   }
