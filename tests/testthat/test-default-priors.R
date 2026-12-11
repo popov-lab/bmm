@@ -297,6 +297,21 @@ test_that("a freed mu and brms's Intercept keyword keep the main prior with seve
   expect_equal(main$coef, "x")
 })
 
+test_that("brms's Intercept keyword only inside an interaction stops with the way out", {
+  data <- data.frame(
+    y = seq(-3, 3, length.out = 40),
+    cond = rep(c("A", "B"), each = 20),
+    session = factor(rep(rep(c("s1", "s2"), each = 10), 2))
+  )
+  for (rhs in c("0 + cond + Intercept:session", "0 + Intercept:cond + session")) {
+    expect_error(
+      default_prior(bmf(stats::as.formula(paste("c ~", rhs)), kappa ~ 1), data, sdm("y")),
+      "`Intercept` appears in the formula of c only inside an interaction",
+      info = rhs
+    )
+  }
+})
+
 test_that("bmm() fits a no-intercept formula led by a character column (#760)", {
   data <- data.frame(
     y = seq(-3, 3, length.out = 40),
