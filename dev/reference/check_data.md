@@ -45,8 +45,7 @@ them using the attr() function.
 
 ``` r
 data <- oberauer_lin_2017
-model <- sdmSimple(resp_error = "dev_rad")
-#> Warning: The function `sdmSimple()` is deprecated. Please use `sdm()` instead.
+model <- sdm(resp_error = "dev_rad")
 formula <- bmf(c ~ 1, kappa ~ 1)
 checked_data <- check_data(model, data, formula)
 ```

@@ -256,6 +256,22 @@
   predictions with `newdata` now stop and name the columns; fill in the
   values or drop those trials. `NA` past a trial’s set size is padding
   and is fine ([\#721](https://github.com/popov-lab/bmm/issues/721)).
+- **mixture3p** and **imm**:
+  [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md),
+  [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md),
+  [`IMMfull()`](https://venpopov.com/bmm/dev/reference/imm.md),
+  [`IMMbsc()`](https://venpopov.com/bmm/dev/reference/imm.md) and
+  [`IMMabc()`](https://venpopov.com/bmm/dev/reference/imm.md) now stop
+  at once, naming the argument, when `set_size` is not one column name
+  or one whole number of at least 1, or `regex` is not `TRUE` or `FALSE`
+  ([\#722](https://github.com/popov-lab/bmm/issues/722)). Before,
+  `set_size = 2.5` stopped in
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) with a
+  message about the number of `nt_features` columns,
+  `set_size = c(2, 3)` with two messages run together, and `regex = NA`,
+  `c(TRUE, FALSE)` or `"yes"` were accepted and read as `FALSE`. When
+  the number of `nt_features` columns matched, a fractional set size was
+  fitted rounded down without a message; refit those.
 - [`dmixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p_dist.md)
   now returns one density per value when a parameter is a vector longer
   than `x`, as in `dmixture2p(0.3, kappa = c(1, 5, 20))`
@@ -569,7 +585,7 @@
   as it is the default. For `parametrization = "bessel"`, convert `c`
   with `c_bessel2sqrtexp(c, kappa)`
   ([\#558](https://github.com/popov-lab/bmm/issues/558)).
-- The forms deprecated in bmm 0.4 and 1.0
+- The forms deprecated in bmm 0.5.0
   ([`fit_model()`](https://venpopov.com/bmm/dev/reference/bmm.md),
   [`IMMfull()`](https://venpopov.com/bmm/dev/reference/imm.md),
   [`IMMabc()`](https://venpopov.com/bmm/dev/reference/imm.md),
@@ -580,8 +596,9 @@
   and [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md), and the
   `parallel` argument of
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md)) will be
-  removed in bmm 1.6.0. They keep working in every 1.5.x release and now
-  warn with the replacement. Use
+  removed in bmm 1.6.0. They keep working in every 1.5.x release; their
+  warning now names that release, and a call that uses two of them gets
+  one warning. Use
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md),
   [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md),
   `imm(version = "abc")`, `imm(version = "bsc")`,

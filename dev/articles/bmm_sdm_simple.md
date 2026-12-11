@@ -180,8 +180,8 @@ ff <- bmf(c ~ 0 + cond, kappa ~ 0 + cond)
 ```
 
 Then we specify the model, which in this case is just
-[`sdmSimple()`](https://venpopov.com/bmm/dev/reference/sdm.md), and we
-provide the name of the response error variable in the dataset:
+[`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md), and we provide
+the name of the response error variable in the dataset:
 
 ``` r
 

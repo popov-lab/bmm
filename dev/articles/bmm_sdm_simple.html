@@ -240,7 +240,7 @@ parameters vary over conditions. In this case, we want them to vary over the
 <code>cond</code> variable, so we use <code>c ~ 0 + cond</code> and <code>kappa ~ 0 + cond</code>:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ff</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bmmformula.html">bmf</a></span><span class="op">(</span><span class="va">c</span> <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">cond</span>, <span class="va">kappa</span> <span class="op">~</span> <span class="fl">0</span> <span class="op">+</span> <span class="va">cond</span><span class="op">)</span></span></code></pre></div>
-<p>Then we specify the model, which in this case is just <code><a href="../reference/sdm.html">sdmSimple()</a></code>, and we
+<p>Then we specify the model, which in this case is just <code><a href="../reference/sdm.html">sdm()</a></code>, and we
 provide the name of the response error variable in the dataset:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sdm.html">sdm</a></span><span class="op">(</span>resp_error <span class="op">=</span> <span class="st">"y"</span><span class="op">)</span></span></code></pre></div>
