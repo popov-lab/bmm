@@ -155,16 +155,16 @@ test_that("ezdm check_data validates n_trials variable", {
     "must be larger than two"
   )
 
-  # Non-integer n_trials should warn
+  # brms's trials() rejects non-integer counts, so bmm must stop first
   invalid_data_nonint <- data.frame(
     mean_rt = c(0.5, 0.6),
     var_rt = c(0.02, 0.03),
     n_upper = c(80, 85),
     n_trials = c(100.5, 100)
   )
-  expect_warning(
+  expect_error(
     check_data(model, invalid_data_nonint, bmf(drift ~ 1, bound ~ 1, ndt ~ 1)),
-    "whole numbers"
+    "'n_trials'.*whole numbers"
   )
 })
 
@@ -299,6 +299,36 @@ test_that("check_data() marks unused 4par boundaries and fills them with -1", {
   )
 })
 
+# mean RT 0.5 s throughout, so var_rt 4e-04 is an SD of 4% of the mean
+test_that("ezdm check_data warns about rows with nearly constant reaction times", {
+  d0 <- data.frame(mean_rt = c(0.5, 0.5), var_rt = c(0.02, 4e-04), n_upper = c(80, 80), n_trials = c(100, 100))
+  expect_warning(
+    check_data(ezdm("mean_rt", "var_rt", "n_upper", "n_trials"), d0, bmf(drift ~ 1, bound ~ 1, ndt ~ 1)),
+    "In 1 row\\(s\\) \\(2\\).*random effect on ndt.*may.*in \\?ezdm"
+  )
+})
+
+# lower SD 5.5% of the mean in both rows: row 1 rests on 300 lower responses
+# (limit 6.1%), row 2 on 100 (limit 5%), although both rows have 400 trials
+test_that("ezdm 4par sets the near-constant RT limit by the responses at each boundary", {
+  d0 <- data.frame(
+    mean_rt_upper = c(0.5, 0.5), mean_rt_lower = c(0.5, 0.5),
+    var_rt_upper = c(0.02, 0.02), var_rt_lower = c(0.00075625, 0.00075625),
+    n_upper = c(100L, 300L), n_trials = c(400L, 400L)
+  )
+  expect_warning(check_data(ezdm4_model(), d0, ezdm4_formula), "In 1 row\\(s\\) \\(1\\)")
+})
+
+# a boundary reached once has no usable summaries, whatever they hold
+test_that("ezdm 4par ignores nearly constant RTs at an unused boundary", {
+  d0 <- data.frame(
+    mean_rt_upper = 0.5, mean_rt_lower = 0.5, var_rt_upper = 0.02, var_rt_lower = 1e-06,
+    n_upper = 49L, n_trials = 50L
+  )
+  out <- collect_warnings(check_data(ezdm4_model(), d0, ezdm4_formula))
+  expect_false(any(grepl("standard deviation of the reaction times", out$warnings)))
+})
+
 test_that("check_data() refuses reserved 4par indicator columns with other values", {
   d0 <- data.frame(
     mean_rt_upper = 0.5, mean_rt_lower = 0.6, var_rt_upper = 0.02,
@@ -340,7 +370,7 @@ test_that("check_data() still rejects implausible summaries of used 4par boundar
     "Variance of RT must be positive"
   )
   expect_warning(
-    check_data(model, transform(base, mean_rt_upper = 50), ezdm4_formula),
+    check_data(model, transform(base, mean_rt_upper = 50, var_rt_upper = 2000), ezdm4_formula),
     "milliseconds"
   )
 })
