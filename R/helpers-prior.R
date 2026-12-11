@@ -558,8 +558,7 @@ configure_prior.bmmodel <- function(model, data, formula, user_prior = NULL, ...
     length(flat) > 0,
     "These non-linear parameters have coefficients without a prior, which get \\
     flat priors: {collapse_comma(flat)}.
-    Consider setting priors with the `prior` argument of bmm(), one row per \\
-    parameter with `nlpar = \"<name>\"`."
+    Consider setting priors for them, one row per parameter with `nlpar = \"<name>\"`."
   )
   prior
 }

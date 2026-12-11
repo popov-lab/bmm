@@ -670,6 +670,8 @@ test_that("the flat-prior warning names only the non-linear parameters without a
   # brms puts no prior on the intercept of a when only the slope has one
   f_cond <- bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ 1 + cond, b ~ 1)
   expect_no_warning(mock_fit(f_cond, prior_a + prior_b))
+  # a parameter is named once however many of its coefficients lack a prior
+  expect_warning(mock_fit(f_cond, NULL), "without a prior, which get flat priors: 'a', 'b'.", fixed = TRUE)
   expect_warning(
     mock_fit(f_cond, brms::prior(normal(0, 1), nlpar = "a", coef = "condy") + prior_b),
     "without a prior, which get flat priors: 'a'.", fixed = TRUE
