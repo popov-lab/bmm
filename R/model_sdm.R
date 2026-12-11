@@ -222,7 +222,7 @@ sdm <- function(resp_error, version = "simple", activation = c("vonmises", "lapl
 #' @keywords deprecated
 #' @export
 sdmSimple <- function(resp_error, version = "simple", ...) {
-  warning2("The function `sdmSimple()` is deprecated. Please use `sdm()` instead.")
+  warn_deprecated("sdmSimple()", "sdm()", since = "0.5.0", removed_in = "1.6.0")
   call <- match.call()
   .check_constructor_dots(list(...), known = "links")
   stop_missing_args()

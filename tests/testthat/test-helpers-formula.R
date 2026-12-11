@@ -117,40 +117,40 @@ describe("subsetting a bmmformula with [", {
 
 test_that("unrecognized_parameters works", {
   f <- bmf(c ~ 1, a ~ 1, s ~ 1, kappa ~ 1)
-  expect_equal(length(unrecognized_parameters(imm(NA, NA, NA, NA), f)), 0)
-  expect_equal(unrecognized_parameters(imm(NA, NA, NA, NA, version = "bsc"), f), "a")
+  expect_equal(length(unrecognized_parameters(imm(NA, NA, NA, 2), f)), 0)
+  expect_equal(unrecognized_parameters(imm(NA, NA, NA, 2, version = "bsc"), f), "a")
   expect_equal(unrecognized_parameters(sdm(NA), f), c("a", "s"))
 })
 
 test_that("unrecognized_parameters doesnt reject non-linear transformations", {
   f <- bmf(c ~ 1, a ~ 1, s ~ 1, kappa ~ exp(logkappa), logkappa ~ 1)
-  expect_equal(length(unrecognized_parameters(imm(NA, NA, NA, NA), f)), 0)
-  expect_equal(unrecognized_parameters(imm(NA, NA, NA, NA, version = "bsc"), f), "a")
+  expect_equal(length(unrecognized_parameters(imm(NA, NA, NA, 2), f)), 0)
+  expect_equal(unrecognized_parameters(imm(NA, NA, NA, 2, version = "bsc"), f), "a")
   expect_equal(unrecognized_parameters(sdm(NA), f), c("a", "s"))
 })
 
 test_that("add_missing_parameters works", {
   f <- bmf(c ~ 1)
-  model_pars <- names(imm(NA, NA, NA, NA)$parameters)
+  model_pars <- names(imm(NA, NA, NA, 2)$parameters)
   expect_equal(
     names(suppressMessages(
-      add_missing_parameters(imm(NA, NA, NA, NA), f)
+      add_missing_parameters(imm(NA, NA, NA, 2), f)
     )),
     model_pars
   )
 
   f <- bmf(c ~ 1, s ~ 1, a ~ 1, kappa ~ 1)
-  model_pars <- names(imm(NA, NA, NA, NA)$parameters)
+  model_pars <- names(imm(NA, NA, NA, 2)$parameters)
   expect_equal(
     names(suppressMessages(add_missing_parameters(
-      imm(NA, NA, NA, NA), f
+      imm(NA, NA, NA, 2), f
     ))),
     model_pars
   )
 })
 
 test_that("add_missing_parameters adds only the first of a set of alternatives", {
-  model <- imm(NA, NA, NA, NA)
+  model <- imm(NA, NA, NA, 2)
   model$alternative_parameters <- list(c("a", "s"))
 
   out <- suppressMessages(add_missing_parameters(model, bmf(c ~ 1)))
@@ -163,7 +163,7 @@ test_that("add_missing_parameters adds only the first of a set of alternatives",
 })
 
 test_that("check_formula refuses two alternatives to the same parameter", {
-  model <- imm(NA, NA, NA, NA)
+  model <- imm(NA, NA, NA, 2)
   model$alternative_parameters <- list(c("a", "s"))
   expect_error(
     check_formula(model, data = NULL, formula = bmf(a ~ 1, s ~ 1)),

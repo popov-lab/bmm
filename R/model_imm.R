@@ -262,12 +262,11 @@ imm <- function(resp_error, nt_features, nt_distances, set_size, regex = FALSE,
   .check_constructor_dots(list(...), deprecated = "setsize")
   version <- match.arg(version)
   dots <- list(...)
-  if ("setsize" %in% names(dots)) {
-    set_size <- dots$setsize
-    warning2("The argument 'setsize' is deprecated. Please use 'set_size' instead.")
-  }
+  .warn_old_circmix_forms(dots)
+  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   if (version == "abc") nt_distances <- NULL
   stop_missing_args()
+  set_size <- .check_set_size_regex(set_size, regex)
   .circmix_check_variable_precision(variable_precision, vp_nodes)
 
   .model_imm(
@@ -491,12 +490,10 @@ IMMfull <- function(resp_error, nt_features, nt_distances, set_size, regex = FAL
   call <- match.call()
   .check_constructor_dots(list(...), known = c("links", "variable_precision", "vp_nodes"), deprecated = "setsize")
   dots <- list(...)
-  warning2("The function `IMMfull()` is deprecated. Please use `imm(version = 'full')` instead.")
-  if ("setsize" %in% names(dots)) {
-    set_size <- dots$setsize
-    warning2("The argument 'setsize' is deprecated. Please use 'set_size' instead.")
-  }
+  .warn_old_circmix_forms(dots, "IMMfull()", 'imm()')
+  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
+  set_size <- .check_set_size_regex(set_size, regex)
   .model_imm(
     resp_error = resp_error, nt_features = nt_features,
     nt_distances = nt_distances, set_size = set_size, regex = regex,
@@ -511,12 +508,10 @@ IMMbsc <- function(resp_error, nt_features, nt_distances, set_size, regex = FALS
   call <- match.call()
   .check_constructor_dots(list(...), known = c("links", "variable_precision", "vp_nodes"), deprecated = "setsize")
   dots <- list(...)
-  warning2("The function `IMMbsc()` is deprecated. Please use `imm(version = 'bsc')` instead.")
-  if ("setsize" %in% names(dots)) {
-    set_size <- dots$setsize
-    warning2("The argument 'setsize' is deprecated. Please use 'set_size' instead.")
-  }
+  .warn_old_circmix_forms(dots, "IMMbsc()", 'imm(version = "bsc")')
+  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
+  set_size <- .check_set_size_regex(set_size, regex)
   .model_imm(
     resp_error = resp_error, nt_features = nt_features,
     nt_distances = nt_distances, set_size = set_size, regex = regex,
@@ -532,12 +527,10 @@ IMMabc <- function(resp_error, nt_features, set_size, regex = FALSE, ...) {
   .check_constructor_dots(list(...), known = c("nt_distances", "links", "variable_precision", "vp_nodes"),
                           deprecated = "setsize")
   dots <- list(...)
-  warning2("The function `IMMabc()` is deprecated. Please use `imm(version = 'abc')` instead.")
-  if ("setsize" %in% names(dots)) {
-    set_size <- dots$setsize
-    warning2("The argument 'setsize' is deprecated. Please use 'set_size' instead.")
-  }
+  .warn_old_circmix_forms(dots, "IMMabc()", 'imm(version = "abc")')
+  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
+  set_size <- .check_set_size_regex(set_size, regex)
   .model_imm(
     resp_error = resp_error, nt_features = nt_features, set_size = set_size,
     regex = regex, version = "abc", call = call, ...
