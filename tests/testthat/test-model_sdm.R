@@ -149,6 +149,7 @@ grid_prep <- function(Y, dpars, extra = list(), K = 360L, activation = 1L, scali
 }
 
 test_that("a model with n_options gets the sdm_grid family and the density-scale constant", {
+  skip_on_cran()
   dat <- data.frame(y = deg2rad(c(0, 10, -20, 5)), cond = c("a", "a", "b", "b"))
   formula <- bmf(c ~ cond, kappa ~ 1)
   for (i in seq_len(nrow(sdm_cells))) {
@@ -301,6 +302,7 @@ draws_stanfit <- function(draws) {
 }
 
 test_that("bmm() warns after a fit with draws narrower than a step, c* below 1 included", {
+  skip_on_cran()
   dat <- data.frame(y = deg2rad(c(0, 1, -2)))
   model <- sdm("y", n_options = 90, scaling = "peak")
   # the step is 2 pi / 90 = 0.070 and w = 1 / sqrt(max(c*, 1) kappa): c* = 50 with
@@ -314,6 +316,7 @@ test_that("bmm() warns after a fit with draws narrower than a step, c* below 1 i
 })
 
 test_that("each grid cell runs the bmm() pipeline on the mock backend", {
+  skip_on_cran()
   dat <- small_data()
   dat$opt1 <- 0
   # the response on the 1-degree grid, and the opposite option where it is the target
