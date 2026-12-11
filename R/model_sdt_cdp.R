@@ -786,6 +786,11 @@ simulate_data.sdt_cdp <- function(model, pars, design = NULL, scale = c("link", 
     return(.simulate_result(design, responses, sim))
   }
   colnames(counts) <- paste0(model$resp_vars$response, colnames(counts))
+  # guess columns of an earlier result would switch on the Know/Guess split
+  # in check_data() and add their counts to the row's trials
+  stale <- setdiff(.sdt_cdp_response_cols(vars$n_new, vars$n_old, TRUE, model$resp_vars$response),
+                   colnames(counts))
+  design[intersect(stale, names(design))] <- NULL
   .simulate_result(design, as.data.frame(counts), sim)
 }
 

@@ -377,6 +377,17 @@ test_that("simulated responses of the signal detection models match their densit
                                          n_new = 2), "sdt_cdp")
 })
 
+test_that("sdt_cdp without kcrit leaves no guess column of an earlier result in the data", {
+  model <- sdt_cdp("rk", "stimulus", n_new = 2, n_old = 2)
+  pars <- list(dfam = 1, drec = 0.8, criterion = 0, spacing = 0.1, rcrit = 0.2)
+  design <- data.frame(stimulus = rep(0:1, 3), n_trials = 60)
+  with_guess <- withr::with_seed(1, simulate_data(model, c(pars, kcrit = 0.5), design))
+
+  fresh <- withr::with_seed(2, simulate_data(model, pars, design))
+  again <- withr::with_seed(2, simulate_data(model, pars, with_guess))
+  expect_identical(again, fresh)
+})
+
 test_that("one simulated trial per row of sdt_yn and sdt_mafc is 0 or 1 with the model's probability", {
   skip_on_cran()
   withr::local_seed(6)
