@@ -528,7 +528,39 @@ configure_prior.bmmodel <- function(model, data, formula, user_prior = NULL, ...
     fixed = model$fixed_parameters, main_dpar = names(brms::brmsterms(formula)$dpars)[1],
     as_written = user_prior
   )
-  combine_prior(prior, constraints)
+  prior <- combine_prior(prior, constraints)
+  # a default prior dropped for a non-linear formula leaves its parameters flat
+  # unless this prior covers each coefficient, on its own row or its class b
+  # row as brms reads them; a bound without a prior string covers none (#761)
+  if (isFALSE(getOption("bmm.default_priors", TRUE))) {
+    return(prior)
+  }
+  nlpars <- setdiff(names(model$default_priors), names(validate_default_priors(model, formula)))
+  # a nested non-linear parameter has no coefficients of its own
+  repeat {
+    reached <- union(nlpars, intersect(
+      unlist(lapply(formula$pforms[nlpars], rhs_vars)), names(formula$pforms)
+    ))
+    if (length(reached) == length(nlpars)) break
+    nlpars <- reached
+  }
+  if (length(nlpars) == 0) {
+    return(prior)
+  }
+  coefs <- brms::default_prior(formula, data = data, ...)
+  coefs <- coefs[coefs$class == "b" & coefs$nlpar %in% nlpars & nzchar(coefs$coef), ]
+  set <- prior[prior$class == "b" & nzchar(prior$nlpar) & nzchar(prior$prior), ]
+  flat <- unique(coefs$nlpar[!(
+    paste(coefs$nlpar, coefs$coef) %in% paste(set$nlpar, set$coef) |
+      coefs$nlpar %in% set$nlpar[!nzchar(set$coef)]
+  )])
+  warnif(
+    length(flat) > 0,
+    "These non-linear parameters have coefficients without a prior, which get \\
+    flat priors: {collapse_comma(flat)}.
+    Consider setting priors for them, one row per parameter with `nlpar = \"<name>\"`."
+  )
+  prior
 }
 
 # The model-specific priors are constraints the model needs, so they replace a
@@ -669,11 +701,6 @@ validate_default_priors <- function(model, formula) {
     names(which(vapply(formula$pforms, is_nl, logical(1)))), names(default_priors)
   )
   default_priors[dropped] <- NULL
-  warnif(
-    length(dropped) > 0,
-    "Non-linear transformations of model parameters detected in the formula.
-    Consider specifying priors for better estimation; otherwise, flat priors will be used."
-  )
   default_priors
 }
 

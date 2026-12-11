@@ -518,7 +518,7 @@ test_that("default priors work when there are non-linear transformations of defa
       data = small_data(),
       model = sdm(resp_error = "dev_rad")
     ),
-    "Non-linear transformations"
+    "without a prior, which get flat priors: 'nlc'.", fixed = TRUE
   )
   expect_true(!("c" %in% dp$dpar))
   expect_true("nlc" %in% dp$nlpar)

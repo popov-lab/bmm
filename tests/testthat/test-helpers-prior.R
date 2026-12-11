@@ -610,7 +610,7 @@ test_that("print.bmm_prior_info() renders table and text formats", {
   expect_true(any(grepl("sampling \\(link\\) scale", printed_text)))
 })
 
-test_that("validate_default_priors() warns only when a default prior is dropped", {
+test_that("a non-linear formula warns only on a parameter that has a default prior", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   withr::local_options(bmm.silent = 2)
   model <- mpt(
@@ -629,7 +629,7 @@ test_that("validate_default_priors() warns only when a default prior is dropped"
       data = small_data(),
       model = sdm(resp_error = "dev_rad")
     ),
-    "Non-linear transformations"
+    "without a prior, which get flat priors: 'nlc'.", fixed = TRUE
   )
 
   # m3's b is fixed by default and has no default prior to drop, so freeing it
@@ -643,6 +643,84 @@ test_that("validate_default_priors() warns only when a default prior is dropped"
       default_prior(formula, data = oberauer_lewandowsky_2019_e1, model = m3_model)
     )
   }
+})
+
+test_that("the flat-prior warning names only the non-linear parameters without a prior (#761)", {
+  skip_on_cran()
+  withr::local_options(bmm.silent = 2)
+  dat <- data.frame(
+    y = seq(-3, 3, length.out = 200), ss = rep(1:4, 50), cond = rep(c("x", "y"), 100),
+    x = rep(c(-1, 0, 1, 2, 0.5), 40), id = rep(1:10, each = 20)
+  )
+  mock_fit <- function(formula, prior) {
+    bmm(formula, dat, sdm("y"), prior = prior, backend = "mock", mock_fit = 1, rename = FALSE)
+  }
+  f <- bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ 1, b ~ 1)
+  prior_a <- brms::prior(normal(1, 1), nlpar = "a")
+  prior_b <- brms::prior(normal(0, 1), nlpar = "b")
+
+  expect_no_warning(mock_fit(f, prior_a + prior_b))
+  expect_warning(mock_fit(f, prior_a), "without a prior, which get flat priors: 'b'.", fixed = TRUE)
+  expect_warning(mock_fit(f, NULL), "without a prior, which get flat priors: 'a', 'b'.", fixed = TRUE)
+  # a constant is a prior, and a bound without a prior string is none
+  expect_warning(
+    mock_fit(f, brms::prior(constant(1), nlpar = "a") + brms::set_prior("", nlpar = "b", lb = 0)),
+    "without a prior, which get flat priors: 'b'.", fixed = TRUE
+  )
+  # brms puts no prior on the intercept of a when only the slope has one
+  f_cond <- bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ 1 + cond, b ~ 1)
+  expect_no_warning(mock_fit(f_cond, prior_a + prior_b))
+  # a parameter is named once however many of its coefficients lack a prior
+  expect_warning(mock_fit(f_cond, NULL), "without a prior, which get flat priors: 'a', 'b'.", fixed = TRUE)
+  expect_warning(
+    mock_fit(f_cond, brms::prior(normal(0, 1), nlpar = "a", coef = "condy") + prior_b),
+    "without a prior, which get flat priors: 'a'.", fixed = TRUE
+  )
+  expect_no_warning(mock_fit(
+    f_cond,
+    brms::prior(normal(0, 1), nlpar = "a", coef = "Intercept") +
+      brms::prior(normal(0, 2), nlpar = "a", coef = "condy") + prior_b
+  ))
+  # a group-level sd is no coefficient: a prior on it leaves a flat, and the
+  # sd of a slope needs none for a to count as covered
+  expect_warning(
+    mock_fit(bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ 1 + (1 | id), b ~ 1),
+             brms::prior(exponential(1), class = "sd", nlpar = "a") + prior_b),
+    "without a prior, which get flat priors: 'a'.", fixed = TRUE
+  )
+  expect_no_warning(mock_fit(
+    bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ 1 + (1 + x | id), b ~ 1),
+    brms::prior(normal(0, 1), nlpar = "a", coef = "Intercept") + prior_b
+  ))
+  # without bmm's default priors no default is dropped, so nothing is announced,
+  # and the priors of the call still reach the fit
+  withr::with_options(list(bmm.default_priors = FALSE), {
+    expect_no_warning(mock_fit(f, NULL))
+    expect_identical(
+      subset(brms::prior_summary(mock_fit(f, prior_a)), nlpar == "a" & coef == "")$prior,
+      "normal(1, 1)"
+    )
+  })
+  # the coefficients of a nested non-linear parameter belong to its own parameters
+  f_nested <- bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ exp(d), d ~ 1, b ~ 1)
+  expect_no_warning(mock_fit(f_nested, brms::prior(normal(0, 1), nlpar = "d") + prior_b))
+  expect_warning(mock_fit(f_nested, prior_b), "without a prior, which get flat priors: 'd'.", fixed = TRUE)
+})
+
+test_that("the flat-prior warning counts the priors bmm sets and reaches only the dropped formula (#761)", {
+  skip_on_cran()
+  withr::local_options(bmm.silent = 2)
+  m3_fit <- function(formula) {
+    bmm(formula, oberauer_lewandowsky_2019_e1[1:60, ], m3(
+      resp_cats = c("corr", "other", "npl"),
+      num_options = c("n_corr", "n_other", "n_npl"), version = "ss"
+    ), prior = brms::prior(normal(0, 1), nlpar = "lc"), backend = "mock", mock_fit = 1, rename = FALSE)
+  }
+  # b is fixed by a constant and a has bmm's default prior
+  expect_no_warning(m3_fit(bmf(c ~ exp(lc) + b, lc ~ 1, a ~ 1)))
+  expect_no_warning(m3_fit(bmf(c ~ exp(lc) + a, lc ~ 1, a ~ 1 + cond)))
+  # lb belongs to b, which has no default prior to drop
+  expect_no_warning(m3_fit(bmf(c ~ exp(lc), lc ~ 1, a ~ 1, b ~ exp(lb), lb ~ 1)))
 })
 
 displacement_messages <- function(expr) {
