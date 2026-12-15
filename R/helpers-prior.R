@@ -733,11 +733,14 @@ construct_default_priors_list <- function(par, bterms, default_priors, data, for
   # predictor's coefficients; brms names them after the values that occur and
   # renames special characters, so they come from its own X (just X for mu)
   X <- brms::standata(formula, data = data, ...)[[paste0("X", if (par != "mu") paste0("_", par))]]
-  # brms's Intercept keyword strips the assign attribute; then the columns
-  # named like a term (Intercept, a numeric) carry it. split() stops on a
-  # missing X. No column belongs to a term only where Intercept sits inside
-  # interactions alone, whose columns brms names apart from the term
-  coefs <- split(colnames(X), attr(X, "assign") %||% match(colnames(X), attr(terms, "term.labels")))
+  # brms's Intercept keyword strips the assign attribute; then the first term's
+  # column is known only when brms names it like the term (a numeric or a call
+  # such as I(x^2)), and otherwise the Intercept column takes the main prior.
+  # Any later term could match too, and the main prior would land there.
+  # Neither matches only where Intercept sits inside interactions or calls
+  # alone; split() stops on a missing X
+  coefs <- split(colnames(X), attr(X, "assign") %||%
+                   match(colnames(X), c(rename(attr(terms, "term.labels")[1]), "Intercept")))
   stopif(length(coefs) == 0,
          "bmm cannot tell which coefficients of {par} belong to its first predictor: brms's \\
          `Intercept` appears in the formula of {par} only inside an interaction. Write \\

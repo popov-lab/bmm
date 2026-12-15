@@ -295,19 +295,34 @@ test_that("a freed mu and brms's Intercept keyword keep the main prior with seve
   pr <- default_prior(bmf(c ~ 0 + x + Intercept + session, kappa ~ 1), data, sdm("y"))
   main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
   expect_equal(main$coef, "x")
+  # a later Intercept takes the main prior when the first predictor's columns
+  # are not named like its term, even behind a numeric that is
+  for (rhs in c("0 + cond + session + Intercept", "0 + cond + x + Intercept")) {
+    pr <- default_prior(bmf(stats::as.formula(paste("c ~", rhs)), kappa ~ 1), data, sdm("y"))
+    main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
+    expect_equal(main$coef, "Intercept", info = rhs)
+  }
+  # a call as first term keeps the main prior on its own column, which brms
+  # names apart from the term (IxE2)
+  pr <- default_prior(bmf(c ~ 0 + I(x^2) + x + Intercept:session, kappa ~ 1), data, sdm("y"))
+  main <- pr[pr$dpar == "c" & pr$class == "b" & pr$prior == "student_t(5, 2, 0.75)", ]
+  expect_equal(main$coef, "IxE2")
 })
 
 test_that("brms's Intercept keyword only inside an interaction stops with the way out", {
   data <- data.frame(
     y = seq(-3, 3, length.out = 40),
     cond = rep(c("A", "B"), each = 20),
-    session = factor(rep(rep(c("s1", "s2"), each = 10), 2))
+    session = factor(rep(rep(c("s1", "s2"), each = 10), 2)),
+    x = seq(0, 1, length.out = 40)
   )
-  for (rhs in c("0 + cond + Intercept:session", "0 + Intercept:cond + session")) {
+  # x's column is named like its term, but x is not the first predictor
+  for (rhs in c("0 + cond + Intercept:session", "0 + Intercept:cond + session",
+                "0 + cond + Intercept:session + x")) {
     expect_error(
       default_prior(bmf(stats::as.formula(paste("c ~", rhs)), kappa ~ 1), data, sdm("y")),
-      "`Intercept` appears in the formula of c only inside an interaction",
-      info = rhs
+      "Write `Intercept` as a term of its own (c ~ 0 + Intercept + ...)",
+      fixed = TRUE, info = rhs
     )
   }
 })
