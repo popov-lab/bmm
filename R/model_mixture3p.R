@@ -159,6 +159,7 @@
       fixed_parameters = list(mu = 0),
       default_priors = spec$priors,
       init_ranges = spec$init_ranges,
+      trial_level = TRUE,
       functions = list(density = "dmixture3p", generator = "rmixture3p"),
       deprecated_parameters = list(mu1 = "mu"),
       dpar_since = "1.5.0",
@@ -318,11 +319,10 @@ mixture3p <- function(resp_error, nt_features, set_size, regex = FALSE,
   call <- match.call()
   .check_constructor_dots(list(...), deprecated = "setsize")
   dots <- list(...)
-  if ("setsize" %in% names(dots)) {
-    set_size <- dots$setsize
-    warning2("The argument 'setsize' is deprecated. Please use 'set_size' instead.")
-  }
+  .warn_old_circmix_forms(dots)
+  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   stop_missing_args()
+  set_size <- .check_set_size_regex(set_size, regex)
   version <- match.arg(version)
   .circmix_check_variable_precision(variable_precision, vp_nodes)
 

@@ -55,6 +55,7 @@
       fixed_parameters = .ddm_defaults[["fixed_parameters"]],
       default_priors = .ddm_defaults[["priors"]],
       init_ranges = .ddm_defaults[["init_ranges"]],
+      trial_level = TRUE,
       functions = list(density = "dddm", generator = "rddm")
     ),
     class = c("bmmodel", "ddm"),

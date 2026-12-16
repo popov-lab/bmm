@@ -289,7 +289,13 @@ test_that("update() refreshes SDM run metadata for new data", {
 })
 
 test_that("the deprecated sdmSimple() warns and builds the model sdm() builds", {
-  expect_warning(old <- sdmSimple("dev_rad"), "`sdmSimple()` is deprecated", fixed = TRUE)
+  expect_identical(
+    collect_warnings(old <- sdmSimple("dev_rad"))$warnings,
+    paste(
+      "`sdmSimple()` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest.",
+      "Use `sdm()` instead."
+    )
+  )
   current <- sdm("dev_rad")
   expect_identical(class(old), class(current))
   expect_identical(old$resp_vars, current$resp_vars)

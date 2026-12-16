@@ -562,6 +562,10 @@ test_that("ezdm default priors are correctly set for 3par", {
   expect_true(any(grepl("bound", prior_summary$dpar)))
   expect_true(any(grepl("ndt", prior_summary$dpar)))
   expect_true(any(grepl("^s$", prior_summary$dpar)))
+
+  intercepts <- prior_summary[prior_summary$class == "Intercept", ]
+  expect_equal(intercepts$prior[intercepts$dpar == "drift"], "normal(0,2)")
+  expect_equal(intercepts$prior[intercepts$dpar == "bound"], "normal(0.25,0.4)")
 })
 
 test_that("ezdm default priors are correctly set for 4par", {
@@ -595,6 +599,10 @@ test_that("ezdm default priors are correctly set for 4par", {
   expect_true(any(grepl("ndt", prior_summary$dpar)))
   expect_true(any(grepl("zr", prior_summary$dpar)))
   expect_true(any(grepl("^s$", prior_summary$dpar)))
+
+  intercepts <- prior_summary[prior_summary$class == "Intercept", ]
+  expect_equal(intercepts$prior[intercepts$dpar == "drift"], "normal(0,2)")
+  expect_equal(intercepts$prior[intercepts$dpar == "bound"], "normal(0.25,0.4)")
 })
 
 test_that("ezdm 3par requires single mean_rt and var_rt variables", {
