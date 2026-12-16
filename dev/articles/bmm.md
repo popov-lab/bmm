@@ -73,7 +73,7 @@ bmm_setup(smoke_test = FALSE)
 #> PASS  cmdstanr           0.9.0.9002
 #> PASS  CmdStan            2.40.0
 #> PASS  CmdStan toolchain  make and a C++ compiler are on the PATH
-#> PASS  rstan              2.32.7
+#> PASS  rstan              2.39.1
 #> PASS  Backend            bmm() will use cmdstanr (the cmdstanr package is
 #>                          installed)
 #> SKIP  Smoke test         not run (smoke_test = FALSE)
