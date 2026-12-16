@@ -94,8 +94,8 @@ columns they read and of the parameters, \code{\link[=mixture3p]{mixture3p()}} a
 rows that share the set size and the values of every \code{nt_features} column
 (those beyond a row's set size included; for \code{\link[=imm]{imm()}} also of every
 \code{nt_distances} column), \code{\link[=ddm]{ddm()}} and \code{\link[=cswald]{cswald()}} the rows that share their
-parameter values, and \code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of
-options.
+parameter values, \code{\link[=sdm]{sdm()}} with \code{options} the rows that offer the same set
+of options, and \code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of options.
 }
 \section{Design}{
 

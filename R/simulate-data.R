@@ -63,8 +63,8 @@
 #' rows that share the set size and the values of every `nt_features` column
 #' (those beyond a row's set size included; for [imm()] also of every
 #' `nt_distances` column), [ddm()] and [cswald()] the rows that share their
-#' parameter values, and [sdt_ranking()] the rows with the same number of
-#' options.
+#' parameter values, [sdm()] with `options` the rows that offer the same set
+#' of options, and [sdt_ranking()] the rows with the same number of options.
 #'
 #' @section Design:
 #' The columns each model reads from `design`, under the names the model was

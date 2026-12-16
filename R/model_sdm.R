@@ -212,9 +212,9 @@ settable_links.sdm <- function(model) {
 #'   `conditional_effects()` shows the parameters. A prediction of the
 #'   response needs the options a trial offers, so predict with
 #'   `posterior_predict()` or `predict()` on `newdata` that carries the option
-#'   columns; `conditional_effects(method = "posterior_predict")` is not
-#'   meaningful for option sets, because its grid of conditions holds no
-#'   option set.
+#'   columns and the response column, which may be `NA`;
+#'   `conditional_effects(method = "posterior_predict")` is not meaningful for
+#'   option sets, because its grid of conditions holds no option set.
 #'
 #'   A data set could look like this, for trials with two and four options in
 #'   radians:

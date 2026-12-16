@@ -94,7 +94,8 @@ model), and \code{rsdm()} returns option centres in (-pi, pi]. See the section
 "Discrete response options" in \code{\link[=sdm]{sdm()}}.}
 
 \item{options}{For \code{dsdm()} and \code{rsdm()} with \code{n_options}: the offered
-options as offsets from the target in radians, one set for all values;
+options as offsets from the target in radians, one set for all values,
+each taken at the nearest of the \code{n_options} positions without a message;
 the probability is the softmax over these options only, and is 0 for an
 \code{x} that is not among them.}
 

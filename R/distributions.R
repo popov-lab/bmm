@@ -272,7 +272,8 @@ rejection_sampling <- function(n, f, max_f, proposal_fun, ...) {
 #'   model), and `rsdm()` returns option centres in (-pi, pi]. See the section
 #'   "Discrete response options" in [sdm()].
 #' @param options For `dsdm()` and `rsdm()` with `n_options`: the offered
-#'   options as offsets from the target in radians, one set for all values;
+#'   options as offsets from the target in radians, one set for all values,
+#'   each taken at the nearest of the `n_options` positions without a message;
 #'   the probability is the softmax over these options only, and is 0 for an
 #'   `x` that is not among them.
 #' @param log.p Logical; if `TRUE`, probabilities are returned on the log

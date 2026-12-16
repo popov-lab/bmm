@@ -179,9 +179,9 @@ normalising sum within each combination of parameter values.
 \code{conditional_effects()} shows the parameters. A prediction of the
 response needs the options a trial offers, so predict with
 \code{posterior_predict()} or \code{predict()} on \code{newdata} that carries the option
-columns; \code{conditional_effects(method = "posterior_predict")} is not
-meaningful for option sets, because its grid of conditions holds no
-option set.
+columns and the response column, which may be \code{NA};
+\code{conditional_effects(method = "posterior_predict")} is not meaningful for
+option sets, because its grid of conditions holds no option set.
 
 A data set could look like this, for trials with two and four options in
 radians:\tabular{lllll}{
