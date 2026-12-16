@@ -121,7 +121,13 @@ custom version of <code><a href="m3.html">m3()</a></code>, whose parameters exis
 the attribute <code>simulate_pars</code>, a data frame with the value of every
 parameter (fixed ones included) for every row on the link scale, the
 values a recovery study compares the estimates with, and <code>simulate_call</code>,
-the model's class and the scale. For <code><a href="ezdm.html">ezdm()</a></code>, rows whose simulated mean
+the model's class and the scale. A column of <code>design</code> that has the name
+of a response column is replaced in place: it keeps its position and
+holds the simulated values, and its old values are not read. Response
+columns that <code>design</code> lacks are added after its last column. All other
+columns are returned unchanged and in their order, so the data of a
+model, responses included, can be passed as <code>design</code> to draw new
+responses for the same rows. For <code><a href="ezdm.html">ezdm()</a></code>, rows whose simulated mean
 response time is not positive are dropped with a warning, because <code><a href="bmm.html">bmm()</a></code>
 rejects them; their row numbers are in the attribute <code>dropped_rows</code>. A
 mean response time below the non-decision time is a valid draw and is
@@ -142,6 +148,18 @@ applied on both scales.</p>
 or <code><a href="sdt_rating_dist.html">rsdt_rating()</a></code>. They are not independent of the model's density
 functions: a recovery study that has to rule out an error shared by the two
 needs a generator written separately.</p>
+<p>A seed reproduces a call with the same model, <code>pars</code> and <code>design</code>. The
+values drawn for a row depend on the other rows, though: adding, removing
+or reordering rows can change the draws of rows that did not change, and
+one call per row does not in general give the rows of one call on the
+whole design. Some models draw rows that share their values together, not
+in row order: <code><a href="m3.html">m3()</a></code> and <code><a href="mpt.html">mpt()</a></code> the rows that share the values of the
+columns they read and of the parameters, <code><a href="mixture3p.html">mixture3p()</a></code> and <code><a href="imm.html">imm()</a></code> the
+rows that share the set size and the values of every <code>nt_features</code> column
+(those beyond a row's set size included; for <code><a href="imm.html">imm()</a></code> also of every
+<code>nt_distances</code> column), <code><a href="ddm.html">ddm()</a></code> and <code><a href="cswald.html">cswald()</a></code> the rows that share their
+parameter values, and <code><a href="sdt_ranking.html">sdt_ranking()</a></code> the rows with the same number of
+options.</p>
     </div>
     <div class="section level2">
     <h2 id="design">Design<a class="anchor" aria-label="anchor" href="#design"></a></h2>

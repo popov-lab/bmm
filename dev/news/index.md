@@ -248,6 +248,36 @@
 
 #### Bug fixes
 
+- [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) stopped with
+  “The following priors do not correspond to any model parameter” when a
+  parameter’s formula had no intercept and more than one predictor, as
+  in `c ~ 0 + cond + session`, and the first predictor was a character
+  or logical column, a factor with a level that does not occur in the
+  data or with spaces or punctuation in its levels, or a call such as
+  `factor(set_size)`. These models now fit, and the parameter’s default
+  prior sits on every coefficient of the first predictor, as it does for
+  a factor ([\#760](https://github.com/popov-lab/bmm/issues/760)).
+- [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) and
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md)
+  stop with a message when a formula without an intercept has brms’s
+  `Intercept` only inside an interaction and a first predictor that is
+  not numeric, such as a factor, as in
+  `c ~ 0 + cond + Intercept:session`. Write `Intercept` as a term of its
+  own instead: `c ~ 0 + Intercept + cond + Intercept:session`. Before,
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) stopped with
+  brms’s “The following priors do not correspond to any model parameter”
+  and
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md)
+  returned priors for coefficients the model lacks
+  ([\#760](https://github.com/popov-lab/bmm/issues/760)).
+- In a formula without an intercept whose first term is a call, as in
+  `c ~ 0 + I(x^2) + x + cond`, the parameter’s default prior went to a
+  later numeric predictor (here `x`). It now sits on the first term, or
+  on `Intercept` where brms’s `Intercept` keyword is a term and the
+  first predictor is not numeric. Check
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md)
+  before refitting such a model
+  ([\#760](https://github.com/popov-lab/bmm/issues/760)).
 - **mixture3p** and **imm**: a non-target feature or distance missing
   inside a trial’s set size (one of its first `set_size - 1` columns)
   was replaced by 0 or 999 without a message, so those trials were
@@ -527,6 +557,18 @@
   an earlier version now predict without
   [`library(bmm)`](https://github.com/popov-lab/bmm) too
   ([\#733](https://github.com/popov-lab/bmm/issues/733)).
+- A model parameter with a non-linear formula, such as
+  `kappa ~ a - b * log(ss)`, made
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) and
+  [`stancode()`](https://venpopov.com/bmm/dev/reference/stancode.bmmformula.md)
+  warn that flat priors would be used, even when the `prior` you passed
+  covered every non-linear parameter. They now warn only when some
+  coefficients of these parameters have no prior, and name the
+  parameters.
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md),
+  which takes no priors, still warns for such a formula and now names
+  the parameters too
+  ([\#761](https://github.com/popov-lab/bmm/issues/761)).
 
 #### Deprecated functions and arguments
 
