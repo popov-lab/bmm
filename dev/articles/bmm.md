@@ -70,7 +70,7 @@ bmm_setup(smoke_test = FALSE)
 #> bmm setup check (Linux, R 4.6.2)
 #> 
 #> PASS  C++ toolchain      R compiled a small test file
-#> PASS  cmdstanr           0.9.0.9002
+#> PASS  cmdstanr           1.0.0.9000
 #> PASS  CmdStan            2.40.0
 #> PASS  CmdStan toolchain  make and a C++ compiler are on the PATH
 #> PASS  rstan              2.39.1

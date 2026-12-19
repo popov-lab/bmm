@@ -26,10 +26,10 @@ devtools::test()          # Run all tests
 testthat::test_file()     # Run single test file
 ```
 
-**ALWAYS** use
+Use
 [`devtools::load_all()`](https://devtools.r-lib.org/reference/load_all.html)
 instead of [`library(bmm)`](https://github.com/popov-lab/bmm) during
-development.
+development, so that the code being edited is the code that runs.
 
 ### Package Requirements
 
@@ -80,7 +80,9 @@ messages - Support glue syntax without explicit `glue()` calls - Accept
 - Only use functions from packages in `DESCRIPTION` “Imports”
 - **Pure functions**: Always write functions that preserve the global
   state
-- NEVER use a `seed` argument and `set.seed` inside of functions
+- No `seed` argument and no
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) inside a function:
+  seeding there changes the caller’s random-number state
 - **Self-documenting code**: Write clear, descriptive names for
   functions and variables; refactor unclear code (better names, a
   flatter structure; extraction only under the helper rule below) rather

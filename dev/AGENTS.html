@@ -59,7 +59,7 @@
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/check.html" class="external-link">check</a></span><span class="op">(</span><span class="op">)</span>         <span class="co"># R CMD CHECK - must pass before PR</span></span>
 <span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/test.html" class="external-link">test</a></span><span class="op">(</span><span class="op">)</span>          <span class="co"># Run all tests</span></span>
 <span><span class="fu">testthat</span><span class="fu">::</span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_file.html" class="external-link">test_file</a></span><span class="op">(</span><span class="op">)</span>     <span class="co"># Run single test file</span></span></code></pre></div>
-<p><strong>ALWAYS</strong> use <code><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">devtools::load_all()</a></code> instead of <code><a href="https://github.com/popov-lab/bmm" class="external-link">library(bmm)</a></code> during development.</p>
+<p>Use <code><a href="https://devtools.r-lib.org/reference/load_all.html" class="external-link">devtools::load_all()</a></code> instead of <code><a href="https://github.com/popov-lab/bmm" class="external-link">library(bmm)</a></code> during development, so that the code being edited is the code that runs.</p>
 </div>
 <div class="section level3">
 <h3 id="package-requirements">Package Requirements<a class="anchor" aria-label="anchor" href="#package-requirements"></a></h3>
@@ -95,7 +95,7 @@
 <li>Only use functions from packages in <code>DESCRIPTION</code> “Imports”</li>
 <li>
 <strong>Pure functions</strong>: Always write functions that preserve the global state</li>
-<li>NEVER use a <code>seed</code> argument and <code>set.seed</code> inside of functions</li>
+<li>No <code>seed</code> argument and no <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> inside a function: seeding there changes the caller’s random-number state</li>
 <li>
 <strong>Self-documenting code</strong>: Write clear, descriptive names for functions and variables; refactor unclear code (better names, a flatter structure; extraction only under the helper rule below) rather than adding explanatory comments</li>
 <li>
