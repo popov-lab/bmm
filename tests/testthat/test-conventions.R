@@ -44,7 +44,7 @@ test_that("Stan programs are compiled only at the registered sites (R1)", {
     c(
       "test-helpers-circmix.R" = 4L,
       "test-model_cswald.R" = 3L,
-      "test-model_ezcdm.R" = 3L,
+      "test-model_ezcdm.R" = 2L,
       "test-model_ezdm.R" = 2L,
       "test-model_imm.R" = 2L,
       "test-model_m3.R" = 2L,

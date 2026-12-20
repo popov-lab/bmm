@@ -428,8 +428,7 @@ test_that("ezcdm Stan code parses", {
   skip_unless_stan_tests()
   skip_on_cran()
   for (code in ezcdm_stancode_both()) {
-    model <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), compile = FALSE)
-    expect_true(model$check_syntax(quiet = TRUE))
+    expect_true(stan_syntax_ok(code))
   }
 })
 
