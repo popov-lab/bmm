@@ -21,7 +21,10 @@ object returned by \code{\link[=bmm]{bmm()}}.}
 \value{
 A list of class \code{bmm_model_spec} with these elements, in this order:
 \describe{
-\item{\code{name}}{The model's name.}
+\item{\code{name}}{The model's name, for display.}
+\item{\code{model}}{The name of the model's constructor, as \code{\link[=bmm_models]{bmm_models()}}
+lists it, such as \code{"mixture2p"}. With \code{package} and \code{version} it
+identifies the model. \code{NA} for a model defined by another package.}
 \item{\code{package}}{The package that defines the model: \code{"bmm"} for the
 models bmm ships.}
 \item{\code{version}}{The model's version, such as \code{"3par"} for \code{\link[=ezdm]{ezdm()}}, or
@@ -37,9 +40,10 @@ parameters of which a formula may use only one, joined by \code{"|"}, such
 as \code{"criterion|bias"}, else \code{NA}) and \code{softmax} (\code{TRUE} for mixture
 weights that are transformed together through a softmax, whose
 \code{link} then does not apply on its own). For \code{\link[=m3]{m3()}} with
-\code{version = "custom"} the formula defines the parameters, so the
-specification of the constructor lists \code{b} only and the
-specification of a fit lists them all. A model with variable
+\code{version = "custom"} the formula defines the parameters, and each
+needs a link: the specification of the constructor lists \code{b} and the
+parameters named in \code{links}, with \code{description} \code{NA}, and the
+specification of a fit lists every parameter of its formula. A model with variable
 precision (\code{\link[=mixture2p]{mixture2p()}}, \code{\link[=mixture3p]{mixture3p()}} or \code{\link[=imm]{imm()}} with
 \code{variable_precision = TRUE}) is recognised by \code{tau} among its
 parameters; \code{variable_precision} and \code{vp_nodes} are not items of the
@@ -58,9 +62,18 @@ response variables, and the other variables and settings. Values the
 constructor stores beyond its arguments are not listed. Expressions
 in them, such as the branches of \code{\link[=mpt]{mpt()}} trees, are given as
 strings.}
-\item{\code{data_columns}}{A data frame with the columns \code{argument} and
-\code{role}: what the data column named by each argument of the
-constructor must hold.}
+\item{\code{data_columns}}{A data frame with the columns \code{argument},
+\code{role} and \code{regex}: what the data column named by each argument of the
+constructor must hold, and whether the argument holds a regular
+expression for the names of several columns rather than the names
+themselves (\code{regex = TRUE} in \code{\link[=mixture3p]{mixture3p()}} or \code{\link[=imm]{imm()}}). In the
+specification of a fit \code{regex} is always \code{FALSE}: \code{other_vars} then
+holds the names of the matched columns.}
+\item{\code{trial_level}}{\code{TRUE} when each row of the data is one trial,
+\code{FALSE} when a row holds counts or summaries of several trials, as in
+\code{\link[=m3]{m3()}}, \code{\link[=ezdm]{ezdm()}}, or \code{\link[=sdt_yn]{sdt_yn()}} with \code{n_trials}. \code{NA} where bmm cannot
+know: a model of another package that does not state it, and a fit
+whose model no installed constructor of bmm has any more.}
 \item{\code{functions}}{A list with the names of the model's exported
 \code{density} and \code{generator} (random generation) functions, such as
 \code{"dsdm"} and \code{"rsdm"}; \code{NA} where a model has none.}
@@ -98,6 +111,23 @@ attributes, and internal functions stay outside the contract." A change
 to an element is announced in the NEWS under "Companion packages" before
 the release that makes it. Fields of a \code{bmmodel} object that
 \code{model_spec()} does not return can change in any release.
+
+A prior names a parameter listed in \code{parameters} with
+\code{dpar = "<parameter>"}, as in \code{brms::set_prior("normal(2, 1)", class = "Intercept", dpar = "kappa")}, in every model. brms makes some parameters
+distributional and others non-linear, depending on the model and its
+data layout; \code{\link[=bmm]{bmm()}} moves the prior to the parameter either way, so a
+package that writes priors needs no table of which is which. The one
+exception is a member of a \code{simplex} group of \code{\link[=mpt]{mpt()}}: its prior goes on
+its \verb{<member>raw} parameter, which \code{parameters} also lists, and the last
+member of a group, which is derived as 1 minus the others, takes no prior.
+An intercept is named with \code{class = "Intercept"}, which \code{\link[=bmm]{bmm()}} moves to
+the coefficient where brms keeps the intercept there; \code{class = "b"} names
+the coefficients of predictors, and with them the intercept where brms
+keeps it as a coefficient, unless the intercept has a prior of its own.
+\code{\link[=bmm]{bmm()}}, \code{\link[=stancode]{stancode()}} and \code{\link[=update]{update()}} move the prior; \code{\link[=standata]{standata()}} does
+not, and can stop on it. The promise covers
+\verb{dpar =}; \verb{nlpar =} warns as deprecated for \code{\link[=mixture2p]{mixture2p()}}, \code{\link[=mixture3p]{mixture3p()}}
+and \code{\link[=imm]{imm()}}, whose parameters have been distributional since bmm 1.5.0.
 }
 
 \examples{
