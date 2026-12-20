@@ -22,6 +22,17 @@ skip_unless_stan_tests <- function() {
   )
 }
 
+# cmdstanr 1.0 removed cmdstan_model(compile = FALSE); check_syntax_stan_file()
+# exists from the development version 0.9.0.9006 on, the version brms checks.
+# stanc only, no C++ build; the calling test opens with skip_unless_stan_tests()
+stan_syntax_ok <- function(code) {
+  file <- cmdstanr::write_stan_file(code)
+  if (utils::packageVersion("cmdstanr") >= "0.9.0.9006") {
+    return(cmdstanr::check_syntax_stan_file(file, quiet = TRUE))
+  }
+  cmdstanr::cmdstan_model(file, compile = FALSE)$check_syntax(quiet = TRUE)
+}
+
 skip_unless_fixtures <- function() {
   skip_if_not(
     dir.exists(test_path("assets")),

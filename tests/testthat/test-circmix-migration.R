@@ -577,7 +577,7 @@ test_that("emmeans() routing leaves a real nlpar and a model without dpar_since 
   expect_warning(
     fit <- suppressMessages(bmm(bmf(kappa ~ exp(lk), lk ~ 1 + set_size, thetat ~ 1),
                                 small_data(), case$model, backend = "mock", mock_fit = 1, rename = FALSE)),
-    "Non-linear transformations of model parameters detected"
+    "without a prior, which get flat priors: 'lk'.", fixed = TRUE
   )
   expect_silent(expect_identical(.bmmfit_resolve_par(fit, dpar = NULL, nlpar = "lk", warn = TRUE),
                                  list(dpar = NULL, nlpar = "lk")))

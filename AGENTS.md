@@ -17,7 +17,7 @@ devtools::test()          # Run all tests
 testthat::test_file()     # Run single test file
 ```
 
-**ALWAYS** use `devtools::load_all()` instead of `library(bmm)` during development.
+Use `devtools::load_all()` instead of `library(bmm)` during development, so that the code being edited is the code that runs.
 
 ### Package Requirements
 - Must pass R CMD CHECK for CRAN (enforced by CI on every commit/PR)
@@ -49,7 +49,7 @@ These functions:
 - **Explicit namespacing**: Always use `package::function()` (e.g., `brms::lf()`, `glue::glue()`)
 - Only use functions from packages in `DESCRIPTION` "Imports"
 - **Pure functions**: Always write functions that preserve the global state
-- NEVER use a `seed` argument and `set.seed` inside of functions
+- No `seed` argument and no `set.seed()` inside a function: seeding there changes the caller's random-number state
 - **Self-documenting code**: Write clear, descriptive names for functions and variables; refactor unclear code (better names, a flatter structure; extraction only under the helper rule below) rather than adding explanatory comments
 - **Comments say why, not what**: a comment that restates the next line, or narrates steps (`# Compute log-likelihood`), is deleted. No banner blocks (`####...!` lines around a title): a file that needs sections is split, and a short `# ---- title ----` line is the most a section gets
 - **Helpers are extracted only with two callers or a dispatch target** (S3 method, registered callback, a name looked up at run time with `do.call()` or `get()` such as the `.model_*()` constructors, or a probe of the machine or session that tests replace with `local_mocked_bindings()`, such as the `probe_*()` functions in `R/bmm_setup.R`). A single-use helper is inlined at its call site; a long single-use block stays inline, and a comment above it, if any, says why the block is there, not what it computes. A helper of four lines or fewer that is not a dispatch target exists only when it has three or more callers. Callers are call sites in `R/` (two calls from one function count as two), tests excluded, and a helper's length is its non-blank, non-comment lines from `function` to the closing brace; a numerical or parsing unit that R11 lets tests call directly (a density, a bound, an expression parser) may have one caller
