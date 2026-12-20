@@ -1,4 +1,4 @@
-test_that(".sdm_log_z() matches integrate() over the #615 cells for both activations", {
+test_that("the normaliser of dsdm() matches integrate() over the #615 cells for both activations", {
   skip_on_cran() # about 1 s of integrate()
 
   lc <- c(-1, 0.5, 2, 3.5, 5)
@@ -10,10 +10,10 @@ test_that(".sdm_log_z() matches integrate() over the #615 cells for both activat
   )
   log_peak <- cells$lc + 0.5 * log(cells$kappa / (2 * pi))
   for (activation in c("vonmises", "laplace")) {
-    reference <- mapply(sdm_log_z_integrate, log_peak, cells$kappa,
+    reference <- mapply(sdm_log_z_less_peak_integrate, log_peak, cells$kappa,
       MoreArgs = list(activation = activation)
     )
-    error <- abs(.sdm_log_z(log_peak, cells$kappa, activation) - reference)
+    error <- abs(.sdm_log_z_less_peak(log_peak, cells$kappa, activation) - reference)
     expect_lt(max(error), 1e-7, label = glue("max |error| in log Z, {activation}"))
     expect_lt(max(error[cells$kappa <= 30 & cells$lc <= 5]), 1e-10,
       label = glue("max |error| in log Z at kappa <= 30, {activation}")
@@ -21,13 +21,13 @@ test_that(".sdm_log_z() matches integrate() over the #615 cells for both activat
   }
 })
 
-test_that(".sdm_log_z() keeps NA cells and the constant activation of c = 0", {
-  expect_identical(.sdm_log_z(c(NA, 1), 2, "laplace")[1], NA_real_)
-  expect_identical(.sdm_log_z(NA_real_, 2, "laplace"), NA_real_)
+test_that("the normaliser of dsdm() keeps NA cells and the constant activation of c = 0", {
+  expect_identical(.sdm_log_z_less_peak(c(NA, 1), 2, "laplace")[1], NA_real_)
+  expect_identical(.sdm_log_z_less_peak(NA_real_, 2, "laplace"), NA_real_)
   expect_identical(dsdm(numeric(0), 0, 3, 2), numeric(0))
   expect_identical(dsdm(0.3, 0, NA, 2), NA_real_)
-  expect_equal(.sdm_log_z(-Inf, c(0.5, 30), "vonmises"), rep(log(2 * pi), 2))
-  expect_equal(.sdm_log_z(-Inf, c(0.5, 30), "laplace"), rep(log(2 * pi), 2))
+  expect_equal(.sdm_log_z_less_peak(-Inf, c(0.5, 30), "vonmises"), rep(log(2 * pi), 2))
+  expect_equal(.sdm_log_z_less_peak(-Inf, c(0.5, 30), "laplace"), rep(log(2 * pi), 2))
 })
 
 test_that("the dsdm() density of every cell integrates to 1", {
@@ -93,6 +93,31 @@ test_that("dsdm() gives the log density where log Z passes 709", {
     sdm_log_z_integrate(5 + 0.5 * log(200 / (2 * pi)), 200, "vonmises")
   expect_equal(dsdm(0.01, 0, exp(5), 200, log = TRUE), expected, tolerance = 1e-12)
   expect_true(is.finite(dsdm(0.01, 0, exp(12), 3000, log = TRUE)))
+})
+
+test_that("dsdm() keeps its digits far out on the c and kappa ridge", {
+  # measured 6.0e-14 at most; with the peak in both terms the cells were off
+  # by 8e-5 to 0.015
+  for (i in seq_len(nrow(sdm_ridge$cells))) {
+    cell <- sdm_ridge$cells[i, ]
+    expect_lt(
+      abs(sum(dsdm(sdm_ridge$y, 0, exp(cell$lc), exp(sdm_ridge$log_kappa),
+        log = TRUE, activation = cell$activation, scaling = cell$scaling
+      )) - cell$log_lik),
+      1e-9,
+      label = glue("|error| of the dsdm() log-likelihood of {cell$activation}, {cell$scaling} at log c {cell$lc}")
+    )
+  }
+})
+
+test_that("dsdm() keeps its digits for responses within 1e-5 of the target", {
+  # the von Mises normaliser on its panels at a peak near exp(30); measured
+  # 5.7e-14, and off by 0.014 with the peak in both terms
+  expect_lt(
+    abs(sum(dsdm(sdm_near_target$y, 0, exp(sdm_near_target$lc), sdm_near_target$kappa, log = TRUE)) -
+      sdm_near_target$log_lik),
+    1e-9
+  )
 })
 
 test_that("psdm(), qsdm() and rsdm() follow the density of the Laplace cells", {

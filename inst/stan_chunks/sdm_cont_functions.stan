@@ -1,11 +1,11 @@
-  // log of the numerator of the SDM likelihood for the chosen activation function and scaling of c
+  // numerator of the SDM log likelihood less the peak, which the normalising term leaves out as well
   real sdm_cont_lpdf(vector y, vector mu, vector c, vector kappa, data int sdm_activation,
                      data int sdm_scaling) {
-    return sum(exp(sdm_log_cstar(c, kappa, sdm_activation, sdm_scaling)
-                   + sdm_log_s(y - mu, kappa, sdm_activation)));
+    return sum(exp(sdm_log_cstar(c, kappa, sdm_activation, sdm_scaling))
+               .* expm1(sdm_log_s(y - mu, kappa, sdm_activation)));
   }
 
-  // normalising term of the SDM log likelihood for one combination of c and kappa
+  // normalising term of the SDM log likelihood plus the peak, for one combination of c and kappa
   real sdm_cont_ldenom(real c, real kappa, int activation, int scaling, data vector gl_x,
                        data vector gl_w, data vector wide_cosm1, data vector wide_w) {
     real log_peak = sdm_log_cstar(c, kappa, activation, scaling);
