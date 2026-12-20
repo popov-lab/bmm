@@ -21,8 +21,15 @@
 #'   model object.
 #' @param ... Further arguments passed to [brms::update.brmsfit()].
 #'   `stanvars` are added to the ones the model sets up. The `stanvars` you
-#'   gave the original fit are not carried over, so pass them again, as in
-#'   `update(fit, newdata = d, stanvars = sv)`.
+#'   gave [bmm()] are carried over, here and in the refits that call
+#'   `update()`, such as [add_chains()], [brms::kfold()] and [brms::reloo()].
+#'   A data stanvar keeps the value you gave it, also with `newdata`, so data
+#'   that vary with the observations belong in the data, not in `stanvars`.
+#'   `stanvars` given here replace the carried ones and are carried by later
+#'   updates in their place; `stanvars = NULL` drops them. A fit saved by a
+#'   version of bmm before 1.5.0 does not know which of its stanvars are yours:
+#'   pass them once, as in `update(fit, stanvars = sv)`, and later updates carry
+#'   them over.
 #' @return An updated `bmmfit` object refit to the new data and/or formula. If
 #'   `file` is given, it names the newly written file. If not, the `file` field
 #'   is carried over from the original fit, so the updated object still points
@@ -98,6 +105,14 @@ update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
   if (old_family) {
     old_fit_model <- object$bmm$model
     object <- upgrade_mixture_family_model(object)
+  }
+  # bmm() stores the stanvars the user gave it, and they join the freshly
+  # configured stanvars of the model as they did there (#693). Stanvars given
+  # here replace them, as in brms::update(), and are stored in their place. A fit
+  # saved before bmm stored them has none: its fit$stanvars mix the user's with
+  # model code of its own version, which cannot be told apart
+  if (!"stanvars" %in% names(dots)) {
+    dots["stanvars"] <- list(object$bmm$user_stanvars)
   }
 
   model <- object$bmm$model
@@ -293,6 +308,7 @@ update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
   object <- postprocess_brm(model, object,
     fit_args = new_fit_args, user_formula = user_formula,
     user_prior = if (!is.null(stored_prior)) user_prior,
+    user_stanvars = dots$stanvars,
     configure_opts = configure_opts
   )
 

@@ -776,8 +776,7 @@ test_that(".circmix_stan_wrapper() emits Stan that parses", {
     "functions {\n", paste(stubs, collapse = "\n"), "\n",
     paste(wrappers, collapse = "\n"), "\n}\nmodel {}\n"
   )
-  model <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), compile = FALSE)
-  expect_silent(model$check_syntax(quiet = TRUE))
+  expect_true(stan_syntax_ok(code))
 })
 
 # The functions are evaluated through a fixed_param run rather than through
