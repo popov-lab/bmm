@@ -189,6 +189,27 @@ test_that("a predictor added by update() gets the prior bmm() gives it", {
   }
 })
 
+test_that("update() counts the non-linear priors the fit carries (#761)", {
+  skip_on_cran()
+  skip_if_not_installed("rstan")
+  withr::local_options(bmm.silent = 2)
+  stub <- methods::new("stanfit", sim = list(
+    iter = 10L, warmup = 5L, chains = 1L, thin = 1L,
+    samples = list(structure(list(), args = list(control = list())))
+  ))
+  dat <- data.frame(y = seq(-3, 3, length.out = 60), ss = rep(1:4, 15))
+  f <- bmf(c ~ 1, kappa ~ a - b * log(ss), a ~ 1, b ~ 1)
+  mock_fit <- function(prior) suppressWarnings(
+    bmm(f, dat, sdm("y"), prior = prior, backend = "mock", mock_fit = stub, rename = FALSE)
+  )
+  update_stub <- function(fit) {
+    update(fit, backend = "mock", mock_fit = stub, rename = FALSE, recompile = TRUE)
+  }
+  with_priors <- mock_fit(brms::prior(normal(1, 1), nlpar = "a") + brms::prior(normal(0, 1), nlpar = "b"))
+  expect_no_warning(update_stub(with_priors))
+  expect_warning(update_stub(mock_fit(NULL)), "without a prior, which get flat priors: 'a', 'b'.", fixed = TRUE)
+})
+
 # read the emitted program rather than bmm's own stanvars, and assert on the
 # call: the sliced function is declared in the functions block either way
 sdm_likelihood_is_sliced <- function(fit) {
