@@ -86,13 +86,13 @@ Provide aggregated statistics for each subject and condition that model paramete
 \itemize{
 \item \code{drift}:
 \itemize{
-\item \code{main}: cauchy(0,1)
+\item \code{main}: normal(0,2)
 \item \code{effects}: normal(0,0.5)
 \item \code{sd}: exponential(1)
 }
 \item \code{bound}:
 \itemize{
-\item \code{main}: normal(0,0.5)
+\item \code{main}: normal(0.25,0.4)
 \item \code{effects}: normal(0,0.5)
 \item \code{sd}: exponential(2)
 }
@@ -115,6 +115,19 @@ Provide aggregated statistics for each subject and condition that model paramete
 \item \code{sd}: exponential(2)
 }
 }
+
+The \code{main} priors of \code{drift} and \code{bound} changed in bmm 1.5.0. To keep
+the earlier ones, pass
+\code{brms::set_prior("cauchy(0,1)", class = "Intercept", dpar = "drift") + brms::set_prior("normal(0,0.5)", class = "Intercept", dpar = "bound")}
+as \code{prior} to \code{bmm()}, with \code{class = "b"} for a parameter that has one
+predictor and no intercept (\code{drift ~ 0 + condition}). With further
+predictors and no intercept (\code{drift ~ 0 + condition + session}), call
+\code{default_prior()} with your formula, data and model, and give each row
+of \code{drift} and \code{bound} that shows the new prior the earlier one, as in
+\code{brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")}.
+A fit made with an earlier version keeps its priors, also when it is
+passed to \code{update()} or when its \code{fit$bmm$model} is reused in a new call
+to \code{bmm()}.
 
 In version "4par", a boundary reached fewer than twice, or without RT
 summaries (\code{NA}), enters the model through the response counts only.

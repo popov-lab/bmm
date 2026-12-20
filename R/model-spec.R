@@ -13,7 +13,10 @@
 #'
 #' @return A list of class `bmm_model_spec` with these elements, in this order:
 #'   \describe{
-#'     \item{`name`}{The model's name.}
+#'     \item{`name`}{The model's name, for display.}
+#'     \item{`model`}{The name of the model's constructor, as [bmm_models()]
+#'       lists it, such as `"mixture2p"`. With `package` and `version` it
+#'       identifies the model. `NA` for a model defined by another package.}
 #'     \item{`package`}{The package that defines the model: `"bmm"` for the
 #'       models bmm ships.}
 #'     \item{`version`}{The model's version, such as `"3par"` for [ezdm()], or
@@ -29,9 +32,10 @@
 #'       as `"criterion|bias"`, else `NA`) and `softmax` (`TRUE` for mixture
 #'       weights that are transformed together through a softmax, whose
 #'       `link` then does not apply on its own). For [m3()] with
-#'       `version = "custom"` the formula defines the parameters, so the
-#'       specification of the constructor lists `b` only and the
-#'       specification of a fit lists them all. A model with variable
+#'       `version = "custom"` the formula defines the parameters, and each
+#'       needs a link: the specification of the constructor lists `b` and the
+#'       parameters named in `links`, with `description` `NA`, and the
+#'       specification of a fit lists every parameter of its formula. A model with variable
 #'       precision ([mixture2p()], [mixture3p()] or [imm()] with
 #'       `variable_precision = TRUE`) is recognised by `tau` among its
 #'       parameters; `variable_precision` and `vp_nodes` are not items of the
@@ -50,9 +54,18 @@
 #'       constructor stores beyond its arguments are not listed. Expressions
 #'       in them, such as the branches of [mpt()] trees, are given as
 #'       strings.}
-#'     \item{`data_columns`}{A data frame with the columns `argument` and
-#'       `role`: what the data column named by each argument of the
-#'       constructor must hold.}
+#'     \item{`data_columns`}{A data frame with the columns `argument`,
+#'       `role` and `regex`: what the data column named by each argument of the
+#'       constructor must hold, and whether the argument holds a regular
+#'       expression for the names of several columns rather than the names
+#'       themselves (`regex = TRUE` in [mixture3p()] or [imm()]). In the
+#'       specification of a fit `regex` is always `FALSE`: `other_vars` then
+#'       holds the names of the matched columns.}
+#'     \item{`trial_level`}{`TRUE` when each row of the data is one trial,
+#'       `FALSE` when a row holds counts or summaries of several trials, as in
+#'       [m3()], [ezdm()], or [sdt_yn()] with `n_trials`. `NA` where bmm cannot
+#'       know: a model of another package that does not state it, and a fit
+#'       whose model no installed constructor of bmm has any more.}
 #'     \item{`functions`}{A list with the names of the model's exported
 #'       `density` and `generator` (random generation) functions, such as
 #'       `"dsdm"` and `"rsdm"`; `NA` where a model has none.}
@@ -82,6 +95,24 @@
 #'   the release that makes it. Fields of a `bmmodel` object that
 #'   `model_spec()` does not return can change in any release.
 #'
+#'   A prior names a parameter listed in `parameters` with
+#'   `dpar = "<parameter>"`, as in `brms::set_prior("normal(2, 1)", class =
+#'   "Intercept", dpar = "kappa")`, in every model. brms makes some parameters
+#'   distributional and others non-linear, depending on the model and its
+#'   data layout; [bmm()] moves the prior to the parameter either way, so a
+#'   package that writes priors needs no table of which is which. The one
+#'   exception is a member of a `simplex` group of [mpt()]: its prior goes on
+#'   its `<member>raw` parameter, which `parameters` also lists, and the last
+#'   member of a group, which is derived as 1 minus the others, takes no prior.
+#'   An intercept is named with `class = "Intercept"`, which [bmm()] moves to
+#'   the coefficient where brms keeps the intercept there; `class = "b"` names
+#'   the coefficients of predictors, and with them the intercept where brms
+#'   keeps it as a coefficient, unless the intercept has a prior of its own.
+#'   [bmm()], [stancode()] and [update()] move the prior; [standata()] does
+#'   not, and can stop on it. The promise covers
+#'   `dpar =`; `nlpar =` warns as deprecated for [mixture2p()], [mixture3p()]
+#'   and [imm()], whose parameters have been distributional since bmm 1.5.0.
+#'
 #' @family model information
 #' @export
 #'
@@ -103,6 +134,7 @@ model_spec.bmmodel <- function(x, ...) {
   structure(
     list(
       name = x$name,
+      model = spec_model_name(x),
       package = "bmm",
       version = if (x$version %in% c("NA", "")) NA_character_ else x$version,
       domain = x$domain,
@@ -114,6 +146,9 @@ model_spec.bmmodel <- function(x, ...) {
       resp_vars = plain_data(named_list(x$resp_vars)),
       other_vars = plain_data(named_list(spec_other_vars(x))),
       data_columns = spec_data_columns(x),
+      # models that take both layouts keep the choice in other_vars; NA where a
+      # model states neither
+      trial_level = x$trial_level %||% x$other_vars$trial_level %||% NA,
       functions = list(
         density = x$functions$density %||% NA_character_,
         generator = x$functions$generator %||% NA_character_
@@ -131,10 +166,18 @@ model_spec.bmmfit <- function(x, ...) {
   current <- current_constructor(model)
   # name, domain and task are bmm's vocabulary (#554), not a property of the
   # fit; fits made before bmm 1.5.0 carry a model object without `functions`
+  # and `trial_level`. A current constructor without the field is a model that
+  # takes counts and trial rows, and a fit without the marker was made before
+  # trial rows existed; without a current constructor the layout is unknown.
   if (!is.null(current)) {
     model[c("name", "domain", "task")] <- current[c("name", "domain", "task")]
   }
   model$functions <- model$functions %||% current$functions
+  model$trial_level <- model$trial_level %||% model$other_vars$trial_level %||%
+    (if (is.null(current)) NA else current$trial_level %||% FALSE)
+  # the links of a custom m3 may name a parameter its formula does not use;
+  # check_model() has settled the parameters of a fit
+  model$links <- model$links[intersect(names(model$links), names(model$parameters))]
   spec <- model_spec(model)
   spec$bmm_version <- as.character(x$version$bmm)
   spec
@@ -156,13 +199,17 @@ print.bmm_model_spec <- function(x, ...) {
 
 spec_parameters <- function(model) {
   pars <- names(model$parameters) %||% character(0)
+  # a custom m3 takes its parameters from the formula, and check_model() refuses
+  # one without a link, so before a fit its links name them
+  if (inherits(model, "m3_custom")) pars <- union(pars, names(model$links))
   fixed <- pars %in% names(model$fixed_parameters)
   value <- rep(NA_real_, length(pars))
   value[fixed] <- vapply(model$fixed_parameters[pars[fixed]], as.numeric, numeric(1))
   groups <- vapply(model$alternative_parameters, paste, "", collapse = "|")
   data.frame(
     parameter = pars,
-    description = as.character(unlist(model$parameters)),
+    description = vapply(pars, function(par) model$parameters[[par]] %||% NA_character_, "",
+                         USE.NAMES = FALSE),
     link = vapply(pars, function(par) model$links[[par]] %||% "identity", "", USE.NAMES = FALSE),
     fixed = fixed,
     value = value,
@@ -218,7 +265,14 @@ spec_data_columns <- function(model) {
   name <- spec_model_name(model)
   roles <- if (is.na(name)) NULL else column_roles(name, model$version)
   roles <- roles[!is.na(roles)]
-  data.frame(argument = names(roles) %||% character(0), role = unname(roles) %||% character(0))
+  data.frame(
+    argument = names(roles) %||% character(0),
+    role = unname(roles) %||% character(0),
+    # check_data() replaces the patterns by the names of the matched columns, so
+    # the model of a fit has none left
+    regex = isTRUE(attr(model, "regex")) & !isTRUE(attr(model, "regex_applied")) &
+      names(roles) %in% attr(model, "regex_vars")
+  )
 }
 
 # an empty named list is a JSON object, as a filled one is; list() would be an
