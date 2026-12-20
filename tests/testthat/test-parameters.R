@@ -146,7 +146,10 @@ test_that("parameters() warns once and returns what parameter_info() returns", {
   warnings <- capture_warnings(out <- parameters(m))
 
   expect_length(warnings, 1)
-  expect_match(warnings, "`parameters()` is deprecated as of bmm 1.4.0; use `parameter_info()`", fixed = TRUE)
+  expect_identical(warnings, paste(
+    "`parameters()` is deprecated since bmm 1.4.0 and will be removed in bmm 1.6.0 at the earliest.",
+    "Use `parameter_info()` instead."
+  ))
   expect_identical(out, parameter_info(m))
 })
 
