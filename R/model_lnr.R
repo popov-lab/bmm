@@ -118,6 +118,7 @@
       fixed_parameters = vt[["fixed_parameters"]],
       default_priors = vt[["priors"]],
       init_ranges = vt[["init_ranges"]],
+      trial_level = TRUE,
       functions = list(density = "dlnr", generator = "rlnr")
     ),
     class = c("bmmodel", "lnr", paste0("lnr_", version)),
