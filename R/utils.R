@@ -881,7 +881,9 @@ strip_attributes <- function(x, protect = c("names", "row.names", "class"),
   x
 }
 
-deprecated_args <- function(...) {
+# One warning for the old forms a call of bmm() can meet, fit_model() among
+# them, as CONTRIBUTING.md asks one warning per user call
+deprecated_args <- function(..., fit_model = FALSE) {
   dots <- list(...)
   stopif(
     "model_type" %in% names(dots),
@@ -890,10 +892,12 @@ deprecated_args <- function(...) {
          - or install the old version of the package with:
            devtools::install_github("popov-lab/bmm@v0.0.1")'
   )
-  warnif(
-    "parallel" %in% names(dots),
-    'The "parallel" argument is deprecated. Please use cores instead.
-         See `help("brm")` for more information.'
+  parallel <- "parallel" %in% names(dots)
+  old <- c(fit_model, parallel)
+  warn_deprecated(
+    c("fit_model()", "parallel")[old], c("bmm()", "cores")[old],
+    since = "0.5.0", removed_in = "1.6.0",
+    details = if (parallel) "`parallel = TRUE` is `cores = parallel::detectCores()`."
   )
 }
 

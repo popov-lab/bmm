@@ -562,6 +562,10 @@ test_that("ezdm default priors are correctly set for 3par", {
   expect_true(any(grepl("bound", prior_summary$dpar)))
   expect_true(any(grepl("ndt", prior_summary$dpar)))
   expect_true(any(grepl("^s$", prior_summary$dpar)))
+
+  intercepts <- prior_summary[prior_summary$class == "Intercept", ]
+  expect_equal(intercepts$prior[intercepts$dpar == "drift"], "normal(0,2)")
+  expect_equal(intercepts$prior[intercepts$dpar == "bound"], "normal(0.25,0.4)")
 })
 
 test_that("ezdm default priors are correctly set for 4par", {
@@ -595,6 +599,10 @@ test_that("ezdm default priors are correctly set for 4par", {
   expect_true(any(grepl("ndt", prior_summary$dpar)))
   expect_true(any(grepl("zr", prior_summary$dpar)))
   expect_true(any(grepl("^s$", prior_summary$dpar)))
+
+  intercepts <- prior_summary[prior_summary$class == "Intercept", ]
+  expect_equal(intercepts$prior[intercepts$dpar == "drift"], "normal(0,2)")
+  expect_equal(intercepts$prior[intercepts$dpar == "bound"], "normal(0.25,0.4)")
 })
 
 test_that("ezdm 3par requires single mean_rt and var_rt variables", {
@@ -993,15 +1001,8 @@ test_that("ezdm Stan code calls the model lpdf", {
 test_that("ezdm Stan code parses", {
   skip_unless_stan_tests()
   skip_on_cran()
-  # cmdstanr 1.0 drops the compile = FALSE argument; check_syntax_stan_file()
-  # replaces it from the development version 0.9.0.9006 on, the version brms checks
   for (code in ezdm_stancode_both()) {
-    file <- cmdstanr::write_stan_file(code)
-    if (utils::packageVersion("cmdstanr") >= "0.9.0.9006") {
-      expect_true(cmdstanr::check_syntax_stan_file(file, quiet = TRUE))
-    } else {
-      expect_true(cmdstanr::cmdstan_model(file, compile = FALSE)$check_syntax(quiet = TRUE))
-    }
+    expect_true(stan_syntax_ok(code))
   }
 })
 
