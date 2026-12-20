@@ -766,8 +766,7 @@ test_that("the serial and threaded sdt_yn programs pass stanc", {
     for (threads in list(NULL, brms::threading(2), brms::threading(2, force = TRUE))) {
       code <- stancode(sdt_yn_thread_formulas[[anchor]], sdt_yn_thread_data, model,
                        threads = threads)
-      program <- cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code), compile = FALSE)
-      expect_true(program$check_syntax(quiet = TRUE),
+      expect_true(stan_syntax_ok(code),
                   info = paste(anchor, if (is.null(threads)) "serial" else "threaded"))
     }
   }
