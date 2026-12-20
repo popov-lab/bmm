@@ -528,7 +528,39 @@ configure_prior.bmmodel <- function(model, data, formula, user_prior = NULL, ...
     fixed = model$fixed_parameters, main_dpar = names(brms::brmsterms(formula)$dpars)[1],
     as_written = user_prior
   )
-  combine_prior(prior, constraints)
+  prior <- combine_prior(prior, constraints)
+  # a default prior dropped for a non-linear formula leaves its parameters flat
+  # unless this prior covers each coefficient, on its own row or its class b
+  # row as brms reads them; a bound without a prior string covers none (#761)
+  if (isFALSE(getOption("bmm.default_priors", TRUE))) {
+    return(prior)
+  }
+  nlpars <- setdiff(names(model$default_priors), names(validate_default_priors(model, formula)))
+  # a nested non-linear parameter has no coefficients of its own
+  repeat {
+    reached <- union(nlpars, intersect(
+      unlist(lapply(formula$pforms[nlpars], rhs_vars)), names(formula$pforms)
+    ))
+    if (length(reached) == length(nlpars)) break
+    nlpars <- reached
+  }
+  if (length(nlpars) == 0) {
+    return(prior)
+  }
+  coefs <- brms::default_prior(formula, data = data, ...)
+  coefs <- coefs[coefs$class == "b" & coefs$nlpar %in% nlpars & nzchar(coefs$coef), ]
+  set <- prior[prior$class == "b" & nzchar(prior$nlpar) & nzchar(prior$prior), ]
+  flat <- unique(coefs$nlpar[!(
+    paste(coefs$nlpar, coefs$coef) %in% paste(set$nlpar, set$coef) |
+      coefs$nlpar %in% set$nlpar[!nzchar(set$coef)]
+  )])
+  warnif(
+    length(flat) > 0,
+    "These non-linear parameters have coefficients without a prior, which get \\
+    flat priors: {collapse_comma(flat)}.
+    Consider setting priors for them, one row per parameter with `nlpar = \"<name>\"`."
+  )
+  prior
 }
 
 # The model-specific priors are constraints the model needs, so they replace a
@@ -648,7 +680,7 @@ set_default_prior <- function(model, data, formula, ...) {
   pars <- intersect(lhs_vars(bterms), names(default_priors))
 
   priors <- lapply(pars, function(par) {
-    construct_default_priors_list(par, bterms, default_priors, data)
+    construct_default_priors_list(par, bterms, default_priors, data, formula, ...)
   })
   priors <- c(unnest_list(priors), list(.construct_cor_prior(formula, data, ...)))
   Reduce(combine_prior, priors, init = brms::empty_prior())
@@ -669,11 +701,6 @@ validate_default_priors <- function(model, formula) {
     names(which(vapply(formula$pforms, is_nl, logical(1)))), names(default_priors)
   )
   default_priors[dropped] <- NULL
-  warnif(
-    length(dropped) > 0,
-    "Non-linear transformations of model parameters detected in the formula.
-    Consider specifying priors for better estimation; otherwise, flat priors will be used."
-  )
   default_priors
 }
 
@@ -687,9 +714,11 @@ validate_default_priors <- function(model, formula) {
 #' @param bterms The parsed `brms` model terms
 #' @param default_priors The prior descriptions for the parameter
 #' @param data The data frame used in the model
+#' @param formula The `brmsformula` of the model
+#' @param ... The frame arguments of brm(), such as `data2`
 #' @return A list of prior objects
 #' @noRd
-construct_default_priors_list <- function(par, bterms, default_priors, data) {
+construct_default_priors_list <- function(par, bterms, default_priors, data, formula, ...) {
   bterms$allpars <- c(bterms$dpars, bterms$nlpars)
   terms <- stats::terms(bterms$allpars[[par]]$fe)
   prior_desc <- default_priors[[par]]
@@ -727,10 +756,24 @@ construct_default_priors_list <- function(par, bterms, default_priors, data) {
     return(priors)
   }
 
-  # edge case: with multiple predictors and no intercept, set the main prior on
-  # the levels of the first predictor
-  first_predictor_coefs <- paste0(rhs_vars(terms)[1], levels(data[[rhs_vars(terms)[1]]]))
-  for (coef in first_predictor_coefs) {
+  # with several predictors and no intercept the main prior goes on the first
+  # predictor's coefficients; brms names them after the values that occur and
+  # renames special characters, so they come from its own X (just X for mu)
+  X <- brms::standata(formula, data = data, ...)[[paste0("X", if (par != "mu") paste0("_", par))]]
+  # brms's Intercept keyword strips the assign attribute; then the first term's
+  # column is known only when brms names it like the term (a numeric or a call
+  # such as I(x^2)), and otherwise the Intercept column takes the main prior.
+  # Any later term could match too, and the main prior would land there.
+  # Neither matches only where Intercept sits inside interactions or calls
+  # alone; split() stops on a missing X
+  coefs <- split(colnames(X), attr(X, "assign") %||%
+                   match(colnames(X), c(rename(attr(terms, "term.labels")[1]), "Intercept")))
+  stopif(length(coefs) == 0,
+         "bmm cannot tell which coefficients of {par} belong to its first predictor: brms's \\
+         `Intercept` appears in the formula of {par} only inside an interaction. Write \\
+         `Intercept` as a term of its own ({par} ~ 0 + Intercept + ...), or set all priors \\
+         yourself after bmm_options(default_priors = FALSE).")
+  for (coef in coefs[[1]]) {
     first_predictor_prior <- .build_prior(prior_desc[[1]], "b", par, coef = coef, bterms = bterms)
     priors <- c(priors, list(first_predictor_prior))
   }
