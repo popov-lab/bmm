@@ -42,9 +42,9 @@ test_that("Stan programs are compiled only at the registered sites (R1)", {
   expect_pattern_counts(
     "cmdstan_model\\(",
     c(
-      "test-helpers-circmix.R" = 5L,
+      "test-helpers-circmix.R" = 4L,
       "test-model_cswald.R" = 3L,
-      "test-model_ezdm.R" = 3L,
+      "test-model_ezdm.R" = 2L,
       "test-model_imm.R" = 2L,
       "test-model_m3.R" = 2L,
       "test-model_mixture2p.R" = 2L,
@@ -57,7 +57,7 @@ test_that("Stan programs are compiled only at the registered sites (R1)", {
       "test-model_sdt_mafc.R" = 1L,
       "test-model_sdt_ranking.R" = 1L,
       "test-model_sdt_rating.R" = 3L,
-      "test-model_sdt_yn.R" = 2L,
+      "test-model_sdt_yn.R" = 1L,
       "test-model_tcc.R" = 1L,
       "test-sdt-rating-versions.R" = 1L
     ),

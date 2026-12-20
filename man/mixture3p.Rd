@@ -67,7 +67,9 @@ concentration whose Fisher information \code{J(kappa)} is the mean of \code{J}. 
 \code{version = "slot_averaging"}, the precision of an item held in \code{j} slots
 is the sum of \code{j} independent slot draws,
 \code{gamma(shape = j * J(kappa) / tau, scale = tau)}, so its variance grows
-with \code{j}.}
+with \code{j}. bmm 1.5.0 has no simulation-based calibration or
+parameter-recovery study of this version; see \code{\link[=mixture2p]{mixture2p()}} for what has
+been checked instead.}
 
 \item{vp_nodes}{Number of quadrature nodes used when
 \code{variable_precision = TRUE}; must be an odd number of at least 41, and
