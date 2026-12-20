@@ -35,7 +35,7 @@ final function is returned to bmm().
 }
 \examples{
 data <- oberauer_lin_2017
-model <- sdmSimple(resp_error = "dev_rad")
+model <- sdm(resp_error = "dev_rad")
 formula <- bmf(c ~ 1, kappa ~ 1)
 checked_data <- check_data(model, data, formula)
 }

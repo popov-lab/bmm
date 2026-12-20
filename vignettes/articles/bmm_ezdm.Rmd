@@ -533,7 +533,7 @@ fit <- bmm(
   model = model,
   cores = 4,
   backend = "cmdstanr",
-  file = "assets/bmmfit_ezdm_vignette"
+  file = "fits/bmmfit_ezdm_vignette_v2"
 )
 ```
 
@@ -546,7 +546,7 @@ fit <- bmm(
   cores = 4,
   iter = 1000,
   backend = "cmdstanr",
-  file = "assets/bmmfit_ezdm_vignette"
+  file = "fits/bmmfit_ezdm_vignette_v2"
 )
 ```
 
