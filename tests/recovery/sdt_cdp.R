@@ -68,6 +68,54 @@ sdt_cdp_sbc_generator <- function(draws, data) {
   data
 }
 
+# The prior-predictive row counts simulated subjects, not trials: on one row per
+# trial every response sits at a bound of its own range, so per-trial floor and
+# ceiling rates describe the row format rather than the prior. A (draw, subject)
+# pair counts at the ceiling when every old item is judged remember or know and
+# every new item new, and at the floor when one response category is given on
+# every trial. The index is the "old" rate (remember or know) on old items minus
+# that on new items; it is below chance when it lies under its 2.5 % quantile
+# for a subject at chance.
+sdt_cdp_prior_summary <- function(yrep, data) {
+  # the 2.5 % quantile of hit rate minus false-alarm rate when both rates are
+  # one p; p = 0.5 gives the widest spread, so no p flags more than 2.5 %
+  chance_q <- function(n_old, n_new) {
+    diff <- outer(0:n_old / n_old, 0:n_new / n_new, "-")
+    p <- outer(stats::dbinom(0:n_old, n_old, 0.5), stats::dbinom(0:n_new, n_new, 0.5))
+    o <- order(diff)
+    diff[o][which(cumsum(p[o]) >= 0.025)[1]]
+  }
+  # bmm names the slices cdp<k>, so only their order tells "new" from "old":
+  # the first n_new are the "new" judgments
+  old <- rowSums(yrep[, , -seq_len(sdt_cdp_n_new), drop = FALSE], dims = 2)
+  category <- Reduce(`+`, lapply(seq_len(dim(yrep)[3]), function(k) yrep[, , k] * k))
+  pairs <- do.call(rbind, lapply(split(seq_len(nrow(data)), data$id), function(rows) {
+    studied <- rows[data$stimulus[rows] == 1]
+    unstudied <- rows[data$stimulus[rows] == 0]
+    hit <- rowMeans(old[, studied, drop = FALSE])
+    fa <- rowMeans(old[, unstudied, drop = FALSE])
+    first <- category[, rows[1]]
+    data.frame(
+      ceiling = hit == 1 & fa == 0,
+      floor = rowSums(category[, rows, drop = FALSE] == first) == length(rows),
+      index = hit - fa,
+      below = hit - fa < chance_q(length(studied), length(unstudied))
+    )
+  }))
+  data.frame(
+    response = "per subject",
+    statistic = c(
+      "floor_rate", "ceiling_rate", "bound_rate_any",
+      "index_q05", "index_q50", "index_q95", "below_chance_rate"
+    ),
+    value = c(
+      mean(pairs$floor), mean(pairs$ceiling), mean(pairs$floor | pairs$ceiling),
+      stats::quantile(pairs$index, c(0.05, 0.5, 0.95), names = FALSE),
+      mean(pairs$below)
+    )
+  )
+}
+
 bmmtools::validation_plan(
   bmm::sdt_cdp(
     stimulus = "stimulus", judgment = "judgment", confidence = "confidence",
@@ -94,6 +142,18 @@ bmmtools::validation_plan(
   sbc = list(
     n_trials = 100L, generator = sdt_cdp_sbc_generator, cores_per_fit = 4L,
     sampler = list(chains = 4L, iter = 1000L, warmup = 500L, control = list(adapt_delta = 0.95))
+  ),
+  # floor and ceiling per simulated subject (see the summary above); bmmtools
+  # knows no range for a trial row, and the reason is printed on the card
+  prior_check = list(
+    summary = sdt_cdp_prior_summary, range = c(NA, NA),
+    range_reason = paste(
+      "Rates per simulated subject (draw x subject), not per trial: ceiling =",
+      "every old item judged remember or know and every new item new; floor =",
+      "one response category on every trial. Reported beside them: quantiles",
+      "of the old-judgment hit minus false-alarm rate, and below_chance_rate",
+      "(under its 2.5 % chance quantile)."
+    )
   ),
   seed = 2026
 )
