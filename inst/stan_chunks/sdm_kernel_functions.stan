@@ -33,13 +33,13 @@
     return -kappa .* fmin(d, 2 * pi() - d);
   }
 
-  // normalising term of the SDM log likelihood with von Mises activation, given the log peak
+  // normalising term of the SDM log likelihood plus the peak, with von Mises activation
   real sdm_vm_ldenom_peak(real log_peak, real kappa, data vector gl_x, data vector gl_w,
                           data vector wide_cosm1, data vector wide_w) {
     int n_nodes = num_elements(gl_x);
     real peak = exp(log_peak);
     if (kappa * (peak + 1) <= 4000) {
-      return log(pi()) - peak - log(dot_product(wide_w, exp(peak * expm1(kappa * wide_cosm1))));
+      return log(pi()) - log(dot_product(wide_w, exp(peak * expm1(kappa * wide_cosm1))));
     }
     real w = fmin(pi(), sqrt(2 * fmax(log_peak, 1) / kappa));
     real s = exp(-0.5 * (log_peak + log(kappa)));
@@ -58,10 +58,10 @@
         log_int = log_sum_exp(log_int, log(half) + d_max + log(dot_product(gl_w, exp(d - d_max))));
       }
     }
-    return log(pi()) - peak - log_int;
+    return log(pi()) - log_int;
   }
 
-  // normalising term of the SDM log likelihood with Laplace activation, given the log peak
+  // normalising term of the SDM log likelihood plus the peak, with Laplace activation
   real sdm_laplace_ldenom(real log_peak, real kappa, data vector gl_x, data vector gl_w) {
     int n_nodes = num_elements(gl_x);
     real peak = exp(log_peak);
@@ -81,5 +81,5 @@
         log_int = log_sum_exp(log_int, log(half) + d_max + log(dot_product(gl_w, exp(d - d_max))));
       }
     }
-    return log(pi()) - peak - log_int;
+    return log(pi()) - log_int;
   }
