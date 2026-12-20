@@ -204,3 +204,22 @@ The recovery evidence route in § Recovery evidence is now: a new-model pull
 request commits a `validation_plan()` script as `tests/recovery/<model>.R` and
 attaches the rendered card. `.github/CONTRIBUTING.md`, the pull request
 template and `tests/recovery/README.md` say so.
+
+## Amendment 2026-12-04 (#756)
+
+The stable surface gains four items, so that a companion package reads
+nothing from the model object: the name of the model's constructor
+(`model`, which with `package` and `version` identifies the model), whether a
+data row is one trial (`trial_level`), which column arguments hold a regular
+expression (`regex` in `data_columns`), and for `m3(version = "custom")` the
+parameters named in `links`.
+
+Whether brms treats a parameter as distributional or non-linear is not a
+contract item. It depends on the model and on its data layout (`sdt_rating()`
+has non-linear parameters for counts and distributional ones for trial rows)
+and changes when a model moves to a custom family, as mixture2p, mixture3p
+and imm did in 1.5.0. The contract states instead that a prior names any
+parameter listed in `parameters` with `dpar =`, which `bmm()` moves to the
+column brms uses. The members of an `mpt()` simplex group are the exception:
+a prior names their `<member>raw` parameter, which `parameters` lists too. A
+test covers every case of the model registry.

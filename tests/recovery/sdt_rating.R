@@ -50,6 +50,44 @@ sdt_rating_sbc_generator <- function(draws, data) {
   data
 }
 
+# The prior-predictive row counts simulated subjects, not trials: on one row per
+# trial every response sits at a bound of its own range, so per-trial floor and
+# ceiling rates describe the row format rather than the prior. A (draw, subject)
+# pair counts at the ceiling when every signal rating lies above every noise
+# rating, and at the floor when one rating is given on every trial. The index is
+# the area under the subject's ROC (ties count 1/2); it is below chance when it
+# lies under its 2.5 % quantile for a subject at chance, from the normal
+# approximation without ties, which is wider than with ties and so flags fewer.
+sdt_rating_prior_summary <- function(yrep, data) {
+  pairs <- do.call(rbind, lapply(split(seq_len(nrow(data)), data$id), function(rows) {
+    signal <- rows[data$stimulus[rows] == 1]
+    noise <- rows[data$stimulus[rows] == 0]
+    n1 <- length(signal)
+    n0 <- length(noise)
+    auc <- apply(yrep[, c(signal, noise), drop = FALSE], 1, function(r) {
+      (sum(rank(r)[seq_len(n1)]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+    })
+    data.frame(
+      ceiling = auc == 1,
+      floor = apply(yrep[, rows, drop = FALSE], 1, function(r) all(r == r[1])),
+      index = auc,
+      below = auc < 0.5 - stats::qnorm(0.975) * sqrt((n1 + n0 + 1) / (12 * n1 * n0))
+    )
+  }))
+  data.frame(
+    response = "per subject",
+    statistic = c(
+      "floor_rate", "ceiling_rate", "bound_rate_any",
+      "index_q05", "index_q50", "index_q95", "below_chance_rate"
+    ),
+    value = c(
+      mean(pairs$floor), mean(pairs$ceiling), mean(pairs$floor | pairs$ceiling),
+      stats::quantile(pairs$index, c(0.05, 0.5, 0.95), names = FALSE),
+      mean(pairs$below)
+    )
+  )
+}
+
 bmmtools::validation_plan(
   bmm::sdt_rating(
     response = "rating", stimulus = "stimulus", n_ratings = sdt_rating_k,
@@ -72,6 +110,18 @@ bmmtools::validation_plan(
   sbc = list(
     n_trials = 100L, generator = sdt_rating_sbc_generator, cores_per_fit = 4L,
     sampler = list(chains = 4L, iter = 1000L, warmup = 500L, control = list(adapt_delta = 0.95))
+  ),
+  # floor and ceiling per simulated subject (see the summary above); bmmtools
+  # knows no range for a trial row, and the reason is printed on the card
+  prior_check = list(
+    summary = sdt_rating_prior_summary, range = c(NA, NA),
+    range_reason = paste(
+      "Rates per simulated subject (draw x subject), not per trial: ceiling =",
+      "every signal rating above every noise rating (AUC 1); floor = one",
+      "rating on every trial. Reported beside them: quantiles of the subject",
+      "AUC (ties 1/2), and below_chance_rate (under 0.5 - 1.96 SE of the",
+      "no-ties null)."
+    )
   ),
   seed = 2026
 )

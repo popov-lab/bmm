@@ -32,6 +32,37 @@ sdt_mafc_sbc_generator <- function(draws, data) {
   data
 }
 
+# The prior-predictive row counts simulated subjects, not trials: on one row per
+# trial every response sits at a bound of its own range, so per-trial floor and
+# ceiling rates describe the row format rather than the prior. A (draw, subject)
+# pair counts at the ceiling when every trial is correct, and at the floor when
+# every trial is wrong, which at chance has probability (1 - 1/m)^n. The index
+# is the proportion correct; it is below chance when it lies under its 2.5 %
+# quantile for a subject at chance (1/m).
+sdt_mafc_prior_summary <- function(yrep, data) {
+  pairs <- do.call(rbind, lapply(split(seq_len(nrow(data)), data$id), function(rows) {
+    correct <- rowMeans(yrep[, rows, drop = FALSE])
+    data.frame(
+      ceiling = correct == 1,
+      floor = correct == 0,
+      index = correct,
+      below = correct < stats::qbinom(0.025, length(rows), 1 / sdt_mafc_m) / length(rows)
+    )
+  }))
+  data.frame(
+    response = "per subject",
+    statistic = c(
+      "floor_rate", "ceiling_rate", "bound_rate_any",
+      "index_q05", "index_q50", "index_q95", "below_chance_rate"
+    ),
+    value = c(
+      mean(pairs$floor), mean(pairs$ceiling), mean(pairs$floor | pairs$ceiling),
+      stats::quantile(pairs$index, c(0.05, 0.5, 0.95), names = FALSE),
+      mean(pairs$below)
+    )
+  )
+}
+
 bmmtools::validation_plan(
   bmm::sdt_mafc(response = "correct", m = sdt_mafc_m),
   # m = 4 alternatives: accuracy is the only datum, and 4 alternatives leave
@@ -46,6 +77,17 @@ bmmtools::validation_plan(
   sbc = list(
     generator = sdt_mafc_sbc_generator, cores_per_fit = 4L,
     sampler = list(chains = 4L, iter = 1000L, warmup = 500L, control = list(adapt_delta = 0.95))
+  ),
+  # floor and ceiling per simulated subject (see the summary above); bmmtools
+  # knows no range for a trial row, and the reason is printed on the card
+  prior_check = list(
+    summary = sdt_mafc_prior_summary, range = c(NA, NA),
+    range_reason = paste(
+      "Rates per simulated subject (draw x subject), not per trial: ceiling =",
+      "every trial correct; floor = every trial wrong. Reported beside them:",
+      "quantiles of the proportion correct, and below_chance_rate (under its",
+      "2.5 % binomial quantile at 1/m)."
+    )
   ),
   seed = 2026
 )
