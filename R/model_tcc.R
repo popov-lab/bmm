@@ -46,6 +46,7 @@
         d = list(main = "normal(0.5, 1)", effects = "normal(0, 1)", sd = "exponential(1)")
       ),
       init_ranges = list(d = c(1, 2)),
+      trial_level = TRUE,
       functions = list(density = "dtcc", generator = "rtcc")
     ),
     class = c("bmmodel", "tcc"),
