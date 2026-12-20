@@ -127,6 +127,7 @@
       fixed_parameters = vt[["fixed_parameters"]],
       default_priors = vt[["priors"]],
       init_ranges = vt[["init_ranges"]],
+      trial_level = TRUE,
       functions = list(density = "drdm", generator = "rrdm")
     ),
     class = c("bmmodel", "rdm", paste0("rdm_", version)),
