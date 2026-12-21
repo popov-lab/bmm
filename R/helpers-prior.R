@@ -15,7 +15,13 @@
 #'   documentation of the model: `main` for the intercept (or for all levels of
 #'   a factor when the intercept is suppressed), `effects` for the remaining
 #'   regression coefficients, and `sd` for the standard deviations of its random
-#'   effects. The `sd` prior is applied as a blanket prior to every random-effects
+#'   effects. When a formula without an intercept has several terms, the
+#'   coefficients of its first term take `main` and all others `effects` (R
+#'   puts single predictors before interactions), so write the term that
+#'   holds the cells first, as in `kappa ~ 0 + group:cond + group:cond:session`.
+#'   Where such a formula uses brms's `Intercept`, the placement can differ:
+#'   check the output of `default_prior()`.
+#'   The `sd` prior is applied as a blanket prior to every random-effects
 #'   standard deviation of that parameter (all grouping factors, intercepts and
 #'   slopes alike) and replaces the `student_t(3, 0, 2.5)` default of `brms`. To
 #'   override it, address the parameter with `dpar` or `nlpar` in
@@ -725,12 +731,16 @@ construct_default_priors_list <- function(par, bterms, default_priors, data, for
   has_effects_prior <- !is.null(prior_desc$effects)
   fixed_effects_count <- sum(attr(terms, "order") == 1)
   interactions_count <- sum(attr(terms, "order") > 1)
-  interaction_only <- fixed_effects_count == 0 && interactions_count > 0
+  # several interactions without an intercept follow the rule for several
+  # predictors: the first holds the cells (0 + a:b + a:b:c). With brms's
+  # Intercept keyword among them (brms still reads the lowercase spelling) its
+  # columns cannot be told apart from the rest
+  first_interaction_holds_cells <- fixed_effects_count == 0 && interactions_count > 1 &&
+    !has_intercept(terms) && !any(c("Intercept", "intercept") %in% all.vars(terms))
 
   priors <- .construct_sd_priors(par, bterms, prior_desc)
 
-  # priors on fixed effects
-  if (has_effects_prior && fixed_effects_count > 0) {
+  if (has_effects_prior && (fixed_effects_count > 0 || first_interaction_holds_cells)) {
     fixed_effects_prior <- .build_prior(prior_desc$effects, "b", par = par, bterms = bterms)
     priors <- c(priors, list(fixed_effects_prior))
   }
@@ -749,15 +759,16 @@ construct_default_priors_list <- function(par, bterms, default_priors, data, for
     return(priors)
   }
 
-  # priors when intercept is supressed and all levels are explicit
-  if ((fixed_effects_count == 1 && interactions_count == 0) || interaction_only) {
+  # the main prior goes on all coefficients where the levels are explicit
+  if ((fixed_effects_count == 1 && interactions_count == 0) ||
+      (fixed_effects_count == 0 && !first_interaction_holds_cells)) {
     levels_only_prior <- .build_prior(prior_desc[[1]], "b", par = par, bterms = bterms)
     priors <- c(priors, list(levels_only_prior))
     return(priors)
   }
 
-  # with several predictors and no intercept the main prior goes on the first
-  # predictor's coefficients; brms names them after the values that occur and
+  # with several terms and no intercept the main prior goes on the first
+  # term's coefficients; brms names them after the values that occur and
   # renames special characters, so they come from its own X (just X for mu)
   X <- brms::standata(formula, data = data, ...)[[paste0("X", if (par != "mu") paste0("_", par))]]
   # brms's Intercept keyword strips the assign attribute; then the first term's
