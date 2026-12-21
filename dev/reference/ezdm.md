@@ -187,10 +187,12 @@ An object of class `bmmodel`
   with your formula, data and model, and give each row of `drift` and
   `bound` that shows the new prior the earlier one, as in
   `brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")`.
-  A fit made with an earlier version keeps its priors, also when it is
-  passed to [`update()`](https://rdrr.io/r/stats/update.html) or when
-  its `fit$bmm$model` is reused in a new call to
-  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md).
+  A fit made with an earlier version keeps these `main` priors, also
+  when it is passed to [`update()`](https://rdrr.io/r/stats/update.html)
+  or when its `fit$bmm$model` is reused in a new call to
+  [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md); which
+  coefficients take them follows the installed version, see
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md).
 
   In version "4par", a boundary reached fewer than twice, or without RT
   summaries (`NA`), enters the model through the response counts only.

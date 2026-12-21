@@ -652,6 +652,21 @@
 - bmm now states its policy on default priors: a default prior changes
   only in a minor release (1.5.0, 1.6.0) and is listed under this
   heading; no default changes in a patch release (1.5.x).
+- In a formula without an intercept that consists of two or more
+  interaction terms, as in `ndt ~ 0 + group:domain + group:domain:cue`,
+  every coefficient got the parameter’s `main` default prior, also the
+  `...:cue` differences between cells. Now the first term takes `main`
+  and the later terms take `effects`, as in `0 + group + group:cue`.
+  Fits of such formulas change under the default priors, also when an
+  earlier fit goes through
+  [`update()`](https://rdrr.io/r/stats/update.html): check
+  [`default_prior()`](https://venpopov.com/bmm/dev/reference/default_prior.bmmformula.md),
+  and pass
+  `brms::set_prior("normal(-1.5, 0.5)", class = "b", dpar = "ndt")` (the
+  `main` prior of
+  [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md)’s `ndt`) as
+  `prior` to keep the earlier one
+  ([\#772](https://github.com/popov-lab/bmm/issues/772)).
 - [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) now uses
   normal(0, 2) as the default prior on `drift` and normal(0.25, 0.4) on
   `bound` (log scale), instead of cauchy(0, 1) and normal(0, 0.5)
@@ -661,7 +676,7 @@
   participant in five a mean decision time under 50 ms, which published
   diffusion model fits reach only at their extremes. With few trials per
   participant, estimates can differ from earlier versions.
-  [`update()`](https://rdrr.io/r/stats/update.html) keeps a fit’s
+  [`update()`](https://rdrr.io/r/stats/update.html) keeps a fit’s `main`
   priors. To keep the old defaults, pass them with `prior =`.
 
 #### Companion packages

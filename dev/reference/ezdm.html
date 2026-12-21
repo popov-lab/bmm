@@ -160,9 +160,10 @@ predictors and no intercept (<code>drift ~ 0 + condition + session</code>), call
 <code><a href="default_prior.bmmformula.html">default_prior()</a></code> with your formula, data and model, and give each row
 of <code>drift</code> and <code>bound</code> that shows the new prior the earlier one, as in
 <code>brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")</code>.
-A fit made with an earlier version keeps its priors, also when it is
-passed to <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> or when its <code>fit$bmm$model</code> is reused in a new call
-to <code><a href="bmm.html">bmm()</a></code>.</p>
+A fit made with an earlier version keeps these <code>main</code> priors, also when
+it is passed to <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code> or when its <code>fit$bmm$model</code> is reused in a new
+call to <code><a href="bmm.html">bmm()</a></code>; which coefficients take them follows the installed
+version, see <code><a href="default_prior.bmmformula.html">default_prior()</a></code>.</p>
 <p>In version "4par", a boundary reached fewer than twice, or without RT
 summaries (<code>NA</code>), enters the model through the response counts only.
 <code><a href="bmm.html">bmm()</a></code> adds two columns to the data, <code>rt_used_upper</code> and

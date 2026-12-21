@@ -19,7 +19,13 @@ Each model parameter carries three default priors, listed in the
 documentation of the model: main for the intercept (or for all levels of
 a factor when the intercept is suppressed), effects for the remaining
 regression coefficients, and sd for the standard deviations of its random
-effects. The sd prior is applied as a blanket prior to every random-effects
+effects. When a formula without an intercept has several terms, the
+coefficients of its first term take main and all others effects (R
+puts single predictors before interactions), so write the term that
+holds the cells first, as in kappa ~ 0 + group:cond + group:cond:session.
+Where such a formula uses brms's Intercept, the placement can differ:
+check the output of default_prior().
+The sd prior is applied as a blanket prior to every random-effects
 standard deviation of that parameter (all grouping factors, intercepts and
 slopes alike) and replaces the student_t(3, 0, 2.5) default of brms. To
 override it, address the parameter with dpar or nlpar in
@@ -41,7 +47,13 @@ Each model parameter carries three default priors, listed in the
 documentation of the model: main for the intercept (or for all levels of
 a factor when the intercept is suppressed), effects for the remaining
 regression coefficients, and sd for the standard deviations of its random
-effects. The sd prior is applied as a blanket prior to every random-effects
+effects. When a formula without an intercept has several terms, the
+coefficients of its first term take main and all others effects (R
+puts single predictors before interactions), so write the term that
+holds the cells first, as in kappa ~ 0 + group:cond + group:cond:session.
+Where such a formula uses brms's Intercept, the placement can differ:
+check the output of default_prior().
+The sd prior is applied as a blanket prior to every random-effects
 standard deviation of that parameter (all grouping factors, intercepts and
 slopes alike) and replaces the student_t(3, 0, 2.5) default of brms. To
 override it, address the parameter with dpar or nlpar in
@@ -102,7 +114,13 @@ priors in <code>brms</code>, as we use domain knowledge to specify the priors.</
 documentation of the model: <code>main</code> for the intercept (or for all levels of
 a factor when the intercept is suppressed), <code>effects</code> for the remaining
 regression coefficients, and <code>sd</code> for the standard deviations of its random
-effects. The <code>sd</code> prior is applied as a blanket prior to every random-effects
+effects. When a formula without an intercept has several terms, the
+coefficients of its first term take <code>main</code> and all others <code>effects</code> (R
+puts single predictors before interactions), so write the term that
+holds the cells first, as in <code>kappa ~ 0 + group:cond + group:cond:session</code>.
+Where such a formula uses brms's <code>Intercept</code>, the placement can differ:
+check the output of <code>default_prior()</code>.
+The <code>sd</code> prior is applied as a blanket prior to every random-effects
 standard deviation of that parameter (all grouping factors, intercepts and
 slopes alike) and replaces the <code>student_t(3, 0, 2.5)</code> default of <code>brms</code>. To
 override it, address the parameter with <code>dpar</code> or <code>nlpar</code> in
