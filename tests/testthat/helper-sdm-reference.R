@@ -93,3 +93,63 @@ sdm_ridge <- list(
 # is a spike of width 1e-7, and cos(y - mu) - 1 keeps only a few digits. The
 # value is from the same mpmath referee
 sdm_near_target <- list(y = 1e-6 * sdm_ridge$y, lc = 30, kappa = 5, log_lik = -336.42367262853827)
+
+# Discrete response options at a peak near exp(30) (#558): three designs on a
+# wheel of 360 options. `lc` puts log c* within 0.02 of 30 in every cell
+# (columns: von Mises density, peak and range, then Laplace) at each kappa,
+# and a run adds its shift. `full` is the full wheel: at kappa 1e-10, c* kappa
+# is about 1000 and the normaliser is the sum over the options, folded at
+# mu = 0 and unfolded otherwise; at kappa 1e-12 the von Mises cells take the
+# continuous normaliser. `sets` offers 2 to 8 options per row. `near` has each
+# response within 1e-5 of mu at kappa 4 and 0.5: no other option has any
+# weight, so every row is log(360 / (2 pi)). `log_lik` is the log-likelihood
+# of the design per cell (rows von Mises and Laplace, columns density, peak
+# and range), the sum over the offered options from mpmath at 70 digits
+sdm_grid_peak <- local({
+  lc <- list(
+    `1e-10` = c(42.43, 30, 7.67, 31.84, 30, 8.12), `1e-12` = c(44.75, 30, 3.06, 31.84, 30, 3.51),
+    `4` = c(30.23, 30, 30, 29.31, 30, 30), `0.5` = c(31.27, 30, 29.54, 31.15, 30, 29.77)
+  )
+  # steps holds the responses of each run and options the offsets each row
+  # offers, both in steps from the target
+  design <- function(kappa, shift, mu, steps, log_lik, options = NULL) {
+    rows <- rep(seq_along(kappa), lengths(steps))
+    dat <- data.frame(run = letters[rows], kappa = kappa[rows], mu = mu[rows], y = unlist(steps) * pi / 180)
+    for (j in seq_len(max(0, lengths(options)))) {
+      dat[[paste0("o", j)]] <- vapply(options, function(o) o[j], numeric(1)) * pi / 180
+    }
+    list(
+      dat = dat, steps = as.integer(unlist(steps)), options = options,
+      lc = unname(do.call(rbind, lc[as.character(kappa[rows])])) + shift[rows],
+      log_lik = matrix(log_lik, 2, 3, byrow = TRUE)
+    )
+  }
+  list(
+    full = design(
+      kappa = c(1e-10, 1e-10, 1e-12, 1e-12, 1e-10), shift = c(0, 0.5, -0.75, 0.25, -0.5),
+      mu = c(0, 0.25, 0, -1.5, -0.004),
+      steps = list(c(0, 1, -3, 9, 40), c(14, 15, 10, 0, -20), c(0, 2, -50, 180), c(-86, -80, 0, 120), c(0, -1, 5)),
+      log_lik = c(
+        -649.80423040838583, -650.24222398315746, -651.84299373984321,
+        -2682.2445570723041, -2676.4375907830512, -2679.1582161553881
+      )
+    ),
+    sets = design(
+      kappa = c(1e-10, 1e-12, 1e-10), shift = c(0, 0.5, -0.25), mu = c(0, 0.1, -0.03),
+      steps = list(c(3, 0, 1, -5), c(6, 0, 16), c(-2, 0)),
+      log_lik = c(
+        24.914319616750979, 24.906657429017586, 24.893594273255432,
+        -156.53012387720734, -156.12479466997487, -156.32913512659857
+      ),
+      options = list(
+        c(0, 3, -7, 50), c(0, -2, 11), c(0, 1), c(0, 5, -5, 30, 180, -90),
+        c(0, 6, -40, 100), c(0, 120, -120), c(0, 2, 4, 8, 16, 32, 64, 128),
+        c(0, -2, 9), c(0, 1, -1, 2, -2)
+      )
+    ),
+    near = design(
+      kappa = c(4, 4, 0.5), shift = c(0, 0.5, -0.5), mu = c(2e-6, -7e-6, 9e-6), steps = list(0, 0, 0),
+      log_lik = rep(12.144680895122431, 6)
+    )
+  )
+})
