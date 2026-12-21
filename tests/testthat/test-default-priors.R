@@ -84,6 +84,42 @@ test_that("default priors are set correctly with fixed effects only", {
   expect_equal(prior_for(pr, "thetat", "b"), "logistic(0, 1)")
 })
 
+test_that("without an intercept, interactions after the first one take the effects prior", {
+  data <- toy_ezdm_data()
+  data$group <- factor(rep(c("old", "young"), each = 10))
+  data$domain <- factor(rep(c("color", "color", "shape", "shape"), 5))
+  data$cue <- factor(rep(c("no", "retro"), 10))
+  model <- ezdm("mean_rt", "var_rt", "n_upper", "n_trials")
+  formula <- bmf(drift ~ 1, bound ~ 1, ndt ~ 0 + group:domain + group:domain:cue)
+
+  # with brms's Intercept keyword inside the interactions the first term's
+  # columns cannot be told apart, and such a formula keeps the rows it had
+  pr <- default_prior(bmf(drift ~ 1, bound ~ 1, ndt ~ 0 + Intercept:group + group:cue), data, model)
+  expect_equal(prior_for(pr, "ndt", "b"), "normal(-1.5,0.5)")
+  expect_equal(pr$prior[pr$dpar == "ndt" & pr$class == "b" & pr$coef != ""], rep("", 4))
+
+  # sum coding renames the cue coefficients and halves what they measure, but
+  # they stay differences between the cells of group:domain
+  for (contrasts in list(c("contr.treatment", "contr.poly"), c("contr.sum", "contr.poly"))) {
+    withr::local_options(contrasts = contrasts)
+    pr <- default_prior(formula, data, model)
+    expect_setequal(
+      pr$coef[pr$dpar == "ndt" & pr$class == "b" & pr$prior == "normal(-1.5,0.5)"],
+      c("groupold:domaincolor", "groupold:domainshape", "groupyoung:domaincolor", "groupyoung:domainshape")
+    )
+    expect_equal(prior_for(pr, "ndt", "b"), "normal(0,0.3)")
+
+    # the prior column of a fit's prior table is empty for a coefficient that
+    # inherits the class-level row, so the prior each coefficient is sampled
+    # with is read from the Stan code
+    fit <- bmm(formula, data, model, backend = "mock", mock_fit = 1, rename = FALSE)
+    expect_identical(
+      grep("normal_lpdf(b_ndt", strsplit(brms::stancode(fit), "\n")[[1]], fixed = TRUE, value = TRUE),
+      paste0("  lprior += normal_lpdf(b_ndt[", 1:8, "] | ", rep(c("-1.5,0.5", "0,0.3"), each = 4), ");")
+    )
+  }
+})
+
 
 test_that("default priors are set correctly with random effects", {
   data <- small_data()
