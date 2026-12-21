@@ -35,6 +35,10 @@ jobs:
         with:
           use-public-rspm: true
 
+      # RcppEigen is pinned: rstan cannot compile `x = exp(x)` against RcppEigen 0.5
+      # on this runner's AVX build while StanHeaders ships Stan Math 5.3, and
+      # test-model_rdm-stability.R compiles through rstan. Drop the pin once
+      # StanHeaders carries Stan Math 5.4.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: NA
@@ -57,6 +61,7 @@ jobs:
             yaml
             roxygen2
             emmeans
+            RcppEigen@0.3.4.0.2
 
       - name: Get latest CmdStan release
         id: cmdstan-version
