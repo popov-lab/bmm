@@ -7,8 +7,8 @@
 #' @keywords distribution
 #'
 #' @description Density, distribution function, quantile function, and random
-#'   generation for the Linear Ballistic Accumulator (LBA) model with normally
-#'   distributed drift rates. `dlba()` is the joint density of the response
+#'   generation for the Linear Ballistic Accumulator (LBA) model with multiple
+#'   drift rate distributions. `dlba()` is the joint density of the response
 #'   time and the winning accumulator. `plba()` and `qlba()` describe the
 #'   distribution of the race's first finishing time, regardless of which
 #'   accumulator wins.
@@ -19,11 +19,13 @@
 #' @param response Integer vector indicating the winning accumulator
 #'   (1, 2, ..., K). May be recycled to the length of `rt`, and may contain
 #'   `NA`; the corresponding density is `NA`.
-#' @param drift Numeric vector with the mean of each accumulator's drift rate
-#'   distribution before its truncation at zero (one per accumulator). It may
-#'   take any real value, and is negative for an accumulator whose drift rates
-#'   lie close to zero; see the section on negative mean drift rates in
-#'   [lba()].
+#' @param drift Numeric vector of drift rate parameters (one per accumulator).
+#'   Interpretation depends on `distribution`: the mean before truncation at
+#'   zero for `"normal"`, shape for `"gamma"` and `"frechet"`, meanlog for
+#'   `"lognormal"`. The normal mean and the lognormal meanlog may take any real
+#'   value, unlike the gamma and Frechet shapes, which must be positive. A
+#'   negative normal mean belongs to an accumulator whose drift rates lie
+#'   close to zero; see the section on negative mean drift rates in [lba()].
 #' @param gap Numeric. Threshold gap (> 0). The distance between the maximum
 #'   starting point and the decision threshold. The total threshold is computed
 #'   as `b = gap + sp`, ensuring `b > sp` structurally. Recycled with `rt`,
@@ -34,10 +36,12 @@
 #' @param ndt Numeric. Non-decision time in seconds (>= 0). Recycled with
 #'   `rt`, `gap` and `sp` to a common length. `qlba()` requires a single value
 #'   for `ndt`, `gap`, `sp` and `s`.
-#' @param s Numeric. Drift rate SD (> 0, default = 1). Typically fixed to 1
-#'   for identifiability.
-#' @param distribution Character. The drift rate distribution. Currently
-#'   `"normal"`.
+#' @param s Numeric. Scale parameter (> 0, default = 1). Interpretation depends
+#'   on `distribution`: drift SD for `"normal"`, rate for `"gamma"`, scale for
+#'   `"frechet"`, sdlog for `"lognormal"`. Typically fixed to 1 for
+#'   identifiability.
+#' @param distribution Character. The drift rate distribution. One of
+#'   `"normal"` (default), `"gamma"`, `"frechet"`, or `"lognormal"`.
 #' @param log Logical. If `TRUE`, return log-densities. Default `FALSE`.
 #' @param q Numeric vector of quantiles (response times).
 #' @param p Numeric vector of probabilities.
@@ -63,7 +67,7 @@
 #'
 #' @export
 dlba <- function(rt, response, drift, gap, sp, ndt, s = 1,
-                 distribution = "normal",
+                 distribution = c("normal", "gamma", "frechet", "lognormal"),
                  log = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
@@ -89,7 +93,7 @@ dlba <- function(rt, response, drift, gap, sp, ndt, s = 1,
 #' @rdname lba_dist
 #' @export
 rlba <- function(n, drift, gap, sp, ndt, s = 1,
-                 distribution = "normal") {
+                 distribution = c("normal", "gamma", "frechet", "lognormal")) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
   b <- gap + sp
@@ -100,14 +104,14 @@ rlba <- function(n, drift, gap, sp, ndt, s = 1,
 #' @rdname lba_dist
 #' @export
 plba <- function(q, drift, gap, sp, ndt, s = 1,
-                 distribution = "normal",
+                 distribution = c("normal", "gamma", "frechet", "lognormal"),
                  lower.tail = TRUE, log.p = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
   t <- q - ndt
   b <- gap + sp
   A <- sp
-  # decision times t <= 0 never reach the kernels; those probabilities are 0 below
+  # the gamma and Frechet kernels error on t <= 0; those probabilities are 0 below
   t_kernel <- t
   t_kernel[!is.na(t) & t <= 0] <- NA_real_
   log_surv <- Reduce(`+`, lapply(drift, function(v) {
@@ -124,7 +128,7 @@ plba <- function(q, drift, gap, sp, ndt, s = 1,
 #' @rdname lba_dist
 #' @export
 qlba <- function(p, drift, gap, sp, ndt, s = 1,
-                 distribution = "normal",
+                 distribution = c("normal", "gamma", "frechet", "lognormal"),
                  lower.tail = TRUE, log.p = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
@@ -133,8 +137,8 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   if (!lower.tail) p <- 1 - p
 
   vapply(p, function(pi) {
-    # p = 0 is ndt: the root search would extend into the flat region below ndt
-    # and stop anywhere in it
+    # a Frechet p(ndt + 1e-6) is already above 0, so the root search would extend
+    # into the flat region below ndt and stop anywhere in it
     if (pi <= 0) {
       ndt
     } else {
@@ -158,7 +162,7 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   A <- rep_len(A, n)
   s <- rep_len(s, n)
   t <- rt - rep_len(ndt, n)
-  # decision times t <= 0 never reach the kernels
+  # the gamma and Frechet kernels error on t <= 0, so those times never reach them
   masked <- (!is.na(t) & t <= 0) | is.na(response)
   t_kernel <- t
   t_kernel[masked] <- NA_real_
@@ -186,7 +190,10 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
         lower.tail = FALSE, log.p = TRUE
       ),
       .Machine$double.xmin
-    )
+    ),
+    gamma = stats::rgamma(length(mean), shape = mean, rate = s),
+    frechet = .rfrechet(length(mean), shape = mean, scale = s),
+    lognormal = stats::rlnorm(length(mean), meanlog = mean, sdlog = s)
   )
   if (is.matrix(mean)) dim(d) <- dim(mean)
   d
@@ -243,7 +250,10 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 .lba_lpdf_single <- function(t, v, b, A, s, distribution) {
   args <- recycle_args(t = t, v = v, b = b, A = A, s = s)
   kernel <- switch(distribution,
-    normal = .lba_normal_lpdf
+    normal = .lba_normal_lpdf,
+    gamma = .lba_gamma_lpdf,
+    frechet = .lba_frechet_lpdf,
+    lognormal = .lba_lognormal_lpdf
   )
   do.call(kernel, unname(args))
 }
@@ -251,7 +261,10 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 .lba_lsurv_single <- function(t, v, b, A, s, distribution) {
   args <- recycle_args(t = t, v = v, b = b, A = A, s = s)
   kernel <- switch(distribution,
-    normal = .lba_normal_lsurv
+    normal = .lba_normal_lsurv,
+    gamma = .lba_gamma_lsurv,
+    frechet = .lba_frechet_lsurv,
+    lognormal = .lba_lognormal_lsurv
   )
   pmin(do.call(kernel, unname(args)), 0)
 }
@@ -286,9 +299,10 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # (S - q) / Phi(v/s). Both Phi differences vanish with delta and both phi
 # differences vanish with delta (z_lo + z_hi); the sum for M can also be a
 # difference of two terms of the same size (v < 0, or v > 0 with the interval
-# left of v). Every piece is therefore assembled in log space from a signed
-# term, or by the midpoint rule below delta = 1e-4, where the direct form has
-# lost four digits and the expansion has ~1e-12 left. In the midpoint branch
+# left of v). .lba_normal_log_M() therefore assembles every piece in log space
+# from a signed term, or by the midpoint rule below delta = 1e-4, where the
+# direct form has lost four digits and the expansion has ~1e-12 left; the
+# density uses it where the forms below do not apply. In the midpoint branch
 # u_m = v + s z_m is the midpoint of (lo, hi), written without the
 # cancellation of v + s z_m. phi(near) - phi(far) = phi(near) (1 - exp(-x));
 # the term is exactly zero when z_lo = -z_hi. With v < 0, z_lo > 0, so the
@@ -341,8 +355,101 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   out
 }
 
+# The density takes M from one of three forms (twins of lba_normal_M_lin,
+# lba_normal_log_M_series and lba_normal_single_lpdf; the Stan lines carry no
+# derivation):
+#
+# * Linear path. With u_lo = (b - A) / t >= 0,
+#     M = int_{z_lo}^{z_hi} (u_lo + s (z - z_lo)) phi(z) dz = u_lo dPhi + s (dphi - z_lo dPhi),
+#   two non-negative terms, so no signed terms cancel. dPhi comes from the
+#   tail away from 1, dphi = phi(z_lo) - phi(z_hi) through expm1 from the
+#   nearer end over the same rounded interval. Its rounding error grows as the
+#   interval narrows against its distance from zero, 1.5 to
+#   2 eps (|z| + 1)^2 / delta^2 with |z| the distance of (z_lo, z_hi) from 0,
+#   so the series takes over where |z| + 1 > 2000 delta: at C = 2000 that
+#   envelope is 1.3e-9 to 1.8e-9, a factor 7 inside a 1e-8 tolerance. Where
+#   the series does not converge fast enough (r >= 0.3, below) the linear
+#   path runs beyond that line all the same, with a margin of 1.7 to 1e-8. A
+#   simulation of the rule on 656,039 points with |z_m| <= 37 found none
+#   worse than the log-space form by more than 1e-8 (bmm#349, December 2026).
+# * Series. With u_m = (b - A / 2) / t, h = delta / 2 and the Hermite
+#   expansion of phi(z_m + y),
+#     M = delta phi(z_m) [u_m sum_k He_2k(z_m) h^2k / (2k + 1)!
+#                         - s h^2 sum_k He_2k+1(z_m) h^2k / ((2k + 3) (2k + 1)!)],
+#   whose first two terms are the midpoint rule of .lba_normal_log_M(). The
+#   series returns log(M / delta); log(delta) - log(A) = -log(t s). With
+#   r = delta (|z_m| + 3) and |He_n(z)| <= (|z| + 3)^n for n <= 23, five
+#   terms per sum leave at most (r / 2)^10 / 11! = 1.4e-16 relative for
+#   r < 0.3, and three terms leave (r / 2)^6 / 7! = 8.1e-19 for r < 8e-3. A
+#   two-term tier would need r < 2e-4, which cannot occur: the series is
+#   called only for delta >= 1e-4, so r >= 3e-4.
+# * Log space. .lba_normal_log_M() above, used where delta < 1e-4 (its
+#   midpoint branch; there the values are those of the kernel before the
+#   series, which costs more where every start-point range is that small) and
+#   where the linear M falls to 1e-280, some 28 orders above the smallest
+#   normal double, before its erfc and phi terms reach the subnormal range
+#   and lose relative precision.
+#
+# Branch rule: delta < 1e-4 goes to log space; below delta = 2 / 4001,
+# w = 2000 delta - 1 is negative and the interval (width delta) is narrower
+# than 2 |w|, so every density with r < 0.3 takes the series without the test
+# on z_lo and z_hi; up to delta = 0.1 the series is taken where
+# z_lo > w or z_hi < -w and r < 0.3 (r >= 3 delta, so the series cannot apply
+# from 0.1 on); everything else takes the linear path, then log space.
+
+.lba_normal_M_lin <- function(z_lo, z_hi, u_lo, s) {
+  sum_z <- z_lo + z_hi
+  dz <- z_hi - z_lo
+  upper <- sum_z >= 0
+  dPhi <- ifelse(upper,
+                 stats::pnorm(z_lo, lower.tail = FALSE) - stats::pnorm(z_hi, lower.tail = FALSE),
+                 stats::pnorm(z_hi) - stats::pnorm(z_lo))
+  dphi <- ifelse(upper,
+                 -stats::dnorm(z_lo) * expm1(-0.5 * dz * sum_z),
+                 stats::dnorm(z_hi) * expm1(0.5 * dz * sum_z))
+  u_lo * dPhi + s * (dphi - z_lo * dPhi)
+}
+
+.lba_normal_log_M_series <- function(z_m, h, u_m, s, r) {
+  h2 <- h^2
+  he <- list(z_m, z_m^2 - 1)
+  for (n in 3:9) he[[n]] <- z_m * he[[n - 1]] - (n - 1) * he[[n - 2]]
+  bracket <- ifelse(
+    r < 8e-3,
+    u_m * (1 + h2 * (he[[2]] / 6 + h2 * he[[4]] / 120)) -
+      s * h2 * (he[[1]] / 3 + h2 * (he[[3]] / 30 + h2 * he[[5]] / 840)),
+    u_m * (1 + h2 * (he[[2]] / 6 + h2 * (he[[4]] / 120 + h2 * (he[[6]] / 5040 + h2 * he[[8]] / 362880)))) -
+      s * h2 * (he[[1]] / 3 +
+                  h2 * (he[[3]] / 30 + h2 * (he[[5]] / 840 + h2 * (he[[7]] / 45360 + h2 * he[[9]] / 3991680))))
+  )
+  ifelse(bracket > 0, stats::dnorm(z_m, log = TRUE) + log(pmax(bracket, 1e-300)), .lba_log_floor)
+}
+
 .lba_normal_lpdf <- function(t, v, b, A, s) {
-  .lba_normal_log_M(t, v, b, A, s) - log(A) - stats::pnorm(v / s, log.p = TRUE)
+  delta <- A / (t * s)
+  log_trunc <- stats::pnorm(v / s, log.p = TRUE)
+  u_lo <- (b - A) / t
+  z_lo <- (u_lo - v) / s
+  z_hi <- (b / t - v) / s
+  u_m <- (b - 0.5 * A) / t
+  z_m <- (u_m - v) / s
+  r <- delta * (abs(z_m) + 3)
+  w <- 2000 * delta - 1
+  ok <- !is.na(t)
+  out <- rep(NA_real_, length(t))
+
+  i <- which(ok & delta >= 1e-4 & r < 0.3 & (delta < 2 / 4001 | (delta < 0.1 & (z_lo > w | z_hi < -w))))
+  out[i] <- .lba_normal_log_M_series(z_m[i], 0.5 * delta[i], u_m[i], s[i], r[i]) -
+    log(t[i] * s[i]) - log_trunc[i]
+
+  i <- which(ok & delta >= 1e-4 & is.na(out))
+  M <- .lba_normal_M_lin(z_lo[i], z_hi[i], u_lo[i], s[i])
+  keep <- which(M > 1e-280)
+  out[i[keep]] <- log(M[keep]) - log(A[i[keep]]) - log_trunc[i[keep]]
+
+  i <- which(ok & is.na(out))
+  out[i] <- .lba_normal_log_M(t[i], v[i], b[i], A[i], s[i]) - log(A[i]) - log_trunc[i]
+  out
 }
 
 # S - q is formed in probability space from the exact-gradient Phi(): from the
@@ -381,9 +488,188 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 }
 
 
+# --- gamma drift -------------------------------------------------------------
+
+# Gamma drift d ~ Gamma(shape v, rate s). M = (v / s) [F(hi; v + 1) - F(lo; v + 1)].
+#
+# Two facts about Stan Math's gamma CDFs bind the Stan twin (stan-dev/math
+# #3408, measured on 5.3.0 and 5.4.0): gamma_lcdf rounds to 0 once log Q < -37,
+# so a difference of two lcdf values is -Inf for every fast response with
+# b / t >= 10, and its shape partial is off by 2.5e-3 at shape 5, by 0.1 to
+# 50 % for shape >= 10 in the lower tail, NaN once P saturates (shape >= 12,
+# s b / t above ~1e3) and an exception above 5e4. gamma_lccdf is finite far
+# beyond exp underflow. So the difference is taken from the upper tail
+# (lccdf pair) beyond the mean, from the lower tail (lcdf pair) below it, and
+# where the interval is narrow the midpoint rule through gamma_lpdf (exact
+# partials) replaces both; the midpoint test uses the rule's expansion
+# parameter, du |d log f / du| at the midpoint. The shape is v + 1 with v an
+# autodiff parameter, and s b / t grows without bound as ndt approaches the
+# fastest response: the gamma drift is the least robust of the four there.
+.lba_gamma_log_dF <- function(lo, hi, alpha, beta) {
+  du <- hi - lo
+  u_m <- 0.5 * (lo + hi)
+  out <- rep(NA_real_, length(lo))
+  ok <- !is.na(lo)
+
+  i <- ok & du * (abs(alpha - 1) / u_m + beta) < 1e-3
+  if (any(i)) {
+    r <- (alpha[i] - 1) / u_m[i] - beta[i]
+    out[i] <- log(du[i]) + stats::dgamma(u_m[i], shape = alpha[i], rate = beta[i], log = TRUE) +
+      log1p(du[i]^2 / 24 * (r^2 - (alpha[i] - 1) / u_m[i]^2))
+  }
+  i <- ok & is.na(out) & lo * beta > alpha
+  if (any(i)) {
+    out[i] <- log_diff_exp(
+      stats::pgamma(lo[i], shape = alpha[i], rate = beta[i], lower.tail = FALSE, log.p = TRUE),
+      stats::pgamma(hi[i], shape = alpha[i], rate = beta[i], lower.tail = FALSE, log.p = TRUE)
+    )
+  }
+  i <- ok & is.na(out)
+  if (any(i)) {
+    out[i] <- log_diff_exp(
+      stats::pgamma(hi[i], shape = alpha[i], rate = beta[i], log.p = TRUE),
+      stats::pgamma(lo[i], shape = alpha[i], rate = beta[i], log.p = TRUE)
+    )
+  }
+  out
+}
+
+.lba_gamma_lpdf <- function(t, v, b, A, s) {
+  log(v) - log(s) + .lba_gamma_log_dF((b - A) / t, b / t, v + 1, s) - log(A)
+}
+
+# u_num - t M = t int_{lo}^{hi} F(u) du > 0; the difference loses digits only
+# where the survivor itself is negligible
+.lba_gamma_lsurv <- function(t, v, b, A, s) {
+  lo <- (b - A) / t
+  hi <- b / t
+  log_tM <- log(t) + log(v) - log(s) + .lba_gamma_log_dF(lo, hi, v + 1, s)
+  log_u <- log_sum_exp(
+    log(A) + stats::pgamma(lo, shape = v, rate = s, log.p = TRUE),
+    log(b) + .lba_gamma_log_dF(lo, hi, v, s)
+  )
+  log_diff_exp_floored(log_u, log_tM, .lba_log_floor) - log(A)
+}
+
+
+# --- lognormal drift ---------------------------------------------------------
+
+# Lognormal drift d ~ LN(v, s), so z = (log u - v) / s and F(u) = Phi(z). The
+# width of the interval in z-units is dz = log(b / (b - A)) / s, taken from
+# log1m(A / b) rather than as a difference of two logs so that a tiny A keeps
+# its digits. M = exp(v + s^2 / 2) [Phi(z_hi - s) - Phi(z_lo - s)].
+.lba_lognormal_log_dPhi <- function(z_lo, z_hi, dz) {
+  narrow <- !is.na(dz) & dz < 1e-4
+  out <- log_Phi_diff(z_lo, z_hi)
+  out[narrow] <- .lba_log_phi_int_narrow(z_lo[narrow], z_hi[narrow])
+  out
+}
+
+.lba_lognormal_lpdf <- function(t, v, b, A, s) {
+  z_hi <- (log(b / t) - v) / s
+  dz <- -log1p(-A / b) / s
+  v + 0.5 * s^2 + .lba_lognormal_log_dPhi(z_hi - dz - s, z_hi - s, dz) - log(A)
+}
+
+.lba_lognormal_lsurv <- function(t, v, b, A, s) {
+  z_hi <- (log(b / t) - v) / s
+  dz <- -log1p(-A / b) / s
+  z_lo <- z_hi - dz
+  log_tM <- log(t) + v + 0.5 * s^2 + .lba_lognormal_log_dPhi(z_lo - s, z_hi - s, dz)
+  log_u <- log_sum_exp(
+    log(A) + stats::pnorm(z_lo, log.p = TRUE),
+    log(b) + .lba_lognormal_log_dPhi(z_lo, z_hi, dz)
+  )
+  log_diff_exp_floored(log_u, log_tM, .lba_log_floor) - log(A)
+}
+
+
+# --- Frechet drift -----------------------------------------------------------
+
+.rfrechet <- function(n, shape, scale) {
+  scale * (-log(stats::runif(n)))^(-1 / shape)
+}
+
+.lba_frechet_log_F <- function(x, shape, scale) {
+  -(x / scale)^(-shape)
+}
+
+# Frechet drift d ~ Frechet(shape v, scale s), log F(u) = -(u / s)^-v. The
+# survivor is spelled through this closed form and log1m_exp, from the upper
+# tail once F(lo) > 1/2, never through Stan's frechet_lccdf, whose
+# log1m(exp(.)) form is -Inf with an infinite partial once (s / u)^v < 5e-17
+# (u / s = 113 at shape 8).
+.lba_frechet_log_dF <- function(lo, hi, shape, scale) {
+  lF_lo <- .lba_frechet_log_F(lo, shape, scale)
+  lF_hi <- .lba_frechet_log_F(hi, shape, scale)
+  upper <- !is.na(lF_lo) & lF_lo > -log(2)
+  out <- log_diff_exp(lF_hi, lF_lo)
+  out[upper] <- log_diff_exp(log1m_exp(lF_lo[upper]), log1m_exp(lF_hi[upper]))
+  out
+}
+
+# The truncated first moment of a Frechet drift has no closed form: each
+# element is integrated adaptively over the part of (lo, hi) where the
+# integrand u f(u) is within exp(-80) of its peak (at u = scale, or the nearer
+# end point), scaled by that peak. Without the window a fast or slow response
+# concentrates the integrand in a sliver that integrate() cannot see. This is
+# the independent reference for the 16-point rule of the Stan chunk.
+#
+# The Stan chunk integrates M by 16-point Gauss-Legendre in log space.
+# Measured against this adaptive quadrature: within 1e-6 nats for
+# A / gap <= 6, 6e-5 at A / gap = 10, 8.7e-3 at 40, 0.84 nats at gap = 1e-3
+# with A = 2; the default priors put A / gap near 0.6. The survivor inherits
+# that error multiplied by (u / s)^-2v, so for slow responses (b / t well
+# below s) it is off by whole nats where its value is already below -100.
+.lba_frechet_log_M <- function(t, shape, b, A, scale) {
+  log_integrand <- function(u, shape, scale) {
+    log(shape) - shape * log(u / scale) - (u / scale)^(-shape)
+  }
+  window_edge <- function(from, to, shape, scale, floor) {
+    if (log_integrand(from, shape, scale) >= floor) return(from)
+    stats::uniroot(function(u) log_integrand(u, shape, scale) - floor, c(from, to), tol = 1e-12)$root
+  }
+  out <- rep(NA_real_, length(t))
+  ok <- !is.na(t)
+  if (!any(ok)) return(out)
+  out[ok] <- mapply(function(lo, hi, shape, scale) {
+    peak <- min(max(scale, lo), hi)
+    m <- log_integrand(peak, shape, scale)
+    lo <- window_edge(lo, peak, shape, scale, m - 80)
+    hi <- window_edge(hi, peak, shape, scale, m - 80)
+    m + log(stats::integrate(
+      function(u) exp(log_integrand(u, shape, scale) - m),
+      lower = lo, upper = hi
+    )$value)
+  }, (b[ok] - A[ok]) / t[ok], b[ok] / t[ok], shape[ok], scale[ok])
+  out
+}
+
+.lba_frechet_lpdf <- function(t, v, b, A, s) {
+  .lba_frechet_log_M(t, v, b, A, s) - log(A)
+}
+
+.lba_frechet_lsurv <- function(t, v, b, A, s) {
+  lo <- (b - A) / t
+  hi <- b / t
+  log_tM <- log(t) + .lba_frechet_log_M(t, v, b, A, s)
+  log_u <- log_sum_exp(
+    log(A) + .lba_frechet_log_F(lo, v, s),
+    log(b) + .lba_frechet_log_dF(lo, hi, v, s)
+  )
+  log_diff_exp_floored(log_u, log_tM, .lba_log_floor) - log(A)
+}
+
+
 .check_lba_args <- function(drift, gap, sp, ndt, s, distribution) {
   stopif(any(gap <= 0), "gap (threshold gap) must be positive.")
   stopif(any(sp <= 0), "sp (maximum starting point) must be positive.")
   stopif(any(ndt < 0), "ndt (non-decision time) must be non-negative.")
   stopif(any(s <= 0), "s (scale parameter) must be positive.")
+  # the normal drift is a mean and the lognormal a meanlog, both unrestricted;
+  # the gamma and Frechet drifts are shape parameters
+  if (distribution %in% c("gamma", "frechet")) {
+    stopif(any(drift <= 0),
+           "drift must be positive for distribution '{distribution}'.")
+  }
 }

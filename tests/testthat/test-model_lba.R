@@ -28,6 +28,16 @@ test_that("lba simple version has correct parameters", {
   expect_equal(model$other_vars$n_choices, 4L)
 })
 
+test_that("lba gamma distribution uses consistent drift parameter names", {
+  model <- lba(rt = "rt", response = "response", n_choices = 2,
+               distribution = "gamma")
+
+  expect_true(all(c("driftc", "drifte", "gap", "sp", "ndt", "s") %in%
+                    names(model$parameters)))
+  expect_equal(model$other_vars$distribution, "gamma")
+  expect_equal(model$links$driftc, "log")
+})
+
 test_that("lba has correct link functions for gap and sp", {
   model <- lba(rt = "rt", response = "response", n_choices = 2)
   expect_equal(model$links$gap, "log")
@@ -269,6 +279,36 @@ test_that("Stan code for normal LBA contains expected elements", {
   expect_false(grepl("Phi_approx", code))
 })
 
+test_that("Stan code for gamma LBA contains expected elements", {
+  code <- bmm:::.lba_stan_code("lba_gamma_simple", c("driftc", "drifte"), "gamma")
+  dat <- rlba(10, drift = c(2, 3), gap = 0.5, sp = 0.5, ndt = 0.2,
+              distribution = "gamma")
+  config <- configure_model(
+    lba(rt = "rt", response = "response", n_choices = 2,
+        distribution = "gamma"),
+    dat,
+    bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
+  )
+  expect_true(grepl("lba_gamma_single_lpdf", code))
+  expect_true(grepl("gamma_lcdf", code))
+  expect_false(config$formula$family$loop)
+})
+
+test_that("Stan code for lognormal LBA contains expected elements", {
+  code <- bmm:::.lba_stan_code("lba_lognormal_simple", c("driftc", "drifte"), "lognormal")
+  expect_true(grepl("lba_lognormal_single_lpdf", code))
+  expect_true(grepl("std_normal_lcdf", code))
+  expect_true(grepl("log_diff_exp", code))
+  expect_false(grepl("Phi_approx", code))
+})
+
+test_that("Stan code for frechet LBA contains expected elements", {
+  code <- bmm:::.lba_stan_code("lba_frechet_simple", c("driftc", "drifte"), "frechet")
+  expect_true(grepl("lba_frechet_single_lpdf", code))
+  expect_true(grepl("array\\[16\\] real nodes", code))
+  expect_true(grepl("log_sum_exp", code))
+})
+
 test_that("LBA generated Stan code uses vectorized custom likelihoods", {
   # unseeded, one draw in fifty (P = 0.82^20) has no error response and the custom
   # version then warns that 'wrong' is not in the data
@@ -401,6 +441,39 @@ test_that("lba normal simple version runs with mock backend (4-choice)", {
   )
 })
 
+test_that("lba gamma simple version runs with mock backend", {
+  dat <- rlba(n = 100, drift = c(2, 3), gap = 0.5, sp = 0.5, ndt = 0.2,
+              distribution = "gamma")
+  model <- lba(rt = "rt", response = "response", n_choices = 2,
+               distribution = "gamma")
+  formula <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
+  expect_silent(
+    bmm(formula, dat, model, backend = "mock", mock_fit = 1, rename = FALSE)
+  )
+})
+
+test_that("lba lognormal simple version runs with mock backend", {
+  dat <- rlba(n = 100, drift = c(0.5, 0.3), gap = 0.5, sp = 0.5, ndt = 0.2,
+              distribution = "lognormal")
+  model <- lba(rt = "rt", response = "response", n_choices = 2,
+               distribution = "lognormal")
+  formula <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
+  expect_silent(
+    bmm(formula, dat, model, backend = "mock", mock_fit = 1, rename = FALSE)
+  )
+})
+
+test_that("lba frechet simple version runs with mock backend", {
+  dat <- rlba(n = 100, drift = c(2, 3), gap = 0.5, sp = 0.5, ndt = 0.2,
+              distribution = "frechet")
+  model <- lba(rt = "rt", response = "response", n_choices = 2,
+               distribution = "frechet")
+  formula <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
+  expect_silent(
+    bmm(formula, dat, model, backend = "mock", mock_fit = 1, rename = FALSE)
+  )
+})
+
 test_that("lba custom version runs with mock backend", {
   dat <- rlba(n = 100, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2)
   dat$response <- ifelse(dat$response == 1, "correct", "wrong")
@@ -462,7 +535,8 @@ lba_fake_prep <- function(distribution, driftc, drifte, sp, rt = 0.6,
 }
 
 test_that("log_lik evaluates all draws of an observation in one call", {
-  drifts <- list(normal = c(3, 1.5))
+  drifts <- list(normal = c(3, 1.5), gamma = c(2, 3), frechet = c(2, 3),
+                 lognormal = c(0.5, 0.3))
   sp <- c(1e-12, 0.3, 0.5)
   for (dist in names(drifts)) {
     d <- drifts[[dist]]
@@ -526,6 +600,36 @@ test_that("dlba matches rtdists for normal distribution", {
   expect_equal(bmm_d, rtd_d, tolerance = 1e-10)
 })
 
+test_that("dlba matches rtdists for gamma distribution", {
+  skip_if_not_installed("rtdists")
+  withr::local_seed(42)
+  ref <- rtdists::rLBA(5, A = 0.5, b = 1, t0 = 0.3,
+                       shape_v = c(2, 3), rate_v = c(1, 1),
+                       distribution = "gamma")
+  bmm_d <- dlba(ref$rt, ref$response, drift = c(2, 3),
+                gap = 0.5, sp = 0.5, ndt = 0.3, s = 1,
+                distribution = "gamma")
+  rtd_d <- rtdists::dLBA(ref$rt, ref$response, A = 0.5, b = 1, t0 = 0.3,
+                         shape_v = c(2, 3), rate_v = c(1, 1),
+                         distribution = "gamma", silent = TRUE)
+  expect_equal(bmm_d, rtd_d, tolerance = 1e-10)
+})
+
+test_that("dlba matches rtdists for lognormal distribution", {
+  skip_if_not_installed("rtdists")
+  withr::local_seed(42)
+  ref <- rtdists::rLBA(5, A = 0.5, b = 1, t0 = 0.3,
+                       meanlog_v = c(0.5, 0.3), sdlog_v = c(1, 1),
+                       distribution = "lnorm")
+  bmm_d <- dlba(ref$rt, ref$response, drift = c(0.5, 0.3),
+                gap = 0.5, sp = 0.5, ndt = 0.3, s = 1,
+                distribution = "lognormal")
+  rtd_d <- rtdists::dLBA(ref$rt, ref$response, A = 0.5, b = 1, t0 = 0.3,
+                         meanlog_v = c(0.5, 0.3), sdlog_v = c(1, 1),
+                         distribution = "lnorm", silent = TRUE)
+  expect_equal(bmm_d, rtd_d, tolerance = 1e-10)
+})
+
 test_that(".check_lba_args catches invalid inputs", {
   expect_error(dlba(0.5, 1, drift = c(3, 1.5), gap = -1, sp = 0.3,
                     ndt = 0.2))
@@ -546,7 +650,11 @@ test_that("dlba integrates to 1 over rt and responses for every distribution", {
   gap <- 0.5; sp <- 0.3; ndt <- 0.2
   cases <- list(
     list(distribution = "normal", drift = c(3, 1.5)),
-    list(distribution = "normal", drift = c(-0.5, 2))
+    list(distribution = "normal", drift = c(-0.5, 2)),
+    list(distribution = "gamma", drift = c(2, 3)),
+    list(distribution = "lognormal", drift = c(0.5, 0.3)),
+    list(distribution = "lognormal", drift = c(-0.5, 0.3)),
+    list(distribution = "frechet", drift = c(2, 3))
   )
   for (case in cases) {
     K <- length(case$drift)
@@ -671,6 +779,48 @@ test_that("pp_simulate() draws rt and response jointly for the custom version", 
 # posterior_epred (#475 contract: the mean of what posterior_predict simulates)
 # -----------------------------------------------------------------------------
 
+# the lognormal and gamma races have a finite RT variance, so a Monte-Carlo
+# mean settles; the K = 2 normal race does not (see .lba_posterior_epred())
+test_that("posterior_epred_lba_simple() is the mean RT posterior_predict_lba_simple() simulates", {
+  withr::local_seed(475)
+  n_draws <- 40000
+  cases <- list(
+    list(dist = "lognormal", driftc = 0.8, drifte = 0.2),
+    list(dist = "gamma", driftc = 6, drifte = 4)
+  )
+  for (case in cases) {
+    one <- lba_fake_prep(case$dist, case$driftc, case$drifte, sp = 0.4)
+    many <- lba_fake_prep(case$dist, case$driftc, case$drifte, sp = rep(0.4, n_draws))
+    epred <- posterior_epred_lba_simple(one)[1, 1]
+    mc <- mean(posterior_predict_lba_simple(1, many))
+    expect_lt(abs(mc / epred - 1), 0.01, label = case$dist)
+  }
+})
+
+test_that("posterior_epred_lba_custom() is the mean RT of its race", {
+  withr::local_seed(476)
+  n_draws <- 40000
+  prep <- function(n) {
+    structure(
+      list(
+        ndraws = n, nobs = 1L,
+        dpars = list(
+          a = matrix(0.8, n, 1), b = matrix(0.3, n, 1),
+          gap = matrix(0.5, n, 1), sp = matrix(0.4, n, 1),
+          ndt = matrix(0.2, n, 1), s = matrix(1, n, 1)
+        ),
+        data = list(Y = 0.7, vint1 = 1L, vint2 = 1L, vint3 = 2L),
+        family = list(name = "lba_lognormal_custom",
+                      dpars = c("mu", "a", "b", "gap", "sp", "ndt", "s"))
+      ),
+      class = "brmsprep"
+    )
+  }
+  epred <- posterior_epred_lba_custom(prep(1))[1, 1]
+  mc <- mean(posterior_predict_lba_custom(1, prep(n_draws)))
+  expect_lt(abs(mc / epred - 1), 0.01)
+})
+
 test_that("posterior_epred_lba_simple() returns one column per observation", {
   ndraws <- 3
   nobs <- 2
@@ -727,7 +877,8 @@ test_that("both lba versions store their posterior_epred in the family", {
 # the normal race decays like 1/t^2, so its mean rests on a long tail that the
 # searched range has to reach
 test_that("the posterior_epred integral matches quadrature for every drift distribution", {
-  drifts <- list(normal = c(3, 1.5))
+  drifts <- list(normal = c(3, 1.5), gamma = c(2, 3), frechet = c(2, 3),
+                 lognormal = c(0.5, 0.3))
   for (dist in names(drifts)) {
     drift <- drifts[[dist]]
     log_surv <- function(t) {
@@ -795,6 +946,18 @@ test_that("posterior_epred_lba_custom() returns Inf and warns once for a lone ac
   # a fixed s may reach the prep as one number
   prep$dpars$s <- 1
   expect_identical(suppressWarnings(posterior_epred_lba_custom(prep)), out)
+})
+
+# a gamma race with shapes summing to at most 1.5 keeps the truncated mean
+test_that("posterior_epred_lba_custom() truncates a slow gamma race and warns once", {
+  prep <- lba_custom_epred_prep(n_left = c(1L, 1L), n_right = c(0L, 0L))
+  prep$family$name <- "lba_gamma_custom"
+  prep$dpars$left[] <- 1
+  warnings <- testthat::capture_warnings(out <- posterior_epred_lba_custom(prep))
+  expect_length(warnings, 1)
+  expect_match(warnings, "2 observation(s)", fixed = TRUE)
+  expect_match(warnings, "truncated at 1e7 s", fixed = TRUE)
+  expect_true(all(is.finite(out)))
 })
 
 # with a high mean drift the 1/t tail sits below any numerical tolerance, but
@@ -913,6 +1076,19 @@ test_that("dlba recycles a per-trial gap vector like two separate scalar calls",
   expect_equal(combined, separate)
 })
 
+test_that("dlba accepts an unrestricted lognormal meanlog and rejects a non-positive gamma shape", {
+  expect_gt(
+    dlba(0.5, 1, drift = c(-0.5, 0.3), gap = 0.5, sp = 0.5, ndt = 0.2,
+         distribution = "lognormal"),
+    0
+  )
+  expect_error(
+    dlba(0.5, 1, drift = c(-1, 2), gap = 0.5, sp = 0.5, ndt = 0.2,
+         distribution = "gamma"),
+    "positive"
+  )
+})
+
 # =============================================================================
 # DEFAULT PRIORS, LINKS AND INITIAL VALUES
 # =============================================================================
@@ -925,6 +1101,12 @@ test_that("lba ships an sd default on the link scale of each parameter", {
   pr <- default_prior(lba_formula, lba_data, lba("rt", "response", n_choices = 2))
   for (par in c("driftc", "drifte")) expect_equal(sd_default(pr, par), "exponential(1)")
   for (par in c("gap", "sp", "ndt")) expect_equal(sd_default(pr, par), "exponential(2)")
+  for (dist in c("gamma", "frechet", "lognormal")) {
+    pr <- default_prior(lba_formula, lba_data, lba("rt", "response", n_choices = 2, distribution = dist))
+    for (par in c("driftc", "drifte", "gap", "sp", "ndt")) {
+      expect_equal(sd_default(pr, par), "exponential(2)", label = paste(dist, par))
+    }
+  }
   lba_data$response <- ifelse(lba_data$response == 1, "hit", "miss")
   pr <- default_prior(
     bmf(hit ~ 1 + (1 | id), miss ~ 1 + (1 | id), gap ~ 1, sp ~ 1, ndt ~ 1), lba_data,
@@ -971,7 +1153,8 @@ test_that("initfun starts every LBA parameter inside its init range", {
                   info = paste(model$other_vars$distribution, model$version, par))
     }
   }
-  drifts <- list(normal = c(3, 1.5))
+  drifts <- list(normal = c(3, 1.5), gamma = c(2, 3), frechet = c(2, 3),
+                 lognormal = c(0.5, 0.3))
 
   for (dist in names(drifts)) {
     dat <- rlba(n = 120, drift = drifts[[dist]], gap = 0.5, sp = 0.5, ndt = 0.2,
@@ -1029,7 +1212,7 @@ test_that("lba accepts categories named like the likelihood's former locals", {
   }
   code <- .lba_stan_code("lba_normal_custom", c("b", "A", "t"), "normal")
   expect_match(code, "real lba_thr = gap[lba_i] + sp[lba_i];", fixed = TRUE)
-  expect_match(code, "lba_drift[1] = b[lba_i];", fixed = TRUE)
+  expect_match(code, "lba_normal_single_lpdf(lba_dt | b[lba_i], lba_thr, sp[lba_i], s[lba_i])", fixed = TRUE)
   expect_no_match(code, "real b =", fixed = TRUE)
 })
 
@@ -1074,7 +1257,8 @@ test_that("posterior_predict_lba_simple() keeps one start-point draw per posteri
 
 
 test_that("dlba() and plba() return 0 or NA at and below the non-decision time for every distribution", {
-  drifts <- list(normal = c(3, 1.5))
+  drifts <- list(normal = c(3, 1.5), gamma = c(2, 3), frechet = c(2, 3),
+                 lognormal = c(0.5, 0.3))
   for (dist in names(drifts)) {
     drift <- drifts[[dist]]
     args <- list(drift = drift, gap = 0.5, sp = 0.3, ndt = 0.2, distribution = dist)
@@ -1145,46 +1329,65 @@ test_that("the initial ndt of lba is drawn from 0.4 to 0.6 times the fastest res
 # simulate_data(): every row its own race
 # -----------------------------------------------------------------------------
 
-# Two parameter sets far apart, placed on random rows: a near threshold with a
-# drift that favours the correct accumulator, and a far threshold with a wide
-# start range that favours the error. ndt is the same, so a draw paired with
-# the other row's threshold or start range crosses 0.49 s, and one paired with
-# the other row's drifts picks the other accumulator
+# Two parameter sets far apart, placed on random rows: a near threshold with
+# drifts that favour the correct accumulator, and a far threshold with a wide
+# start range and drifts that favour the error. ndt is the same, so a draw
+# paired with the other row's threshold or start range crosses 0.49 s, and one
+# paired with the other row's drifts picks the other accumulator. Each
+# distribution draws its drifts in its own code, so each gets its own pair of
+# drift sets. With its scale fixed at 1, a Frechet shape sets the spread of the
+# drift rather than its location, so its rows separate less: its bounds sit
+# at least 4.5 binomial sds inside the shares rlba() gives these parameters
 test_that("simulate_data() of lba draws each row from that row's parameters", {
+  cases <- list(
+    normal = list(near = c(4, 0.5), far = c(0.5, 4), rt = 0.95, p1 = c(0.9, 0.1)),
+    gamma = list(near = c(8, 1), far = c(0.5, 3), rt = 0.95, p1 = c(0.9, 0.1)),
+    lognormal = list(near = c(2.5, -1.5), far = c(-2, 0), rt = 0.95, p1 = c(0.9, 0.15)),
+    frechet = list(near = c(0.5, 5), far = c(5, 0.5), rt = 0.6, p1 = c(0.54, 0.46))
+  )
   withr::local_seed(500)
   n <- 2000
-  near <- sample(rep(c(TRUE, FALSE), n / 2))
-  design <- data.frame(row = seq_len(n), cond = ifelse(near, "a", "b"))
-  pars <- list(driftc = ifelse(near, 4, 0.5), drifte = ifelse(near, 0.5, 4),
-               gap = ifelse(near, 0.3, 2), sp = ifelse(near, 0.2, 1), ndt = 0.2)
-  data <- simulate_data(lba("rt", "response", n_choices = 2), pars, design = design, scale = "native")
+  for (dist in names(cases)) {
+    case <- cases[[dist]]
+    near <- sample(rep(c(TRUE, FALSE), n / 2))
+    design <- data.frame(row = seq_len(n), cond = ifelse(near, "a", "b"))
+    pars <- list(driftc = ifelse(near, case$near[1], case$far[1]),
+                 drifte = ifelse(near, case$near[2], case$far[2]),
+                 gap = ifelse(near, 0.3, 2), sp = ifelse(near, 0.2, 1), ndt = 0.2)
+    data <- simulate_data(lba("rt", "response", n_choices = 2, distribution = dist), pars,
+                          design = design, scale = "native")
 
-  expect_identical(nrow(data), 2000L)
-  expect_identical(data[c("row", "cond")], design)
-  expect_gt(mean(data$rt[near] < 0.49), 0.95)
-  expect_gt(mean(data$rt[!near] > 0.49), 0.95)
-  expect_gt(mean(data$response[near] == 1), 0.9)
-  expect_lt(mean(data$response[!near] == 1), 0.1)
+    expect_identical(nrow(data), 2000L, label = dist)
+    expect_identical(data[c("row", "cond")], design, label = dist)
+    expect_gt(mean(data$rt[near] < 0.49), case$rt, label = dist)
+    expect_gt(mean(data$rt[!near] > 0.49), case$rt, label = dist)
+    expect_gt(mean(data$response[near] == 1), case$p1[1], label = dist)
+    expect_lt(mean(data$response[!near] == 1), case$p1[2], label = dist)
+  }
 })
 
 # With equal drifts every accumulator is as likely to win, so a category wins
 # with its share of the accumulators on that row: 3 of 4 on the rows drawn for
-# more left accumulators, 1 of 4 on the others
+# more left accumulators, 1 of 4 on the others. A drift of 2 is a valid mean,
+# shape and meanlog, so one value serves every distribution
 test_that("simulate_data() of lba races each row's own accumulator counts", {
   withr::local_seed(500)
   n <- 4000
-  more_left <- sample(rep(c(TRUE, FALSE), n / 2))
-  design <- data.frame(n_left = ifelse(more_left, 3L, 1L), n_right = ifelse(more_left, 1L, 3L))
   formula <- bmf(left ~ 1, right ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
-  model <- lba("rt", "choice", version = "custom", accumulators = c(left = "n_left", right = "n_right"))
-  data <- simulate_data(model, list(left = 2, right = 2, gap = 0.5, sp = 0.3, ndt = 0.2),
-                        design = design, scale = "native", formula = formula)
+  for (dist in c("normal", "gamma", "frechet", "lognormal")) {
+    more_left <- sample(rep(c(TRUE, FALSE), n / 2))
+    design <- data.frame(n_left = ifelse(more_left, 3L, 1L), n_right = ifelse(more_left, 1L, 3L))
+    model <- lba("rt", "choice", version = "custom", distribution = dist,
+                 accumulators = c(left = "n_left", right = "n_right"))
+    data <- simulate_data(model, list(left = 2, right = 2, gap = 0.5, sp = 0.3, ndt = 0.2),
+                          design = design, scale = "native", formula = formula)
 
-  expect_identical(nrow(data), 4000L)
-  expect_identical(data[c("n_left", "n_right")], design)
-  # 2000 rows each: the binomial sd of a share of 3/4 is 0.0097
-  expect_equal(mean(data$choice[more_left] == "left"), 0.75, tolerance = 0.04 / 0.75)
-  expect_equal(mean(data$choice[!more_left] == "left"), 0.25, tolerance = 0.04 / 0.25)
+    expect_identical(nrow(data), 4000L, label = dist)
+    expect_identical(data[c("n_left", "n_right")], design, label = dist)
+    # 2000 rows each: the binomial sd of a share of 3/4 is 0.0097
+    expect_equal(mean(data$choice[more_left] == "left"), 0.75, tolerance = 0.04 / 0.75, label = dist)
+    expect_equal(mean(data$choice[!more_left] == "left"), 0.25, tolerance = 0.04 / 0.25, label = dist)
+  }
 })
 
 test_that("simulate_data() of lba refuses a design row where no category has an accumulator", {

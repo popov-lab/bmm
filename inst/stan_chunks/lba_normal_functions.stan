@@ -40,8 +40,81 @@ real lba_normal_log_M(real t, real v, real b, real A, real s) {
   }
 }
 
+// the drift rate times its normal density, integrated from z_lo to z_hi
+real lba_normal_M_lin(real z_lo, real z_hi, real u_lo, real s) {
+  real sum_z = z_lo + z_hi;
+  real dz = z_hi - z_lo;
+  real dPhi = sum_z >= 0
+    ? 0.5 * (erfc(0.7071067811865476 * z_lo) - erfc(0.7071067811865476 * z_hi))
+    : 0.5 * (erfc(-0.7071067811865476 * z_hi) - erfc(-0.7071067811865476 * z_lo));
+  real dphi = sum_z >= 0
+    ? -exp(std_normal_lpdf(z_lo |)) * expm1(-0.5 * dz * sum_z)
+    : exp(std_normal_lpdf(z_hi |)) * expm1(0.5 * dz * sum_z);
+  return u_lo * dPhi + s * (dphi - z_lo * dPhi);
+}
+
+// log of that integral divided by the interval width, for a narrow interval around z_m
+real lba_normal_log_M_series(real z_m, real h, real u_m, real s, real r) {
+  real h2 = square(h);
+  real bracket;
+  if (r < 8e-3) {
+    real he2 = square(z_m) - 1;
+    real he3 = z_m * he2 - 2 * z_m;
+    real he4 = z_m * he3 - 3 * he2;
+    real he5 = z_m * he4 - 4 * he3;
+    bracket = u_m * (1 + h2 * (he2 / 6 + h2 * he4 / 120)) - s * h2 * (z_m / 3 + h2 * (he3 / 30 + h2 * he5 / 840));
+  } else {
+    real he1 = z_m;
+    real he2 = z_m * he1 - 1;
+    real he3 = z_m * he2 - 2 * he1;
+    real he4 = z_m * he3 - 3 * he2;
+    real he5 = z_m * he4 - 4 * he3;
+    real he6 = z_m * he5 - 5 * he4;
+    real he7 = z_m * he6 - 6 * he5;
+    real he8 = z_m * he7 - 7 * he6;
+    real he9 = z_m * he8 - 8 * he7;
+    real even = 1 + h2 * (he2 / 6 + h2 * (he4 / 120 + h2 * (he6 / 5040 + h2 * he8 / 362880)));
+    real odd = he1 / 3 + h2 * (he3 / 30 + h2 * (he5 / 840 + h2 * (he7 / 45360 + h2 * he9 / 3991680)));
+    bracket = u_m * even - s * h2 * odd;
+  }
+  if (bracket <= 0) return lba_log_floor();
+  return std_normal_lpdf(z_m |) + log(bracket);
+}
+
 // log density of one accumulator's finishing time t, with a normal drift rate truncated at zero
 real lba_normal_single_lpdf(real t, real v, real b, real A, real s) {
+  real delta = A / (t * s);
+  if (delta < 1e-4) return lba_normal_log_M(t, v, b, A, s) - log(A) - lba_log_Phi(v / s);
+  if (delta < 2.0 / 4001) {
+    real u_m = (b - 0.5 * A) / t;
+    real z_m = (u_m - v) / s;
+    real r = delta * (abs(z_m) + 3);
+    if (r < 0.3) {
+      return lba_normal_log_M_series(z_m, 0.5 * delta, u_m, s, r) - log(t * s) - lba_log_Phi(v / s);
+    }
+    real u_lo = (b - A) / t;
+    real M = lba_normal_M_lin((u_lo - v) / s, (b / t - v) / s, u_lo, s);
+    if (M > 1e-280) return log(M) - log(A) - lba_log_Phi(v / s);
+    return lba_normal_log_M(t, v, b, A, s) - log(A) - lba_log_Phi(v / s);
+  }
+  real u_lo = (b - A) / t;
+  real z_lo = (u_lo - v) / s;
+  real z_hi = (b / t - v) / s;
+  if (delta < 0.1) {
+    real w = 2000 * delta - 1;
+    if (z_lo > w || z_hi < -w) {
+      real u_m = (b - 0.5 * A) / t;
+      real z_m = (u_m - v) / s;
+      real r = delta * (abs(z_m) + 3);
+      if (r < 0.3) {
+        return lba_normal_log_M_series(z_m, 0.5 * delta, u_m, s, r) - log(t * s) - lba_log_Phi(v / s);
+      }
+    }
+  }
+  if (delta >= 1e-4) {
+    real M = lba_normal_M_lin(z_lo, z_hi, u_lo, s);
+    if (M > 1e-280) return log(M) - log(A) - lba_log_Phi(v / s);
+  }
   return lba_normal_log_M(t, v, b, A, s) - log(A) - lba_log_Phi(v / s);
 }
 
@@ -50,16 +123,25 @@ real lba_normal_single_lccdf(real t, real v, real b, real A, real s) {
   real z_lo = ((b - A) / t - v) / s;
   real z_hi = (b / t - v) / s;
   real delta = A / (t * s);
-  real log_denom = lba_log_Phi(v / s);
   real num;
-  if (delta < 1e-4) {
-    real z_m = 0.5 * (z_lo + z_hi);
-    real corr = square(delta) / 24 * z_m * exp(std_normal_lpdf(z_m |));
-    num = (v >= 0 ? Phi(z_m) + expm1(log_denom) : exp(log_denom) - Phi(-z_m)) - corr;
-  } else if (v >= 0) {
-    num = (lba_normal_g(z_hi) - lba_normal_g(z_lo)) / delta + expm1(log_denom);
-  } else {
-    num = exp(log_denom) - (lba_normal_h(z_hi) - lba_normal_h(z_lo)) / delta;
+  if (v >= 0) {
+    real q = 0.5 * erfc(0.7071067811865476 * v / s);
+    if (delta < 1e-4) {
+      real z_m = 0.5 * (z_lo + z_hi);
+      num = Phi(z_m) - q - square(delta) / 24 * z_m * exp(std_normal_lpdf(z_m |));
+    } else {
+      num = (lba_normal_g(z_hi) - lba_normal_g(z_lo)) / delta - q;
+    }
+    return lba_log_clip(num) - log1m(q);
   }
-  return lba_log_clip(num) - log_denom;
+  {
+    real log_pos = lba_log_Phi(v / s);
+    if (delta < 1e-4) {
+      real z_m = 0.5 * (z_lo + z_hi);
+      num = exp(log_pos) - Phi(-z_m) - square(delta) / 24 * z_m * exp(std_normal_lpdf(z_m |));
+    } else {
+      num = exp(log_pos) - (lba_normal_h(z_hi) - lba_normal_h(z_lo)) / delta;
+    }
+    return lba_log_clip(num) - log_pos;
+  }
 }
