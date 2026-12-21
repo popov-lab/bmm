@@ -98,6 +98,10 @@ test_that("without an intercept, interactions after the first one take the effec
   expect_equal(prior_for(pr, "ndt", "b"), "normal(-1.5,0.5)")
   expect_equal(pr$prior[pr$dpar == "ndt" & pr$class == "b" & pr$coef != ""], rep("", 4))
 
+  # brms still reads the deprecated lowercase spelling, and warns about it
+  pr <- suppressWarnings(default_prior(bmf(drift ~ 1, bound ~ 1, ndt ~ 0 + intercept:group + group:cue), data, model))
+  expect_equal(prior_for(pr, "ndt", "b"), "normal(-1.5,0.5)")
+
   # sum coding renames the cue coefficients and halves what they measure, but
   # they stay differences between the cells of group:domain
   for (contrasts in list(c("contr.treatment", "contr.poly"), c("contr.sum", "contr.poly"))) {
