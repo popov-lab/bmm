@@ -43,7 +43,7 @@
       )
       mod <<- cmdstanr::cmdstan_model(
         cmdstanr::write_stan_file(prog, dir = tempdir()),
-        compile = TRUE, quiet = TRUE
+        quiet = TRUE
       )
     }
     mod
@@ -176,7 +176,7 @@ test_that("Stan normal LBA lpdf drift gradient matches finite differences", {
   )
   mod <- cmdstanr::cmdstan_model(
     cmdstanr::write_stan_file(prog, dir = tempdir()),
-    compile = TRUE, quiet = TRUE
+    quiet = TRUE
   )
 
   pts <- data.frame(
