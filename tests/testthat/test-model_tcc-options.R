@@ -250,6 +250,24 @@ test_that("rtcc() with options draws each row at its own d", {
   expect_lt(mean(hit[d == 0.01]), 0.4)
 })
 
+test_that("rtcc() with options keeps the frequencies of dtcc() and each row's d when no d recurs", {
+  withr::local_seed(569)
+  f <- opt_similarity(360)
+  x <- c(0, 30, -30, 90, 180) * pi / 180
+  n <- 20000
+  jitter <- (seq_len(n) - 1) * 1e-10
+  # dtcc() at d = 1.5 over these options under normal noise (#566, 2026-12-01)
+  p <- c(0.5940986, 0.1279502, 0.1279502, 0.0760617, 0.0739393)
+  draws <- rtcc(n, d = 1.5 + jitter, similarity = f, options = x)
+  expect_true(all(round(draws * 180 / pi) %in% round(x * 180 / pi)))
+  observed <- table(factor(round(draws * 180 / pi), levels = round(x * 180 / pi)))
+  expect_gt(stats::chisq.test(observed, p = p, rescale.p = TRUE)$p.value, 0.001)
+  d <- rep(c(0.01, 20), n / 2) + jitter
+  hit <- rtcc(n, d = d, similarity = f, options = c(0, 90, 180, -90) * pi / 180) == 0
+  expect_gt(mean(hit[d > 10]), 0.99)
+  expect_lt(mean(hit[d < 10]), 0.4)
+})
+
 test_that("dtcc() and rtcc() check the options as dsdm() does", {
   f <- opt_similarity(360)
   expect_error(dtcc(0, 1, f, options = c(0, NA, pi)), "missing or empty")
@@ -501,6 +519,33 @@ test_that("posterior_predict_tcc_options() and pp_simulate() draw from each row'
   # row 3 offers 0, 90, 180, -90: the target is drawn about as often as dtcc() says
   p <- dtcc(0, 1.5, opt_similarity(360), options = c(0, 90, 180, -90) * pi / 180)
   expect_equal(mean(posterior_predict_tcc_options(3, prep) == 0), p, tolerance = 0.05)
+})
+
+test_that("posterior_predict_tcc_options() draws each posterior draw at its own d", {
+  # in a posterior every draw has its own d; a row is simulated, and a row
+  # with the same draws and options again reads the table built for it, which
+  # costs a quadrature per draw (0.3 s for two tables here)
+  skip_on_cran()
+  withr::local_seed(570)
+  model <- opt_model()
+  sdata <- brms::standata(opt_mock_fit(model, formula = bmf(d ~ 1)))
+  ndraws <- 4000
+  jitter <- (seq_len(ndraws) - 1) * 1e-10
+  far <- rep(c(0.01, 20), ndraws / 2) + jitter
+  far_prep <- epred_prep(list(d = matrix(far, ndraws, sdata$N)), sdata)
+  # row 3 offers 0, 90, 180 and -90; dtcc() at d = 1.5 (#566, 2026-12-01)
+  p <- c(0.6988144, 0.1012764, 0.0986329, 0.1012764)
+  near <- epred_prep(list(d = matrix(1.5 + jitter, ndraws, sdata$N)), sdata)
+  for (call in c("simulated", "table")) {
+    hit <- posterior_predict_tcc_options(3, far_prep) == 0
+    expect_gt(mean(hit[far > 10]), 0.99, label = call)
+    expect_lt(mean(hit[far < 10]), 0.4, label = call)
+  }
+  for (call in c("simulated", "table")) {
+    observed <- table(factor(posterior_predict_tcc_options(3, near), levels = c(0, 90, 180, -90)))
+    expect_gt(stats::chisq.test(observed, p = p, rescale.p = TRUE)$p.value, 0.001, label = call)
+  }
+  expect_true(all(pp_simulate(model, near)$error[, 3] %in% c(0, 90, 180, -90)))
 })
 
 ############################################################################# !
