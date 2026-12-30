@@ -82,8 +82,9 @@ Files:
   reference mean and its SD within 0.7 to 1.4 times the reference SD. After an
   intended change to a model's likelihood, priors or case, regenerate that
   model's entry (`Rscript tests/local/make-references.R sdm`) or all of them
-  (`Rscript tests/local/make-references.R`); a new model needs a case in
-  `helper-reference-fits.R` and an entry.
+  (`Rscript tests/local/make-references.R`). A new model needs a case in
+  `helper-reference-fits.R` and an entry: `test-references.R` fails, naming
+  the model, when a model in `model_names()` lacks either.
 
 A test that only compiles a Stan program (parity or gradient checks) belongs in
 `tests/testthat` behind `skip_unless_stan_tests()`, registered under rule R1
