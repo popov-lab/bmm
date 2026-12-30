@@ -3,13 +3,14 @@ local_machine <- function(build_tools = TRUE,
                           cmdstan = "2.40.0",
                           cmdstan_toolchain = NULL,
                           rstan = list(version = "2.32.7", error = NULL),
-                          brms = "2.23.0",
+                          stanli = list(version = "0.46.0", error = NULL),
+                          brms = "2.24.0",
                           smoke = function(backend) list(error = NULL, seconds = 42),
                           os = "macos",
                           env = parent.frame()) {
   local_mocked_bindings(
     probe_build_tools = function() build_tools,
-    probe_package = function(pkg) switch(pkg, cmdstanr = cmdstanr, rstan = rstan),
+    probe_package = function(pkg) switch(pkg, cmdstanr = cmdstanr, rstan = rstan, stanli = stanli),
     probe_brms_version = function() brms,
     probe_cmdstan_version = function() cmdstan,
     probe_cmdstan_toolchain = function() cmdstan_toolchain,
@@ -52,12 +53,25 @@ test_that("the smoke test runs on the backend bmm() will use and reports its dur
   expect_match(row_of(report, "Backend")$detail, "rstan")
 })
 
+test_that("the smoke test reports whole seconds for a compiled model and no zero for stanli", {
+  detail_after <- function(seconds, backend) {
+    local_machine(smoke = function(backend) list(error = NULL, seconds = seconds))
+    row_of(suppressMessages(bmm_setup(backend = backend)), "Smoke test")$detail
+  }
+
+  for (backend in c("cmdstanr", "rstan")) {
+    expect_equal(detail_after(9.6, backend), "compiled and sampled a mixture2p model in 10 s")
+    expect_equal(detail_after(123.4, backend), "compiled and sampled a mixture2p model in 123 s")
+  }
+  expect_equal(detail_after(0.352, "stanli"), "sampled a mixture2p model in 0.35 s")
+})
+
 test_that("the smoke test announces how long it takes before it starts", {
   local_machine()
   expect_message(bmm_setup(backend = "cmdstanr"), "small test model")
 })
 
-test_that("a missing C++ toolchain fails both backends and offers no switch", {
+test_that("a missing C++ toolchain fails cmdstanr and rstan and offers no switch", {
   local_machine(build_tools = FALSE, smoke = smoke_must_not_run)
 
   for (backend in c("cmdstanr", "rstan")) {
@@ -68,6 +82,86 @@ test_that("a missing C++ toolchain fails both backends and offers no switch", {
     expect_no_match(row_of(report, "Backend")$fix, "brms.backend", fixed = TRUE)
     expect_equal(row_of(report, "Smoke test")$status, "skip")
   }
+})
+
+test_that("a missing C++ toolchain names stanli as an experimental way to fit without one", {
+  local_machine(build_tools = FALSE, cmdstan_toolchain = "no make", smoke = smoke_must_not_run)
+
+  for (backend in c("cmdstanr", "rstan")) {
+    report <- bmm_setup(backend = backend)
+    fix <- row_of(report, "C++ toolchain")$fix
+    expect_match(fix, "experimental stanli backend", fixed = TRUE)
+    expect_match(fix, 'repos = c("https://seantalts.r-universe.dev", getOption("repos"))', fixed = TRUE)
+    expect_match(fix, 'bmm_setup(backend = "stanli")', fixed = TRUE)
+    expect_length(grep("stanli", report$fix), 1)
+    expect_equal(attr(report, "backend"), backend)
+  }
+})
+
+test_that("the stanli backend passes without a toolchain, cmdstanr or CmdStan", {
+  used <- NULL
+  local_machine(
+    build_tools = FALSE, cmdstanr = not_installed, cmdstan = NULL,
+    smoke = function(backend) {
+      used <<- backend
+      list(error = NULL, seconds = 2)
+    }
+  )
+  expect_message(report <- bmm_setup(backend = "stanli"), "^Sampling .+ with stanli\\. This takes about 2 s ")
+
+  expect_equal(report$check, c("stanli", "brms", "rstan", "Backend", "Smoke test"))
+  expect_equal(unique(report$status), "pass")
+  expect_true(all(is.na(report$fix)))
+  expect_equal(used, "stanli")
+  out <- capture.output(print(report, color = FALSE))
+  expect_equal(utils::tail(out, 2), c(
+    "bmm can fit models with stanli on this machine.",
+    'Use it with bmm(..., backend = "stanli") or options(brms.backend = "stanli").'
+  ))
+})
+
+test_that("stanli is checked when the brms.backend option names it", {
+  withr::local_options(brms.backend = "stanli")
+  local_machine(smoke = smoke_must_not_run)
+  report <- bmm_setup(smoke_test = FALSE)
+
+  expect_equal(
+    row_of(report, "Backend")$detail,
+    "bmm() will use stanli (set by options(brms.backend))"
+  )
+  # a bare bmm_setup() checks another backend once the option is gone
+  out <- paste(capture.output(print(report, color = FALSE)), collapse = " ")
+  expect_match(out, 'run bmm_setup(backend = "stanli") to sample a test model too', fixed = TRUE)
+})
+
+test_that("a missing stanli, a brms before 2.24.0 and a broken rstan each fail the stanli backend", {
+  broken <- list(version = NULL, error = "package or namespace load failed for 'rstan'")
+  cases <- list(
+    list(check = "stanli", fix = "https://seantalts.r-universe.dev", machine = list(stanli = not_installed)),
+    list(check = "brms", fix = 'install.packages("brms")', machine = list(brms = "2.23.0")),
+    list(check = "rstan", fix = "StanHeaders", machine = list(rstan = broken))
+  )
+  for (case in cases) {
+    do.call(local_machine, c(case$machine, list(smoke = smoke_must_not_run, env = environment())))
+    report <- bmm_setup(backend = "stanli")
+    expect_equal(report$check[report$status == "fail"], c(case$check, "Backend"), info = case$check)
+    expect_match(row_of(report, case$check)$fix, case$fix, fixed = TRUE)
+    expect_equal(row_of(report, "Smoke test")$status, "skip", info = case$check)
+    out <- paste(capture.output(print(report, color = FALSE)), collapse = " ")
+    expect_match(out, '2 checks failed.+ run bmm_setup\\(backend = "stanli"\\) again')
+  }
+})
+
+test_that("a failing smoke test on stanli points to a newer stanli, not to a compiler", {
+  too_old <- "Please install package 'stanli' version 0.25.0 or higher."
+  local_machine(smoke = function(backend) list(error = too_old, seconds = 1))
+  smoke <- row_of(suppressMessages(bmm_setup(backend = "stanli")), "Smoke test")
+
+  expect_equal(smoke$status, "fail")
+  expect_equal(smoke$detail, too_old)
+  expect_match(smoke$fix, "https://seantalts.r-universe.dev", fixed = TRUE)
+  expect_match(smoke$fix, "https://github.com/popov-lab/bmm/issues", fixed = TRUE)
+  expect_no_match(smoke$fix, "Makevars", fixed = TRUE)
 })
 
 test_that("without pkgbuild the toolchain check is skipped, not failed", {
@@ -161,7 +255,7 @@ test_that("print() shows the brms warning with its fix and says bmm still fits",
   expect_match(out[length(out)], "The warning above does not stop bmm() from fitting models.", fixed = TRUE)
 })
 
-test_that("a broken rstan fails both backends, because brms needs it after every fit", {
+test_that("a broken rstan fails cmdstanr and rstan alike, because brms needs it after every fit", {
   broken <- list(version = NULL, error = "package or namespace load failed for 'rstan'")
   local_machine(rstan = broken, smoke = smoke_must_not_run)
 
@@ -261,7 +355,7 @@ test_that("probe_package() reports a package that is not installed", {
 test_that("bmm_setup() validates its arguments", {
   expect_error(bmm_setup(smoke_test = "yes"), "smoke_test")
   expect_error(bmm_setup(smoke_test = NA), "smoke_test")
-  expect_error(bmm_setup(backend = "stan"), "should be one of")
+  expect_error(bmm_setup(backend = "jags"), "should be one of")
 })
 
 test_that("the toolchain fix names the right tools for each operating system", {
@@ -276,7 +370,7 @@ test_that("the toolchain fix names the right tools for each operating system", {
   expect_match(linux$toolchain, "build-essential", fixed = TRUE)
   expect_equal(length(unique(c(windows$toolchain, macos$toolchain, linux$toolchain))), 3)
 
-  for (fix in c("cmdstanr", "cmdstan", "rstan")) {
+  for (fix in c("cmdstanr", "cmdstan", "stanli", "rstan")) {
     expect_equal(windows[[fix]], macos[[fix]])
     expect_equal(macos[[fix]], linux[[fix]])
   }

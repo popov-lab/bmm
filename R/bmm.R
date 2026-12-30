@@ -31,9 +31,15 @@
 #'   "rstan" you can also set open_progress = FALSE to prevent opening
 #'   additional progress bars.
 #' @param backend Character. The backend to use for fitting the model. Can be
-#'  "rstan" or "cmdstanr". If NULL (the default), "cmdstanr" will be used if
-#'  the cmdstanr package is installed, otherwise "rstan" will be used. You can
-#'  set the default backend using global `options(brms.backend = "rstan"/"cmdstanr")`
+#'  "rstan", "cmdstanr" or "stanli". If NULL (the default), "cmdstanr" will be
+#'  used if the cmdstanr package is installed, otherwise "rstan" will be used.
+#'  You can set the default backend using global
+#'  `options(brms.backend = "rstan"/"cmdstanr")`.
+#'  "stanli" is experimental: it fits without a C++ toolchain and is used only
+#'  when you ask for it, so the default does not change. It needs brms 2.24.0
+#'  or later and the stanli package, which is not on CRAN:
+#'  `install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))`.
+#'  Run `bmm_setup(backend = "stanli")` to check it.
 #' @param file Either `NULL` or a character string. If a string, the fitted
 #'   model object is saved via [saveRDS] in a file named after the string. The
 #'   .rds extension is added automatically. If the file already exists, `bmm`
@@ -70,8 +76,8 @@
 #'   interactive prompt differently than last time forces a refit.
 #' @param ... Further arguments passed to [brms::brm()] or Stan. See the
 #'   description of [brms::brm()] for more details. Unless `control` names a
-#'   `step_size` (`stepsize` for the rstan backend), bmm adds the starting step
-#'   size set in [bmm_options()] to it; the other entries of `control` are kept.
+#'   `step_size` (or `stepsize`), bmm adds the starting step size set in
+#'   [bmm_options()] to it; the other entries of `control` are kept.
 #'   `stanvars` are added to the ones the model sets up, so pass only your own;
 #'   the fit keeps them for [update()].
 #'

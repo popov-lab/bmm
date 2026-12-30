@@ -142,6 +142,42 @@ test_that("bmm() starts the step-size search at the package default unless the u
   expect_null(mock()$stan_args$control)
 })
 
+test_that("bmm() gives the stanli backend its step size under the name brms reads there", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_options(bmm.step_size = 0.02)
+  real_brm <- brms::brm
+  received <- new.env()
+  # brms refuses the backend where stanli is not installed, so the stand-in
+  # records what it was given and builds a mock fit
+  local_mocked_bindings(
+    brm = function(..., backend, control = NULL) {
+      received$backend <- backend
+      received$control <- control
+      real_brm(..., backend = "mock", mock_fit = 1)
+    },
+    .package = "brms"
+  )
+  control_for <- function(...) {
+    bmm(bmf(kappa ~ 1, thetat ~ 1), data.frame(y = c(-0.5, 0, 0.5)), mixture2p("y"),
+      backend = "stanli", rename = FALSE, ...
+    )
+    received$control
+  }
+
+  expect_equal(control_for(), list(stepsize = 0.02))
+  expect_equal(received$backend, "stanli")
+  expect_equal(
+    control_for(control = list(adapt_delta = 0.95)),
+    list(adapt_delta = 0.95, stepsize = 0.02)
+  )
+  expect_equal(control_for(control = list(step_size = 0.5)), list(stepsize = 0.5))
+  expect_equal(control_for(control = list(stepsize = 0.5)), list(stepsize = 0.5))
+  expect_null(control_for(algorithm = "meanfield"))
+
+  withr::local_options(bmm.step_size = FALSE)
+  expect_null(control_for())
+})
+
 test_that("bmm() builds the default prior and the inits from the data2 brm() gets", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   dat <- small_data()

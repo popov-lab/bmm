@@ -59,9 +59,12 @@ Files:
   restrictions, the probit link, a random intercept, a non-linear parameter
   formula, a single tree, an EQN import), `test-mpt-likelihood.R` (the
   `log_lik()`, `lp__` and `posterior_epred()` of an `mpt()` fit with an
-  impossible category against `dmpt()` at the same draws) and
+  impossible category against `dmpt()` at the same draws),
   `test-ppp-fits.R` (`ppp()` on well-specified, misspecified and
-  impossible-category `mpt()` fits). `test-golden-stancode.R` fits nothing:
+  impossible-category `mpt()` fits) and `test-stanli-fits.R` (the step size and
+  control of `bmm()` and `update()` on the experimental stanli backend; it and
+  the stanli case of `test-add_chains-fits.R` skip where stanli is not
+  installed). `test-golden-stancode.R` fits nothing:
   it fails when `golden_brms` in `tests/testthat/test-model_mpt-stancode.R`
   differs from the installed brms, since the golden Stan code snapshots skip
   there and would otherwise go unchecked after a brms release. Keep each fit

@@ -1,13 +1,20 @@
 #' @title Check whether this machine can fit bmm models
 #' @description Fitting a model with [bmm()] needs a C++ toolchain (a compiler
 #'   and `make`) and a Stan backend, the software that turns the model into a
-#'   program and samples from it. There are two backends: the R package
+#'   program and samples from it. The two standard backends are the R package
 #'   `cmdstanr`, which runs CmdStan, a separate program installed with
 #'   `cmdstanr::install_cmdstan()`; and the R package `rstan`. `rstan` must
-#'   load with either backend, because `brms` uses it to store every fit.
+#'   load with every backend, because `brms` uses it to store every fit.
 #'   `bmm_setup()` checks each of these, prints whether it passed, and gives
 #'   one fix for every check that failed. It does not install or change
 #'   anything.
+#'
+#'   A third backend, the R package `stanli`, is experimental. It fits without
+#'   a C++ toolchain and needs `brms` 2.24.0 or later. It is not on CRAN;
+#'   install it with
+#'   `install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))`.
+#'   `bmm_setup(backend = "stanli")` checks only what this backend needs:
+#'   `stanli`, `brms` and `rstan`.
 #'
 #'   Two checks concern the toolchain. "C++ toolchain" lets R compile a small
 #'   test file; "CmdStan toolchain" is `cmdstanr`'s own check, which only looks
@@ -23,16 +30,17 @@
 #'   two-parameter mixture model ([mixture2p()]) through [bmm()], on the
 #'   backend [bmm()] will use. This is the only check that shows the whole
 #'   chain works. On an Apple Silicon Mac it takes about 10 seconds with
-#'   `cmdstanr` and 45 seconds with `rstan`, and it is skipped when a check it
-#'   needs has failed. Once every check passes, rerun the [bmm()] call that
-#'   failed.
+#'   `cmdstanr`, 45 seconds with `rstan` and 2 seconds with `stanli`, and it
+#'   is skipped when a check it needs has failed. Once every check passes,
+#'   rerun the [bmm()] call that failed.
 #'
 #' @param smoke_test Logical. Compile and sample a small test model? Defaults
 #'   to `TRUE`.
-#' @param backend The backend to check, `"cmdstanr"` or `"rstan"`. The default
-#'   checks the backend [bmm()] would choose: the `brms.backend` option if it
-#'   is set, otherwise `cmdstanr` whenever the `cmdstanr` package is
-#'   installed, even when CmdStan is not, and `rstan` otherwise.
+#' @param backend The backend to check, `"cmdstanr"`, `"rstan"` or the
+#'   experimental `"stanli"`. The default checks the backend [bmm()] would
+#'   choose: the `brms.backend` option if it is set, otherwise `cmdstanr`
+#'   whenever the `cmdstanr` package is installed, even when CmdStan is not,
+#'   and `rstan` otherwise. `stanli` is never chosen by default.
 #'
 #' @return A data frame of class `bmm_setup` with one row per check and the
 #'   columns `check`, `status` (`"pass"`, `"warn"`, `"fail"` or `"skip"`),
@@ -52,19 +60,34 @@ bmm_setup <- function(smoke_test = TRUE, backend = getOption("brms.backend", NUL
   from_option <- missing(backend) && !is.null(backend)
   stopif(!isTRUE(smoke_test) && !isFALSE(smoke_test), "'smoke_test' must be TRUE or FALSE.")
   if (!is.null(backend)) {
-    backend <- match.arg(backend, c("cmdstanr", "rstan"))
+    backend <- match.arg(backend, names(backend_requirements))
   }
   chosen <- configure_options(list(backend = backend))$backend %||% "rstan"
   os <- probe_os()
   fixes <- setup_fixes(os, getRversion())
 
-  report <- rbind(
-    toolchain_check(fixes),
-    cmdstanr_checks(chosen, fixes),
-    rstan_check(fixes)
-  )
+  report <- if (chosen == "stanli") {
+    brms <- probe_brms_version()
+    # a toolchain or CmdStan failure would send a user who needs neither to fix
+    # it. brms states the stanli version it needs itself, in the smoke test
+    rbind(
+      package_check("stanli", fixes),
+      if (package_version(brms) >= "2.24.0") {
+        setup_row("brms", "pass", brms)
+      } else {
+        setup_row("brms", "fail", glue("{brms} is older than 2.24.0, which stanli needs"), 'install.packages("brms")')
+      },
+      package_check("rstan", fixes)
+    )
+  } else {
+    rbind(
+      toolchain_check(fixes),
+      cmdstanr_checks(chosen, fixes),
+      package_check("rstan", fixes)
+    )
+  }
   report <- rbind(report, backend_check(report, chosen, backend_reason(backend, chosen, from_option)))
-  smoke <- smoke_check(report, chosen, smoke_test)
+  smoke <- smoke_check(report, chosen, smoke_test, fixes)
 
   structure(
     rbind(report, smoke),
@@ -88,7 +111,13 @@ toolchain_check <- function(fixes) {
   if (found) {
     return(setup_row("C++ toolchain", "pass", "R compiled a small test file"))
   }
-  setup_row("C++ toolchain", "fail", "R could not compile a small test file", fixes$toolchain)
+  setup_row(
+    "C++ toolchain", "fail", "R could not compile a small test file",
+    glue(
+      "{fixes$toolchain}. To fit without a toolchain, you can try the experimental stanli backend: \\
+      {fixes$stanli}, then bmm_setup(backend = \"stanli\")"
+    )
+  )
 }
 
 cmdstanr_checks <- function(chosen, fixes) {
@@ -145,22 +174,23 @@ brms_check <- function(cmdstanr_version) {
   )
 }
 
-rstan_check <- function(fixes) {
-  rstan <- probe_package("rstan")
-  if (is.null(rstan$error)) {
-    return(setup_row("rstan", "pass", rstan$version))
+package_check <- function(pkg, fixes) {
+  found <- probe_package(pkg)
+  if (is.null(found$error)) {
+    return(setup_row(pkg, "pass", found$version))
   }
-  setup_row("rstan", "fail", rstan$error, fixes$rstan)
+  setup_row(pkg, "fail", found$error, fixes[[pkg]])
 }
 
 # brms turns the draws of every fit into a stanfit with rstan, also under
-# cmdstanr, so a broken rstan fails both backends after sampling. cmdstanr's
-# own toolchain check only looks for make and clang++ on the PATH, which the
-# macOS stubs satisfy without the command line tools; pkgbuild's test compile
-# is the check that notices
+# cmdstanr and stanli, so a broken rstan fails every backend after sampling.
+# cmdstanr's own toolchain check only looks for make and clang++ on the PATH,
+# which the macOS stubs satisfy without the command line tools; pkgbuild's test
+# compile is the check that notices
 backend_requirements <- list(
   cmdstanr = c("C++ toolchain", "cmdstanr", "CmdStan", "CmdStan toolchain", "rstan"),
-  rstan = c("C++ toolchain", "rstan")
+  rstan = c("C++ toolchain", "rstan"),
+  stanli = c("stanli", "brms", "rstan")
 )
 
 backend_works <- function(report, backend) {
@@ -190,30 +220,44 @@ backend_check <- function(report, chosen, reason) {
   setup_row("Backend", "fail", detail, fix)
 }
 
-# measured on an M-series Mac with CmdStan 2.40 and rstan 2.32
-smoke_seconds <- c(cmdstanr = 10, rstan = 45)
+# measured on an M-series Mac with CmdStan 2.40, rstan 2.32 and stanli 0.46
+smoke_seconds <- c(cmdstanr = 10, rstan = 45, stanli = 2)
 
-smoke_check <- function(report, chosen, smoke_test) {
+smoke_check <- function(report, chosen, smoke_test, fixes) {
   if (!smoke_test) {
     return(setup_row("Smoke test", "skip", "not run (smoke_test = FALSE)"))
   }
   if (!backend_works(report, chosen)) {
     return(setup_row("Smoke test", "skip", glue("not run: {chosen} does not work yet")))
   }
+  # stanli interprets the model, so a compiler has no part in a failure there
+  compiles <- chosen != "stanli"
   message2(
-    "Compiling and sampling a small test model with {chosen}. This takes about \\
+    "{if (compiles) 'Compiling and sampling' else 'Sampling'} a small test model with {chosen}. This takes about \\
     {smoke_seconds[[chosen]]} s on an Apple Silicon Mac, longer on slower machines."
   )
   smoke <- probe_smoke_test(chosen)
   if (is.null(smoke$error)) {
-    return(setup_row("Smoke test", "pass", glue("compiled and sampled a mixture2p model in {round(smoke$seconds)} s")))
+    # a warm session samples the model on stanli in under half a second, which
+    # whole seconds would report as 0
+    return(setup_row("Smoke test", "pass", if (compiles) {
+      glue("compiled and sampled a mixture2p model in {round(smoke$seconds)} s")
+    } else {
+      glue("sampled a mixture2p model in {signif(smoke$seconds, 2)} s")
+    }))
   }
   structure(
     setup_row(
       "Smoke test", "fail", strsplit(smoke$error, "\n", fixed = TRUE)[[1]][1],
-      glue("look for a compiler set in ~/.R/Makevars or in the CXX or CXX17 environment \\
-      variables; if there is none, please report this at \\
-      https://github.com/popov-lab/bmm/issues, with the output of bmm_setup()")
+      if (compiles) {
+        glue("look for a compiler set in ~/.R/Makevars or in the CXX or CXX17 environment \\
+        variables; if there is none, please report this at \\
+        https://github.com/popov-lab/bmm/issues, with the output of bmm_setup()")
+      } else {
+        glue("install the newest stanli with {fixes$stanli}; if that does not help, please report \\
+        this at https://github.com/popov-lab/bmm/issues, with the output of \\
+        bmm_setup(backend = \"stanli\")")
+      }
     ),
     output = smoke$output
   )
@@ -231,6 +275,7 @@ setup_fixes <- function(os, r_version) {
     ),
     cmdstanr = 'install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))',
     cmdstan = "cmdstanr::install_cmdstan()",
+    stanli = 'install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))',
     rstan = 'remove.packages(c("rstan", "StanHeaders")), then in a fresh R session install.packages("rstan")'
   )
 }
@@ -348,20 +393,26 @@ setup_verdict <- function(x) {
   n_fail <- sum(x$status == "fail")
   backend <- attr(x, "backend")
   if (isTRUE(any(x$status[x$check == "Smoke test"] == "pass"))) {
-    other <- setdiff(names(backend_requirements), backend)
     return(c(
       glue("bmm can fit models with {backend} on this machine."),
-      if (n_fail > 0) glue("The failures above matter only for the {other} backend."),
+      # bmm() never chooses stanli by itself
+      if (backend == "stanli") 'Use it with bmm(..., backend = "stanli") or options(brms.backend = "stanli").',
+      # only a report on rstan has rows its backend does not need: cmdstanr's
+      if (n_fail > 0) "The failures above matter only for the cmdstanr backend.",
       if (any(x$status == "warn")) "The warning above does not stop bmm() from fitting models."
     ))
   }
+  # bmm_setup() alone never checks stanli unless the option asks for it
+  rerun <- if (backend == "stanli") 'bmm_setup(backend = "stanli")' else "bmm_setup()"
   if (n_fail == 0) {
-    return("No check failed; run bmm_setup() to compile and sample a test model too.")
+    return(glue(
+      "No check failed; run {rerun} to {if (backend == 'stanli') '' else 'compile and '}sample a test model too."
+    ))
   }
   if (n_fail == 1) {
-    return("1 check failed. Fix it, restart R, and run bmm_setup() again.")
+    return(glue("1 check failed. Fix it, restart R, and run {rerun} again."))
   }
-  glue("{n_fail} checks failed. Fix them from the top, restart R, and run bmm_setup() again.")
+  glue("{n_fail} checks failed. Fix them from the top, restart R, and run {rerun} again.")
 }
 
 # texts of failures that bmm_setup() can diagnose; each one was provoked on a
