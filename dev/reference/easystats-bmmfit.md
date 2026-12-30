@@ -42,6 +42,9 @@ get_data(
 )
 
 # S3 method for class 'bmmfit'
+get_modelmatrix(x, ...)
+
+# S3 method for class 'bmmfit'
 find_parameters(
   x,
   effects = "all",
@@ -143,6 +146,10 @@ Each method reshapes what the fit already stores:
   [`sdt_cdp()`](https://venpopov.com/bmm/dev/reference/sdt_cdp.md). The
   model frame stored in the fit is always the source; `source` is
   ignored.
+
+- `get_modelmatrix()` returns the design matrix of the `conditional`
+  formula: one row per row of `get_data()`, with a column for the
+  intercept and the columns of all population-level predictors.
 
 - `find_parameters()` returns the names of the posterior draws in one
   element per model parameter (`<parameter>` for the population-level

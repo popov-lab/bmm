@@ -56,6 +56,7 @@ Main functions for model fitting
   [`find_predictors(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)
   [`find_response(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)
   [`get_data(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)
+  [`get_modelmatrix(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)
   [`find_parameters(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)
   [`get_priors(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)
   [`model_info(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-bmmfit.md)

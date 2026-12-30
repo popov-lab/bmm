@@ -103,6 +103,9 @@ the estimates of a model parameter on its native scale.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'bmmfit'</span></span>
+<span><span class="fu">get_modelmatrix</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'bmmfit'</span></span>
 <span><span class="fu">find_parameters</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  effects <span class="op">=</span> <span class="st">"all"</span>,</span>
@@ -198,6 +201,9 @@ response columns you named, such as the <code>rating</code> column of
 <code><a href="sdt_rating.html">sdt_rating()</a></code> or the <code>judgment</code> and <code>confidence</code> columns of
 <code><a href="sdt_cdp.html">sdt_cdp()</a></code>. The model frame stored in the fit is always the
 source; <code>source</code> is ignored.</p></li>
+<li><p><code>get_modelmatrix()</code> returns the design matrix of the <code>conditional</code>
+formula: one row per row of <code>get_data()</code>, with a column for the
+intercept and the columns of all population-level predictors.</p></li>
 <li><p><code>find_parameters()</code> returns the names of the posterior draws in one
 element per model parameter (<code>&lt;parameter&gt;</code> for the population-level
 coefficients, <code>&lt;parameter&gt;_random</code> for the group-level ones), without
