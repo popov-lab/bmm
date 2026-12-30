@@ -270,6 +270,7 @@ update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
   # algorithm_choices() and backend_choices(), which it does not export
   dots$backend <- match.arg(dots$backend %||% object$backend %||% "rstan",
                             c("rstan", "cmdstanr", "stanli", "mock"))
+  stop_unsupported_backend(model, dots$backend)
   dots$algorithm <- match.arg(
     dots$algorithm %||% object$algorithm %||% "sampling",
     c("sampling", "meanfield", "fullrank", "pathfinder", "laplace", "fixed_param")
