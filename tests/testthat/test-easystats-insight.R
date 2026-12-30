@@ -166,6 +166,16 @@ for (case_name in names(draw_free_cases())) {
     expect_identical(length(insight::find_formula(fit)$conditional), 3L)
     expect_no_error(insight::model_info(fit))
     expect_no_error(insight::get_response(fit))
+    # parameters and report read this matrix; expected are the intercept, one
+    # column per numeric predictor and one per level after the first of any
+    # other predictor
+    predictors <- insight::get_data(fit)[insight::find_predictors(fit, flatten = TRUE)]
+    expect_identical(
+      dim(insight::get_modelmatrix(fit)),
+      c(nrow(predictors), 1L + sum(vapply(predictors, function(v) {
+        if (is.numeric(v)) 1L else nlevels(factor(v)) - 1L
+      }, integer(1))))
+    )
   })
 }
 
