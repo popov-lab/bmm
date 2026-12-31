@@ -68,8 +68,8 @@
 * `parametrization` of `dsdm()`, `psdm()`, `qsdm()` and `rsdm()` is deprecated and will be removed in bmm 1.6.0 at the earliest. Replace `parametrization = "sqrtexp"` with `scaling = "density"`, or drop it, as it is the default. For `parametrization = "bessel"`, convert `c` with `c_bessel2sqrtexp(c, kappa)` (#558).
 * The forms deprecated in bmm 0.5.0 (`fit_model()`, `IMMfull()`, `IMMabc()`, `IMMbsc()`, `sdmSimple()`, the `setsize` argument of `mixture3p()` and `imm()`, and the `parallel` argument of `bmm()`) will be removed in bmm 1.6.0. They keep working in every 1.5.x release; their warning now names that release, and a call that uses two of them gets one warning. Use `bmm()`, `imm()`, `imm(version = "abc")`, `imm(version = "bsc")`, `sdm()`, `set_size` and `cores` instead.
 <!-- [1.6.0] removals scheduled by ADR 0008, filled by the pull request that lands each: -->
-<!-- [1.6.0] `supported_models()` and `parameters()` removed; use `bmm_models()` and `parameter_info()` -->
-<!-- [1.6.0] `fit_model()`, `IMMfull()`, `IMMabc()`, `IMMbsc()`, `sdmSimple()`, `setsize =`, `parallel =` removed -->
+* [1.6.0] `supported_models()` and `parameters()`, deprecated in bmm 1.4, are removed. Use `bmm_models()` and `parameter_info()` instead. A script that still uses the old names stops, unless an attached package has a function of that name: with **insight** or **parameters** attached, `supported_models()` lists the model classes insight supports, and with **parameters** attached, `parameters(fit)` summarises the posterior (#474, #481, #675).
+* [1.6.0] The forms deprecated in bmm 0.5.0 are removed. Replace `fit_model()` with `bmm()`, `IMMfull()` with `imm()`, `IMMbsc()` with `imm(version = "bsc")`, `IMMabc()` with `imm(version = "abc")`, `sdmSimple()` with `sdm()`, and the argument `setsize` of `mixture3p()` and `imm()` with `set_size`. `bmm()` and `update()` stop when given `parallel`: use `cores = parallel::detectCores()` for `parallel = TRUE`, and drop `parallel = FALSE`. Fits saved with the old forms still work, also with `update()` (#675).
 <!-- [1.6.0] an argument a model constructor does not use is an error, not a warning (#552) -->
 <!-- [1.6.0] the `log` default of five density functions changes (#553) -->
 
@@ -92,7 +92,7 @@
 <!-- [1.6.0] contract changes (ADR 0005 announcement rule), filled by the pull request that lands each: -->
 <!-- [1.6.0] `bmm_contract_version()` = 1.0 pinned; `register_bmm_model()` (#442) -->
 <!-- [1.6.0] the `log` default of `dm3()`, `dmpt()`, `dddm()`, `dcswald()`, `dezdm()` becomes FALSE (#553) -->
-<!-- [1.6.0] `supported_models()` and `parameters()` removed (#474, #481) -->
+* [1.6.0] `supported_models()` and `parameters()` are removed. A package that builds on bmm calls `bmm_models()` and `parameter_info()` instead, or reads `model_spec()` (#474, #481, #675).
 
 ### Other changes
 * **mixture3p** and **imm** with constant precision (the default) take less time than with the brms mixture families of bmm 1.4: on `oberauer_lin_2017` without set size 1, each sampling step is 1.26 times as fast. **mixture2p** takes more time: each sampling step takes 1.84 times as long. Values of the likelihood are unchanged (#434).

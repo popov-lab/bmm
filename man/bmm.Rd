@@ -2,7 +2,6 @@
 % Please edit documentation in R/bmm.R
 \name{bmm}
 \alias{bmm}
-\alias{fit_model}
 \title{Fit Bayesian Measurement Models}
 \usage{
 bmm(
@@ -16,17 +15,6 @@ bmm(
   file = NULL,
   file_compress = TRUE,
   file_refit = getOption("bmm.file_refit", FALSE),
-  ...
-)
-
-fit_model(
-  formula,
-  data,
-  model,
-  prior = NULL,
-  sort_data = getOption("bmm.sort_data", "check"),
-  silent = getOption("bmm.silent", 1),
-  backend = getOption("brms.backend", NULL),
   ...
 )
 }
@@ -172,8 +160,6 @@ brms, see \href{https://venpopov.com/bmm/articles/bmm_extract_info.html}{the onl
 
 \section{Miscellaneous}{
 Type \code{help(package=bmm)} for a full list of available help topics.
-
-\strong{fit_model()} is a deprecated alias for \strong{bmm()}.
 }
 
 \examples{
@@ -204,4 +190,3 @@ https://doi.org/10.3758/s13428-025-02643-0
 \seealso{
 \code{\link[=bmm_models]{bmm_models()}}, \code{\link[brms:brm]{brms::brm()}}, \link[=default_prior.bmmformula]{default_prior()}, \code{\link[=bmmformula]{bmmformula()}}, \link[=stancode.bmmformula]{stancode()}, \link[=standata.bmmformula]{standata()}
 }
-\keyword{deprecated}

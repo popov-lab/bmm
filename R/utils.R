@@ -58,13 +58,6 @@ softmaxinv <- function(p, lambda = 1, ref_position = length(p), ref_value = 0) {
 #' @noRd
 #' @return A list of options to pass to brm()
 configure_options <- function(opts, env = parent.frame()) {
-  if (isTRUE(opts$parallel)) {
-    # for backward compatibility - we depricated the parallel argument
-    cores <- parallel::detectCores()
-    chains <- opts$chains %||% 4
-  } else {
-    cores <- opts$cores %||% getOption("mc.cores", 1)
-  }
   if (not_in_list("silent", opts)) {
     opts$silent <- getOption("bmm.silent", 1)
   }
@@ -73,7 +66,7 @@ configure_options <- function(opts, env = parent.frame()) {
   }
   withr::local_options(
     list(
-      mc.cores = cores,
+      mc.cores = opts$cores %||% getOption("mc.cores", 1),
       bmm.silent = opts$silent,
       bmm.sort_data = opts$sort_data %||% getOption("bmm.sort_data", "check")
     ),
@@ -81,7 +74,7 @@ configure_options <- function(opts, env = parent.frame()) {
   )
 
   # return only options that can be passed to brms/rstan/cmdstanr
-  exclude_args <- c("parallel", "sort_data", "cores")
+  exclude_args <- c("sort_data", "cores")
   opts[not_in(names(opts), exclude_args)]
 }
 
@@ -639,10 +632,9 @@ get_variables <- function(x, all_variables, regex = FALSE) {
 #'   If FALSE, the data will not be sorted, but sampling will be slower. If
 #'   "check" (the default), `bmm()` will check if the data is sorted, and
 #'   ask you via a console prompt if it should be sorted. **Default: "check"**
-#' @param parallel logical. If TRUE, chains will be run in parallel. If FALSE,
-#'   chains will be run sequentially. You can also set these value for each
-#'   model separately via the argument `parallel` in `bmm()`. **Default:
-#'   FALSE**
+#' @param parallel logical. Has no effect: no function in bmm reads this
+#'   option. To run the chains of one model in parallel, use the argument
+#'   `cores` of `bmm()` or `options(mc.cores = )`. **Default: FALSE**
 #' @param default_priors logical. If TRUE (default), the default bmm priors will
 #'   be used. If FALSE, only the basic `brms` priors will be used. **Default:
 #'   TRUE**
@@ -881,9 +873,9 @@ strip_attributes <- function(x, protect = c("names", "row.names", "class"),
   x
 }
 
-# One warning for the old forms a call of bmm() can meet, fit_model() among
-# them, as CONTRIBUTING.md asks one warning per user call
-deprecated_args <- function(..., fit_model = FALSE) {
+# bmm() and update() hand their `...` to brm(), where a removed argument would
+# only fail in the sampler, late and without naming the replacement
+deprecated_args <- function(...) {
   dots <- list(...)
   stopif(
     "model_type" %in% names(dots),
@@ -892,12 +884,10 @@ deprecated_args <- function(..., fit_model = FALSE) {
          - or install the old version of the package with:
            devtools::install_github("popov-lab/bmm@v0.0.1")'
   )
-  parallel <- "parallel" %in% names(dots)
-  old <- c(fit_model, parallel)
-  warn_deprecated(
-    c("fit_model()", "parallel")[old], c("bmm()", "cores")[old],
-    since = "0.5.0", removed_in = "1.6.0",
-    details = if (parallel) "`parallel = TRUE` is `cores = parallel::detectCores()`."
+  stopif(
+    "parallel" %in% names(dots),
+    "The `parallel` argument was removed in bmm 1.6.0. Use `cores` instead: \\
+    `parallel = TRUE` is `cores = parallel::detectCores()`, and `parallel = FALSE` is the default."
   )
 }
 

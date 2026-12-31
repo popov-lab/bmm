@@ -394,7 +394,7 @@ test_that("update() keeps the fit's control on the same backend and algorithm on
 
 # brms reuses the compiled model, and with it the old fit's stan_args, only on a
 # real backend, so the mocks stand in for one: compile_model() fails the test if
-# update() recompiles, and fit_model() records the control the sampler gets
+# update() recompiles, and fit_model() records the control and cores the sampler gets
 local_reused_model_fit <- function(..., env = parent.frame()) {
   stub <- methods::new("stanfit", sim = list(
     iter = 10L, warmup = 5L, chains = 1L, thin = 1L,
@@ -409,6 +409,7 @@ local_reused_model_fit <- function(..., env = parent.frame()) {
     compile_model = function(...) stop("update() recompiled the model"),
     fit_model = function(...) {
       sampled$control <- list(...)$control
+      sampled$cores <- list(...)$cores
       stub
     },
     .package = "brms", .env = env
@@ -431,6 +432,33 @@ test_that("a chained update() without recompiling keeps the previous update's ad
   up2 <- update_reused(up1)
   expect_equal(run$sampled$control$adapt_delta, 0.95)
   expect_equal(up2$stan_args$control, list(adapt_delta = 0.95, step_size = 0.01))
+})
+
+# bmm() took `parallel` up to 1.5 and stored it on the fit
+test_that("update() of a fit saved with parallel = TRUE still samples on all cores", {
+  skip_on_cran()
+  skip_if_not_installed("rstan")
+  run <- local_reused_model_fit()
+  run$fit$bmm$configure_opts$parallel <- TRUE
+  n_cores <- parallel::detectCores()
+  # another number than the one expected, so that falling back on it shows
+  withr::local_options(mc.cores = n_cores + 1L)
+  update_reused(run$fit)
+  expect_equal(run$sampled$cores, n_cores)
+})
+
+test_that("update() stops on the removed argument parallel and names cores", {
+  skip_on_cran()
+  skip_if_not_installed("rstan")
+  run <- local_reused_model_fit()
+  for (parallel in c(TRUE, FALSE)) {
+    expect_error(
+      update_reused(run$fit, parallel = parallel),
+      "`parallel` argument was removed in bmm 1.6.0. Use `cores` instead", fixed = TRUE
+    )
+  }
+  # the stop comes before the sampler runs
+  expect_null(run$sampled$cores)
 })
 
 test_that("a chained update() without recompiling keeps the previous update's step size", {

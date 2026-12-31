@@ -122,15 +122,14 @@ check_model.bmmodel <- function(model, data = NULL, formula = NULL) {
 # `...` drops whatever matches none of its formals. `known` are the internal's
 # formals the constructor leaves to `...`; R matches them there by unique
 # prefix among those no exact name took, so `link =` reaches `links` and is not
-# reported. `deprecated` names are read with %in%, so only exactly. Unnamed
-# extras are reported because they land in whichever internal formal is next
-# by position.
-.check_constructor_dots <- function(dots, known = character(), deprecated = character()) {
+# reported. Unnamed extras are reported because they land in whichever internal
+# formal is next by position.
+.check_constructor_dots <- function(dots, known = character()) {
   dot_names <- names(dots) %||% rep("", length(dots))
   named <- nzchar(dot_names)
   free <- setdiff(known, dot_names)
   prefix <- pmatch(dot_names, free, duplicates.ok = TRUE)
-  unknown <- unique(dot_names[named & !dot_names %in% c(deprecated, known) & is.na(prefix)])
+  unknown <- unique(dot_names[named & !dot_names %in% known & is.na(prefix)])
   if (length(unknown) == 0 && all(named)) {
     return(invisible())
   }
@@ -914,32 +913,6 @@ model_names <- function() {
   sub("^\\.model_", "", lsp("bmm", pattern = "^\\.model_"))
 }
 
-#' Deprecated: use `bmm_models()`
-#'
-#' @description `supported_models()` is deprecated as of bmm 1.4.0 and will be
-#'   removed in bmm 1.6.0. It shares its name with `insight::supported_models()`,
-#'   which the **parameters** package re-exports, so whichever package is
-#'   attached last decides what `supported_models()` returns. Replace both
-#'   `supported_models()` and `supported_models(print_call = FALSE)` with
-#'   [bmm_models()]; wrap it in `as.character()` if you need a plain
-#'   character vector.
-#'
-#' @param print_call Logical. If `TRUE` (default), returns the output of
-#'   [bmm_models()], which prints the models grouped by task. If `FALSE`,
-#'   returns the model names as a plain character vector.
-#' @return The output of [bmm_models()], or the model names as a plain
-#'   character vector if `print_call = FALSE`. Before bmm 1.4.0 the default
-#'   returned the printed list as one string; use
-#'   `capture.output(print(bmm_models()))` for the printed list as text,
-#'   one line per element.
-#' @keywords internal
-#' @export
-supported_models <- function(print_call = TRUE) {
-  warn_deprecated("supported_models()", "bmm_models()", since = "1.4.0", removed_in = "1.6.0")
-  if (print_call) bmm_models() else model_names()
-}
-
-
 #' @title Generate a markdown list of the measurement models available in `bmm`
 #' @description Used internally to populate the README and the "Get started"
 #'   article. Models are grouped as in [bmm_models()], and every model
@@ -1041,17 +1014,6 @@ model_docs.bmmodel <- function(model, components = "all") {
 }
 
 
-
-# The old forms of a mixture3p() or imm() call: the IMM*() wrappers and the
-# `setsize` argument, both deprecated in bmm 0.5.0. One warning names all of
-# them, as CONTRIBUTING.md asks one warning per user call
-.warn_old_circmix_forms <- function(dots, constructor = NULL, replacement = NULL) {
-  setsize <- "setsize" %in% names(dots)
-  warn_deprecated(
-    c(constructor, if (setsize) "setsize"), c(replacement, if (setsize) "set_size"),
-    since = "0.5.0", removed_in = "1.6.0"
-  )
-}
 
 # left to check_data(), a fractional set_size surfaced as a wrong count of
 # nt_features columns (#722); whole up to rounding error and returned rounded,

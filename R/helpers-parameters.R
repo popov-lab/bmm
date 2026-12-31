@@ -351,26 +351,6 @@ parameter_info.bmmfit <- function(x, ...) {
 }
 
 
-#' Deprecated: use `parameter_info()`
-#'
-#' @description `parameters()` is deprecated as of bmm 1.4.0 and will be
-#'   removed in bmm 1.6.0. It shares its name with `parameters::parameters()`,
-#'   so whichever of the two packages is attached last decides what
-#'   `parameters()` returns. Use [parameter_info()] instead; it takes the same
-#'   arguments and returns the same table.
-#'
-#' @inheritParams parameter_info
-#' @param ... Passed on to [parameter_info()], e.g. `formula` for a custom M3
-#'   model.
-#' @return The output of [parameter_info()].
-#' @keywords internal
-#' @export
-parameters <- function(x, ...) {
-  warn_deprecated("parameters()", "parameter_info()", since = "1.4.0", removed_in = "1.6.0")
-  parameter_info(x, ...)
-}
-
-
 #' @export
 print.bmm_parameters <- function(x, max_desc_width = 50, ...) {
   model_name <- attr(x, "model_name")

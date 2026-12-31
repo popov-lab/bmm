@@ -66,6 +66,7 @@
 #'
 update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
                           file = NULL, file_compress = TRUE, ...) {
+  deprecated_args(...)
   dots <- list(...)
   save_file <- check_rds_file(file)
   save_compress <- file_compress

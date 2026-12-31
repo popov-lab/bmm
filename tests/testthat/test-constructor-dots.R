@@ -11,16 +11,12 @@ constructor_calls <- function() {
     ddm = quote(ddm("rt", "resp")),
     ezdm = quote(ezdm("m", "v", "u", "n")),
     imm = quote(imm("y", "nt", "d", 2)),
-    IMMfull = quote(IMMfull("y", "nt", "d", 2)),
-    IMMbsc = quote(IMMbsc("y", "nt", "d", 2)),
-    IMMabc = quote(IMMabc("y", "nt", 2)),
     m3 = quote(m3(c("a", "b"), c(1, 2), version = "ss")),
     mixture2p = quote(mixture2p("y")),
     mixture3p = quote(mixture3p("y", nt_features = "x", set_size = 2)),
     mpt = bquote(mpt(.(tree))),
     psychometric_function = quote(psychometric_function("y", "x")),
     sdm = quote(sdm("y")),
-    sdmSimple = quote(sdmSimple("y")),
     sdt_cdp = quote(sdt_cdp(stimulus = "s", n_new = 2, n_old = 2)),
     sdt_mafc = quote(sdt_mafc("k", "n", m = 3)),
     sdt_ranking = quote(sdt_ranking(c("a", "b", "c"), m = 3)),
@@ -65,10 +61,8 @@ test_that("all unused arguments are named in one warning", {
 test_that("the names a constructor passes on to its model still work", {
   calls <- constructor_calls()
   passed_on <- list(
-    imm = "links", IMMfull = "links", IMMbsc = "links",
-    IMMabc = c("links", "nt_distances"), m3 = c("links", "default_priors"),
-    mixture2p = "links", mixture3p = "links", mpt = "default_priors",
-    sdm = "links", sdmSimple = "links"
+    imm = "links", m3 = c("links", "default_priors"), mixture2p = "links",
+    mixture3p = "links", mpt = "default_priors", sdm = "links"
   )
   for (name in names(passed_on)) {
     for (arg in passed_on[[name]]) {
@@ -90,33 +84,14 @@ test_that("a prefix is matched only to an argument no exact name already took", 
   expect_length(warnings_of(quote(m3(c("a", "b"), c(1, 2), "softmax", "ss", l = list(a = "log")))), 0)
 })
 
-test_that("setsize keeps its deprecation warning and nothing more", {
-  setsize_warning <- paste(
-    "`setsize` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest.",
-    "Use `set_size` instead."
-  )
-  # an IMM*() call with setsize meets two old forms and gets one warning for both
-  deprecated_function <- function(name, replacement) {
-    paste0(
-      "`", name, "()` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest. ",
-      "Use `", replacement, "` instead.\n", setsize_warning
-    )
-  }
+test_that("the removed setsize is pointed to set_size", {
   expect_identical(
-    warnings_of(quote(mixture3p("y", nt_features = "x", setsize = 2))), setsize_warning
-  )
-  expect_identical(warnings_of(quote(imm("y", "nt", "d", setsize = 2))), setsize_warning)
-  expect_identical(
-    warnings_of(quote(IMMfull("y", "nt", "d", setsize = 2))),
-    deprecated_function("IMMfull", "imm()")
+    warnings_before_error(quote(mixture3p("y", nt_features = "x", setsize = 2))),
+    unused_message("mixture3p", "setsize", " Did you mean `set_size`?")
   )
   expect_identical(
-    warnings_of(quote(IMMbsc("y", "nt", "d", setsize = 2))),
-    deprecated_function("IMMbsc", 'imm(version = "bsc")')
-  )
-  expect_identical(
-    warnings_of(quote(IMMabc("y", "nt", setsize = 2))),
-    deprecated_function("IMMabc", 'imm(version = "abc")')
+    warnings_before_error(quote(imm("y", "nt", "d", setsize = 2))),
+    unused_message("imm", "setsize", " Did you mean `set_size`?")
   )
 })
 
