@@ -73,7 +73,7 @@
 * [1.6.0] `supported_models()` and `parameters()`, deprecated in bmm 1.4, are removed. Use `bmm_models()` and `parameter_info()` instead. A script that still uses the old names stops, unless an attached package has a function of that name: with **insight** or **parameters** attached, `supported_models()` lists the model classes insight supports, and with **parameters** attached, `parameters(fit)` summarises the posterior (#474, #481, #675).
 * [1.6.0] The forms deprecated in bmm 0.5.0 are removed. Replace `fit_model()` with `bmm()`, `IMMfull()` with `imm()`, `IMMbsc()` with `imm(version = "bsc")`, `IMMabc()` with `imm(version = "abc")`, `sdmSimple()` with `sdm()`, and the argument `setsize` of `mixture3p()` and `imm()` with `set_size`. `bmm()` and `update()` stop when given `parallel`: use `cores = parallel::detectCores()` for `parallel = TRUE`, and drop `parallel = FALSE`. Fits saved with the old forms still work, also with `update()` (#675).
 * [1.6.0] Model constructors such as `sdm()` and `mpt()` now stop when a call gives them an argument they do not use, such as a misspelt `lnks =`, or an extra argument by position. In bmm 1.4.2 they only warned. The message names the argument and, for a misspelling, the one you probably meant. Remove the argument or correct its name. A model you built with a misspelt argument did not use it, so refit that model if the argument mattered (#552).
-<!-- [1.6.0] the `log` default of five density functions changes (#553) -->
+* [1.6.0] `dm3()`, `dmpt()`, `dddm()`, `dcswald()` and `dezdm()`: a call without `log` now returns the density. Up to bmm 1.5 it returned the log density. The default of `log` is now `FALSE`, as in base R and the other density functions of bmm. Such a call gives no warning, so check scripts that sum or compare its values, and write `log = TRUE` to keep the log density. Calls that pass `log`, and fits with `bmm()`, give what they gave before (#553).
 
 ### Changes to default priors
 <!-- From 1.5.0 every change to a default prior is listed here (ADR 0008 § D4); defaults do not change inside a minor line. -->
@@ -95,6 +95,8 @@
 <!-- [1.6.0] `bmm_contract_version()` = 1.0 pinned; `register_bmm_model()` (#442) -->
 <!-- [1.6.0] the `log` default of `dm3()`, `dmpt()`, `dddm()`, `dcswald()`, `dezdm()` becomes FALSE (#553) -->
 * [1.6.0] `supported_models()` and `parameters()` are removed. A package that builds on bmm calls `bmm_models()` and `parameter_info()` instead, or reads `model_spec()` (#474, #481, #675).
+* [1.6.0] The density that `model_spec()$functions` names for `m3()`, `mpt()`, `ddm()`, `cswald()` and `ezdm()` returns the density when `log` is not passed, as for every other model. In bmm 1.5 these five returned the log density. A package that calls the named function should pass `log`, which gives the same result in every version (#553).
+<!-- [1.6.0] `supported_models()` and `parameters()` removed (#474, #481) -->
 
 ### Other changes
 * **mixture3p** and **imm** with constant precision (the default) take less time than with the brms mixture families of bmm 1.4: on `oberauer_lin_2017` without set size 1, each sampling step is 1.26 times as fast. **mixture2p** takes more time: each sampling step takes 1.84 times as long. Values of the likelihood are unchanged (#434).
