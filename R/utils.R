@@ -90,15 +90,17 @@ configure_options <- function(opts, env = parent.frame()) {
 # saturate the correlation transform and overflow exp(kappa), printing the
 # exceptions users read as failures. Starting lower removes those steps without
 # changing where adaptation ends. cmdstanr spells the argument step_size, rstan
-# stepsize; a user value under either spelling wins and is renamed to the
-# backend's. Only the sampler has a step size, and brms hands cmdstanr's
-# variational(), pathfinder() and laplace() the whole control list, which they
-# reject when it names an argument they lack
+# stepsize; brms reads rstan's spelling for stanli too, although stanli's own
+# argument is step_size, and drops any other key with a warning. A user value
+# under either spelling wins and is renamed to the backend's. Only the sampler
+# has a step size, and brms hands cmdstanr's variational(), pathfinder() and
+# laplace() the whole control list, which they reject when it names an argument
+# they lack
 configure_control <- function(control, backend, algorithm = "sampling") {
   if (!identical(algorithm, "sampling")) {
     return(control)
   }
-  key <- if (identical(backend, "rstan")) "stepsize" else "step_size"
+  key <- if (backend %in% c("rstan", "stanli")) "stepsize" else "step_size"
   is_user_step <- names(control) %in% c("step_size", "stepsize")
   if (any(is_user_step)) {
     names(control)[is_user_step] <- key
@@ -109,6 +111,23 @@ configure_control <- function(control, backend, algorithm = "sampling") {
     return(control)
   }
   c(control, stats::setNames(list(step_size), key))
+}
+
+# in the order of brms's internal backend_choices(), whose first entry brms uses
+# for backend = NULL
+brms_backends <- c("rstan", "cmdstanr", "stanli", "mock")
+
+# stanli 0.46.0 stops with an index error in the likelihood of the simple cswald;
+# remove this once https://github.com/seantalts/stanli/issues/1010 is fixed.
+# Callers pass the full name of the backend
+stop_unsupported_backend <- function(model, backend) {
+  stopif(
+    inherits(model, "cswald_simple") && backend == "stanli",
+    "cswald(version = \"simple\") cannot be fitted with the stanli backend: stanli \\
+    cannot evaluate the likelihood of this model yet \\
+    (https://github.com/seantalts/stanli/issues/1010). Use backend = \"cmdstanr\" or \\
+    backend = \"rstan\" instead."
+  )
 }
 
 # The arguments of brm() besides formula, data and prior that shape the model
@@ -661,8 +680,8 @@ get_variables <- function(x, all_variables, regex = FALSE) {
 #'  FALSE**
 #' @param step_size numeric or `FALSE`. The step size at which `bmm()` and
 #'  `update()` start Stan's step-size search, passed as
-#'  `control = list(step_size = )` (`stepsize` for the rstan backend). Stan's
-#'  own starting value of 1 is far above the step sizes the hierarchical
+#'  `control = list(step_size = )` (`stepsize` for the rstan and stanli
+#'  backends). Stan's own starting value of 1 is far above the step sizes the hierarchical
 #'  models in bmm adapt to, and the oversized trial steps of the search print
 #'  `lkj_corr_cholesky_lpdf` and `von_mises_lpdf` exceptions at the start of
 #'  warmup. The adapted step size and the posterior do not depend on the

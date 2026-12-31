@@ -445,6 +445,28 @@ test_that("a chained update() without recompiling keeps the previous update's st
   expect_equal(up2$stan_args$control, list(step_size = 0.05))
 })
 
+test_that("update() of a stanli fit keeps its control with one step size, as brms names it there", {
+  skip_on_cran()
+  skip_if_not_installed("rstan")
+  skip_if_not_installed("brms", "2.24.0")
+  run <- local_reused_model_fit(control = list(adapt_delta = 0.9))
+  fit <- run$fit
+  fit$backend <- "stanli"
+  # as bmm() stored it while brms ignored step_size there and started from 1
+  fit$stan_args$control <- list(adapt_delta = 0.9, step_size = 0.01)
+  attr(fit$fit@sim$samples[[1]], "args")$control <- list(adapt_delta = 0.9, stepsize = 1)
+
+  up <- update_reused(fit, iter = 20)
+  expect_equal(run$sampled$control, list(adapt_delta = 0.9, stepsize = 0.01))
+  expect_equal(up$stan_args$control, list(adapt_delta = 0.9, stepsize = 0.01))
+  expect_equal(up$backend, "stanli")
+
+  for (control in list(list(step_size = 0.05), list(stepsize = 0.05))) {
+    update_reused(up, control = control)
+    expect_equal(run$sampled$control, list(adapt_delta = 0.9, stepsize = 0.05))
+  }
+})
+
 test_that("a chained update() after a switch of algorithm hands the sampler no stale control", {
   # cmdstanr passes every control key to the method it runs, and $variational()
   # rejects the sampler's step size
