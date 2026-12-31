@@ -152,18 +152,15 @@ check_model.bmmodel <- function(model, data = NULL, formula = NULL) {
   }, character(1))
   n_unnamed <- sum(!named)
   msg <- c(
-    glue("`{unknown}` is not an argument of {constructor} and is ignored.{suggestions}"),
+    glue("`{unknown}` is not an argument of {constructor}.{suggestions}"),
     if (n_unnamed > 0) glue(
       "{if (is_named_head) constructor else 'This model constructor'} takes further ",
       "arguments by name only; it was given ",
       "{n_unnamed} unnamed argument{if (n_unnamed > 1) 's' else ''}."
     ),
-    paste0(
-      if (is_named_head) paste0("See ?", help_topic, " for its arguments. "),
-      "From bmm 1.6.0 on this is an error."
-    )
+    if (is_named_head) paste0("See ?", help_topic, " for its arguments.")
   )
-  warning2("{paste(msg, collapse = '\n')}")
+  stop2("{paste(msg, collapse = '\n')}")
 }
 
 # check if the user has provided a regular expression for any model variables and

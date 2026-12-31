@@ -70,7 +70,7 @@
 <!-- [1.6.0] removals scheduled by ADR 0008, filled by the pull request that lands each: -->
 * [1.6.0] `supported_models()` and `parameters()`, deprecated in bmm 1.4, are removed. Use `bmm_models()` and `parameter_info()` instead. A script that still uses the old names stops, unless an attached package has a function of that name: with **insight** or **parameters** attached, `supported_models()` lists the model classes insight supports, and with **parameters** attached, `parameters(fit)` summarises the posterior (#474, #481, #675).
 * [1.6.0] The forms deprecated in bmm 0.5.0 are removed. Replace `fit_model()` with `bmm()`, `IMMfull()` with `imm()`, `IMMbsc()` with `imm(version = "bsc")`, `IMMabc()` with `imm(version = "abc")`, `sdmSimple()` with `sdm()`, and the argument `setsize` of `mixture3p()` and `imm()` with `set_size`. `bmm()` and `update()` stop when given `parallel`: use `cores = parallel::detectCores()` for `parallel = TRUE`, and drop `parallel = FALSE`. Fits saved with the old forms still work, also with `update()` (#675).
-<!-- [1.6.0] an argument a model constructor does not use is an error, not a warning (#552) -->
+* [1.6.0] Model constructors such as `sdm()` and `mpt()` now stop when a call gives them an argument they do not use, such as a misspelt `lnks =`, or an extra argument by position. In bmm 1.4.2 they only warned. The message names the argument and, for a misspelling, the one you probably meant. Remove the argument or correct its name. A model you built with a misspelt argument did not use it, so refit that model if the argument mattered (#552).
 <!-- [1.6.0] the `log` default of five density functions changes (#553) -->
 
 ### Changes to default priors
