@@ -1,6 +1,9 @@
 # insight reads a bmm fit through the bmmfit methods of R/easystats-insight.R,
 # and parameters, bayestestR and modelbased read it through insight. The
 # fixture tests run on every stored fit of the model-cases registry.
+# insight stops on a fit with group-level terms without reformulas, and
+# marginaleffects on any brms fit without collapse. Each only suggests the
+# package it needs, so a test that reaches one of them is gated on it.
 
 fixture_fits <- function() {
   lapply(model_test_cases("fixture"), function(case) load_fixture_fit(case$file))
@@ -21,6 +24,7 @@ technical_parameters <- function(fit) {
 
 test_that("find_formula() gives one formula per model parameter and the user's predictors", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   for (fit in fixture_fits()) {
     f <- insight::find_formula(fit)
     label <- fit_label(fit)
@@ -56,6 +60,7 @@ test_that("find_response() names the response columns of the data", {
 
 test_that("find_formula() names the predictors on the sdm and m3 fixtures", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   sdm_fit <- load_fixture_fit("bmmfit_example1.rds")
   expect_identical(insight::find_predictors(sdm_fit, flatten = TRUE), "set_size")
   expect_identical(names(insight::find_formula(sdm_fit)), c("conditional", "mu", "c", "kappa"))
@@ -68,6 +73,7 @@ test_that("find_formula() names the predictors on the sdm and m3 fixtures", {
 
 test_that("find_predictors() returns the user's variables for every effects and component", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   expected <- list(
     "bmmfit_m3_ppcheck.rds" = list(fixed = "cond", random = "ID", all = c("cond", "ID")),
     "bmmfit_mpt_ppcheck.rds" = list(fixed = NULL, random = "id", all = "id")
@@ -89,6 +95,7 @@ test_that("find_predictors() returns the user's variables for every effects and 
 test_that("find_formula() keeps the group-level terms of a parameter apart", {
   skip_on_cran()
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   case <- model_test_cases("sd_default")$sdm
   fit <- suppressWarnings(suppressMessages(
     bmm(case$formula, case$data, case$model, backend = "mock", mock_fit = 1, rename = FALSE)
@@ -155,6 +162,7 @@ for (case_name in names(draw_free_cases())) {
   test_that(paste0("the methods that need no draws read the model (", case_name, ")"), {
     skip_on_cran()
     skip_if_not_installed("insight")
+    skip_if_not_installed("reformulas")
     case <- draw_free_cases()[[case_name]]
     fit <- suppressWarnings(suppressMessages(
       bmm(case$formula, case$data, case$model, backend = "mock", mock_fit = 1, rename = FALSE)
@@ -182,6 +190,7 @@ for (case_name in names(draw_free_cases())) {
 test_that("find_random() reads nested and interaction grouping terms as brms does", {
   skip_on_cran()
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fits <- mock_formula_cases()
   expect_identical(insight::find_random(fits$nested_groups), list(c_random = c("ID", "ID:session")))
   expect_identical(insight::find_random(fits$nested_groups, split_nested = TRUE, flatten = TRUE),
@@ -193,6 +202,7 @@ test_that("find_random() reads nested and interaction grouping terms as brms doe
 test_that("get_data() leaves out the columns brms computes from the formula", {
   skip_on_cran()
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fits <- mock_formula_cases()
   expect_identical(names(insight::get_data(fits$nested_groups)), c("dev_rad", "ID", "session"))
   expect_identical(names(insight::get_data(fits$nested_groups, effects = "fixed")), "dev_rad")
@@ -203,6 +213,7 @@ test_that("get_data() leaves out the columns brms computes from the formula", {
 test_that("the helper parameters of a non-linear formula are parameters, not predictors", {
   skip_on_cran()
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fits <- mock_formula_cases()
   helpers <- fits$helper_parameters
   expect_identical(names(insight::find_formula(helpers)),
@@ -275,6 +286,7 @@ trial_level_fits <- local({
 test_that("find_response() and get_data() give trial rows the user's response columns", {
   skip_on_cran()
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fits <- trial_level_fits()
   data <- attr(fits, "data")
   expect_identical(insight::find_response(fits$rating), "rating")
@@ -296,6 +308,7 @@ test_that("find_response() and get_data() give trial rows the user's response co
 test_that("get_data() of trial rows goes back into the model as newdata", {
   skip_on_cran()
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   for (fit in trial_level_fits()) {
     newdata <- brms::standata(fit, newdata = insight::get_data(fit))
     expect_identical(unclass(newdata$Y), unclass(brms::standata(fit)$Y), info = fit_label(fit))
@@ -304,6 +317,7 @@ test_that("get_data() of trial rows goes back into the model as newdata", {
 
 test_that("model_info() describes a bmm model as nonlinear without a dispersion parameter", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   for (fit in fixture_fits()) {
     info <- insight::model_info(fit)
     label <- fit_label(fit)
@@ -487,6 +501,7 @@ test_that("get_priors() gives the eta of an lkj prior as its location", {
 
 test_that("get_data() returns the data the user passed, response categories as columns", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   for (fit in fixture_fits()) {
     label <- fit_label(fit)
     data <- insight::get_data(fit)
@@ -539,6 +554,7 @@ test_that("parameters and bayestestR summarise every model parameter on its own"
   skip_if_not_installed("insight")
   skip_if_not_installed("parameters")
   skip_if_not_installed("bayestestR")
+  skip_if_not_installed("reformulas")
   for (fit in fixture_fits()) {
     label <- fit_label(fit)
     mp <- suppressWarnings(suppressMessages(parameters::model_parameters(fit)))
@@ -574,6 +590,7 @@ test_that("every model parameter is a distributional parameter, an empty selecti
 test_that("estimate_means() returns a model parameter on its native scale", {
   skip_if_not_installed("insight")
   skip_if_not_installed("modelbased")
+  skip_if_not_installed("collapse")
   fit <- load_fixture_fit("bmmfit_example1.rds")
   means <- suppressWarnings(suppressMessages(
     modelbased::estimate_means(fit, by = "set_size", predict = "c")
