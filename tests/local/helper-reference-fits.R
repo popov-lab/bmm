@@ -90,6 +90,22 @@ reference_cases <- function() {
         data = dat, seed = 108
       )
     }),
+    # 2AFC, so the design fixes guess; lapse is estimated, so the refit runs
+    # the lapse term of the likelihood
+    psychometric_function = withr::with_seed(115, {
+      dat <- expand.grid(intensity = seq(0, 1, by = 0.125), cond = two_conds(c("A", "B")))
+      dat$n_trials <- 40L
+      dat$n_correct <- rpsychometric_function(
+        nrow(dat), dat$intensity, midpoint = ifelse(dat$cond == "A", 0.4, 0.6),
+        width = 0.3, guess = 0.5, lapse = 0.1, n_trials = dat$n_trials
+      )
+      list(
+        model = psychometric_function(response = "n_correct", intensity = "intensity",
+                                      n_trials = "n_trials", guess = 0.5),
+        formula = bmf(midpoint ~ cond, width ~ 1, lapse ~ 1),
+        data = dat, seed = 115
+      )
+    }),
     sdm = list(
       model = sdm(resp_error = "dev_rad"),
       formula = bmf(c ~ 0 + set_size, kappa ~ 0 + set_size),
@@ -147,6 +163,16 @@ reference_cases <- function() {
         model = sdt_yn(response = "n_old", stimulus = "stimulus", n_trials = "n_trials"),
         formula = bmf(d ~ cond, criterion ~ 1),
         data = dat, seed = 114
+      )
+    }),
+    tcc = withr::with_seed(117, {
+      similarity <- tcc_similarity("laplace", kappa = 1 / deg2rad(20))
+      dat <- data.frame(cond = two_conds(rep(c("A", "B"), each = 150)))
+      dat$error <- rtcc(nrow(dat), d = ifelse(dat$cond == "A", 1, 2), similarity = similarity)
+      list(
+        model = tcc(resp_error = "error", similarity = similarity),
+        formula = bmf(d ~ cond),
+        data = dat, seed = 117
       )
     })
   )

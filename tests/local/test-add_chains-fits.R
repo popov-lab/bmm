@@ -1,7 +1,7 @@
 # add_chains() on real fits (#555); tests/testthat/test-add_chains.R mocks
 # update()
 
-for (backend in c("cmdstanr", "rstan")) {
+for (backend in c("cmdstanr", "rstan", "stanli")) {
   test_that(paste("add_chains() samples new chains next to those of a", backend, "fit"), {
     skip_if_not_installed(backend)
     if (backend == "cmdstanr") {
