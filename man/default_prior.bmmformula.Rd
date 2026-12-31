@@ -48,7 +48,13 @@ Each model parameter carries three default priors, listed in the
 documentation of the model: \code{main} for the intercept (or for all levels of
 a factor when the intercept is suppressed), \code{effects} for the remaining
 regression coefficients, and \code{sd} for the standard deviations of its random
-effects. The \code{sd} prior is applied as a blanket prior to every random-effects
+effects. When a formula without an intercept has several terms, the
+coefficients of its first term take \code{main} and all others \code{effects} (R
+puts single predictors before interactions), so write the term that
+holds the cells first, as in \code{kappa ~ 0 + group:cond + group:cond:session}.
+Where such a formula uses brms's \code{Intercept}, the placement can differ:
+check the output of \code{default_prior()}.
+The \code{sd} prior is applied as a blanket prior to every random-effects
 standard deviation of that parameter (all grouping factors, intercepts and
 slopes alike) and replaces the \code{student_t(3, 0, 2.5)} default of \code{brms}. To
 override it, address the parameter with \code{dpar} or \code{nlpar} in
