@@ -38,6 +38,10 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: NA
+          # the easystats tests skip without insight and the six packages
+          # listed after it, and no hard dependency installs them; insight
+          # only suggests reformulas and marginaleffects only suggests
+          # collapse, but both stop on a brms fit without them
           extra-packages: |
             devtools
             withr
@@ -57,6 +61,15 @@ jobs:
             yaml
             roxygen2
             emmeans
+            insight
+            parameters
+            performance
+            bayestestR
+            modelbased
+            report
+            marginaleffects
+            reformulas
+            collapse
 
       - name: Get latest CmdStan release
         id: cmdstan-version
