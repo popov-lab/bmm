@@ -93,10 +93,8 @@
 * `model_spec()` of `ezdm()` returns new default priors, in both versions: `main` of `drift` is normal(0,2) (before: cauchy(0,1)) and `main` of `bound` is normal(0.25,0.4) (before: normal(0,0.5)) (#759).
 <!-- [1.6.0] contract changes (ADR 0005 announcement rule), filled by the pull request that lands each: -->
 <!-- [1.6.0] `bmm_contract_version()` = 1.0 pinned; `register_bmm_model()` (#442) -->
-<!-- [1.6.0] the `log` default of `dm3()`, `dmpt()`, `dddm()`, `dcswald()`, `dezdm()` becomes FALSE (#553) -->
 * [1.6.0] `supported_models()` and `parameters()` are removed. A package that builds on bmm calls `bmm_models()` and `parameter_info()` instead, or reads `model_spec()` (#474, #481, #675).
 * [1.6.0] The density that `model_spec()$functions` names for `m3()`, `mpt()`, `ddm()`, `cswald()` and `ezdm()` returns the density when `log` is not passed, as for every other model. In bmm 1.5 these five returned the log density. A package that calls the named function should pass `log`, which gives the same result in every version (#553).
-<!-- [1.6.0] `supported_models()` and `parameters()` removed (#474, #481) -->
 
 ### Other changes
 * **mixture3p** and **imm** with constant precision (the default) take less time than with the brms mixture families of bmm 1.4: on `oberauer_lin_2017` without set size 1, each sampling step is 1.26 times as fast. **mixture2p** takes more time: each sampling step takes 1.84 times as long. Values of the likelihood are unchanged (#434).
