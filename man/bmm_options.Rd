@@ -45,8 +45,8 @@ FALSE}}
 
 \item{step_size}{numeric or \code{FALSE}. The step size at which \code{bmm()} and
 \code{update()} start Stan's step-size search, passed as
-\code{control = list(step_size = )} (\code{stepsize} for the rstan backend). Stan's
-own starting value of 1 is far above the step sizes the hierarchical
+\code{control = list(step_size = )} (\code{stepsize} for the rstan and stanli
+backends). Stan's own starting value of 1 is far above the step sizes the hierarchical
 models in bmm adapt to, and the oversized trial steps of the search print
 \code{lkj_corr_cholesky_lpdf} and \code{von_mises_lpdf} exceptions at the start of
 warmup. The adapted step size and the posterior do not depend on the

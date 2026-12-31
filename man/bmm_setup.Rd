@@ -10,10 +10,11 @@ bmm_setup(smoke_test = TRUE, backend = getOption("brms.backend", NULL))
 \item{smoke_test}{Logical. Compile and sample a small test model? Defaults
 to \code{TRUE}.}
 
-\item{backend}{The backend to check, \code{"cmdstanr"} or \code{"rstan"}. The default
-checks the backend \code{\link[=bmm]{bmm()}} would choose: the \code{brms.backend} option if it
-is set, otherwise \code{cmdstanr} whenever the \code{cmdstanr} package is
-installed, even when CmdStan is not, and \code{rstan} otherwise.}
+\item{backend}{The backend to check, \code{"cmdstanr"}, \code{"rstan"} or the
+experimental \code{"stanli"}. The default checks the backend \code{\link[=bmm]{bmm()}} would
+choose: the \code{brms.backend} option if it is set, otherwise \code{cmdstanr}
+whenever the \code{cmdstanr} package is installed, even when CmdStan is not,
+and \code{rstan} otherwise. \code{stanli} is never chosen by default.}
 }
 \value{
 A data frame of class \code{bmm_setup} with one row per check and the
@@ -24,13 +25,22 @@ a report.
 \description{
 Fitting a model with \code{\link[=bmm]{bmm()}} needs a C++ toolchain (a compiler
 and \code{make}) and a Stan backend, the software that turns the model into a
-program and samples from it. There are two backends: the R package
+program and samples from it. The two standard backends are the R package
 \code{cmdstanr}, which runs CmdStan, a separate program installed with
 \code{cmdstanr::install_cmdstan()}; and the R package \code{rstan}. \code{rstan} must
-load with either backend, because \code{brms} uses it to store every fit.
+load with every backend, because \code{brms} uses it to store every fit.
 \code{bmm_setup()} checks each of these, prints whether it passed, and gives
 one fix for every check that failed. It does not install or change
 anything.
+
+A third backend, the R package \code{stanli}, is experimental. It fits without
+a C++ toolchain and needs \code{brms} 2.24.0 or later. It is not on CRAN;
+install it with
+\code{install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))}.
+This installs a binary on Windows and macOS with a current version of R;
+on Linux and older versions of R it builds \code{stanli} from source, which
+needs a C++ toolchain. \code{bmm_setup(backend = "stanli")} checks only what this
+backend needs: \code{stanli}, \code{brms} and \code{rstan}.
 
 Two checks concern the toolchain. "C++ toolchain" lets R compile a small
 test file; "CmdStan toolchain" is \code{cmdstanr}'s own check, which only looks
@@ -46,9 +56,9 @@ With \code{smoke_test = TRUE}, it finally compiles and samples a small
 two-parameter mixture model (\code{\link[=mixture2p]{mixture2p()}}) through \code{\link[=bmm]{bmm()}}, on the
 backend \code{\link[=bmm]{bmm()}} will use. This is the only check that shows the whole
 chain works. On an Apple Silicon Mac it takes about 10 seconds with
-\code{cmdstanr} and 45 seconds with \code{rstan}, and it is skipped when a check it
-needs has failed. Once every check passes, rerun the \code{\link[=bmm]{bmm()}} call that
-failed.
+\code{cmdstanr}, 45 seconds with \code{rstan} and 2 seconds with \code{stanli}, and it
+is skipped when a check it needs has failed. Once every check passes,
+rerun the \code{\link[=bmm]{bmm()}} call that failed.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
