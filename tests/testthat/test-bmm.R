@@ -254,32 +254,15 @@ test_that("bmm() stores the prior the user passed, and an empty one for none (#5
   expect_identical(fit_with(NULL)$bmm$user_prior, brms::empty_prior())
 })
 
-test_that("fit_model() and parallel still fit, with one warning per call that names both", {
-  skip_on_cran()
+test_that("bmm() stops on the removed argument parallel and names cores", {
   dat <- data.frame(y = c(-0.5, 0.1, 0.4, 1.2))
-  mock <- function(f, ...) {
-    collect_warnings(suppressMessages(f(
-      bmf(c ~ 1, kappa ~ 1), dat, sdm("y"), backend = "mock", mock_fit = 1, rename = FALSE, ...
-    )))
+  for (parallel in c(TRUE, FALSE)) {
+    expect_error(
+      bmm(bmf(c ~ 1, kappa ~ 1), dat, sdm("y"), backend = "mock", mock_fit = 1, rename = FALSE,
+          parallel = parallel),
+      "`parallel` argument was removed in bmm 1.6.0. Use `cores` instead", fixed = TRUE
+    )
   }
-  fit_model_warning <- paste(
-    "`fit_model()` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest.",
-    "Use `bmm()` instead."
-  )
-  parallel_warning <- paste0(
-    "`parallel` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest. ",
-    "Use `cores` instead.\n",
-    "`parallel = TRUE` is `cores = parallel::detectCores()`."
-  )
-  current <- mock(bmm)$value
-
-  old <- mock(fit_model, parallel = FALSE)
-  expect_identical(old$warnings, paste0(fit_model_warning, "\n", parallel_warning))
-  # fit_model() stores its own data name, so that attribute alone may differ
-  expect_equal(old$value$data, current$data, ignore_attr = "data_name")
-  expect_equal(old$value$formula, current$formula)
-  expect_identical(mock(fit_model)$warnings, fit_model_warning)
-  expect_identical(mock(bmm, parallel = FALSE)$warnings, parallel_warning)
 })
 
 test_that("check_data() methods see the name of the user's data", {

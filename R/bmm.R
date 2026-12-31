@@ -103,8 +103,6 @@
 #'
 #'   Type `help(package=bmm)` for a full list of available help topics.
 #'
-#'   **fit_model()** is a deprecated alias for **bmm()**.
-#'
 #' @return An object of class brmsfit which contains the posterior draws along
 #'   with many other useful information about the model. Use methods(class =
 #'   "brmsfit") for an overview on available methods. Their `newdata` argument
@@ -142,8 +140,7 @@ bmm <- function(formula, data, model,
                 backend = getOption("brms.backend", NULL),
                 file = NULL, file_compress = TRUE,
                 file_refit = getOption("bmm.file_refit", FALSE), ...) {
-  # fit_model() passes its call on to bmm(), whose one warning names both
-  deprecated_args(..., fit_model = identical(sys.function(sys.parent()), fit_model))
+  deprecated_args(...)
   dots <- list(...)
   local_brms_threads(dots)
   file <- check_rds_file(file)
@@ -163,11 +160,9 @@ bmm <- function(formula, data, model,
   # set temporary global options and return modified arguments for brms
   configure_opts <- nlist(
     sort_data, silent, backend,
-    parallel = dots$parallel,
     cores = dots$cores
   )
   opts <- configure_options(configure_opts)
-  dots$parallel <- NULL
   # brms completes an abbreviated name and reads NULL as rstan; the refusal and
   # the control key below depend on the backend that will run
   opts$backend <- match.arg(opts$backend, brms_backends)
@@ -213,20 +208,4 @@ bmm <- function(formula, data, model,
 
   # save the fitted model object if file argument provided and return the object
   try_save_bmmfit(fit, file, compress = file_compress)
-}
-
-
-#' @rdname bmm
-#' @keywords deprecated
-#' @export
-fit_model <- function(formula, data, model,
-                      prior = NULL,
-                      sort_data = getOption("bmm.sort_data", "check"),
-                      silent = getOption("bmm.silent", 1),
-                      backend = getOption("brms.backend", NULL),
-                      ...) {
-  bmm(
-    formula = formula, data = data, model = model, prior = prior,
-    sort_data = sort_data, silent = silent, backend = backend, ...
-  )
 }

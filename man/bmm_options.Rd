@@ -21,10 +21,9 @@ If FALSE, the data will not be sorted, but sampling will be slower. If
 "check" (the default), \code{bmm()} will check if the data is sorted, and
 ask you via a console prompt if it should be sorted. \strong{Default: "check"}}
 
-\item{parallel}{logical. If TRUE, chains will be run in parallel. If FALSE,
-chains will be run sequentially. You can also set these value for each
-model separately via the argument \code{parallel} in \code{bmm()}. \strong{Default:
-FALSE}}
+\item{parallel}{logical. Has no effect: no function in bmm reads this
+option. To run the chains of one model in parallel, use the argument
+\code{cores} of \code{bmm()} or \code{options(mc.cores = )}. \strong{Default: FALSE}}
 
 \item{default_priors}{logical. If TRUE (default), the default bmm priors will
 be used. If FALSE, only the basic \code{brms} priors will be used. \strong{Default:
