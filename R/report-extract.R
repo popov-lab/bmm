@@ -114,7 +114,7 @@ fit_settings <- function(fit) {
       bmm = version_string(version$bmm),
       brms = version_string(version$brms),
       stan = stan_version(fit),
-      backend = version_string(if (backend %in% c("cmdstanr", "rstan")) version[[backend]]),
+      backend = version_string(version[[backend]]),
       R = version_string(version$R)
     ),
     date = if (has_draws(fit)) fit$fit@date else NA_character_
@@ -124,7 +124,8 @@ fit_settings <- function(fit) {
 # rstan fits store the version of the StanHeaders R package, whose patch level
 # is not Stan's; the stanc3 version that compiled the model is recorded in the
 # model's C++, and older compilers do not write it there. empty = TRUE leaves
-# no stanfit at all
+# no stanfit at all. A stanli fit gets NA: the rstan and StanHeaders versions it
+# stores are those of the installed packages, not of the Stan that stanli ran
 stan_version <- function(fit) {
   switch(fit$backend %||% "",
     cmdstanr = version_string(fit$version$cmdstan),
