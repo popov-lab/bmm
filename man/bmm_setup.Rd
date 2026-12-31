@@ -37,8 +37,10 @@ A third backend, the R package \code{stanli}, is experimental. It fits without
 a C++ toolchain and needs \code{brms} 2.24.0 or later. It is not on CRAN;
 install it with
 \code{install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))}.
-\code{bmm_setup(backend = "stanli")} checks only what this backend needs:
-\code{stanli}, \code{brms} and \code{rstan}.
+This installs a binary on Windows and macOS with a current version of R;
+on Linux and older versions of R it builds \code{stanli} from source, which
+needs a C++ toolchain. \code{bmm_setup(backend = "stanli")} checks only what this
+backend needs: \code{stanli}, \code{brms} and \code{rstan}.
 
 Two checks concern the toolchain. "C++ toolchain" lets R compile a small
 test file; "CmdStan toolchain" is \code{cmdstanr}'s own check, which only looks

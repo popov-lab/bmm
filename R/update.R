@@ -269,7 +269,7 @@ update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
   # and brms is handed that value. The choices are those of brms's internal
   # algorithm_choices() and backend_choices(), which it does not export
   dots$backend <- match.arg(dots$backend %||% object$backend %||% "rstan",
-                            c("rstan", "cmdstanr", "stanli", "mock"))
+                            brms_backends)
   stop_unsupported_backend(model, dots$backend)
   dots$algorithm <- match.arg(
     dots$algorithm %||% object$algorithm %||% "sampling",

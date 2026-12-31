@@ -38,11 +38,12 @@
 #'   `add_chains()` stops after sampling them. Refit the model with [bmm()] in
 #'   that case.
 #'
-#'   For a fit sampled with the experimental stanli backend,
-#'   `brms::bridge_sampler()` and other calls that need the log density of the
-#'   model, such as `rstan::log_prob()`, stop on the fit that `add_chains()`
-#'   returns. In the session that sampled `fit`, they work on `fit` itself, so
-#'   run them before you add chains.
+#'   For a fit sampled with the experimental stanli backend, calls that need the
+#'   log density of the model (`brms::bridge_sampler()`, `loo()` with
+#'   `moment_match = TRUE`, `rstan::log_prob()`) stop on the fit that
+#'   `add_chains()` returns. Run them on `fit`, also after you have added chains.
+#'   The first two work on a `fit` read from disk as well; `rstan::log_prob()`
+#'   works only in the session that sampled `fit`.
 #' @seealso [fit_info()], [update.bmmfit()]
 #' @export
 #' @examplesIf identical(Sys.getenv("BMM_EXAMPLES"), "true")

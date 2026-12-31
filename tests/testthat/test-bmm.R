@@ -178,6 +178,30 @@ test_that("bmm() gives the stanli backend its step size under the name brms read
   expect_null(control_for())
 })
 
+test_that("an abbreviated backend gets the step size of the backend brms completes it to", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_options(bmm.step_size = 0.02, brms.backend = "stan")
+  received <- NULL
+  local_mocked_bindings(
+    brm = function(..., backend, control) {
+      received <<- list(backend = backend, control = control)
+      stop("brms was reached")
+    },
+    .package = "brms"
+  )
+  fit_on <- function(...) {
+    bmm(bmf(kappa ~ 1, thetat ~ 1), data.frame(y = c(-0.5, 0, 0.5)), mixture2p("y"), ...)
+  }
+
+  expect_error(fit_on(), "brms was reached")
+  expect_equal(received, list(backend = "stanli", control = list(stepsize = 0.02)))
+  expect_error(fit_on(backend = "s"), "brms was reached")
+  expect_equal(received, list(backend = "stanli", control = list(stepsize = 0.02)))
+  expect_error(fit_on(backend = "rs"), "brms was reached")
+  expect_equal(received, list(backend = "rstan", control = list(stepsize = 0.02)))
+  expect_error(fit_on(backend = "jags"), "should be one of")
+})
+
 test_that("bmm() builds the default prior and the inits from the data2 brm() gets", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   dat <- small_data()

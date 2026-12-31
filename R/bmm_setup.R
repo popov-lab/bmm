@@ -13,8 +13,10 @@
 #'   a C++ toolchain and needs `brms` 2.24.0 or later. It is not on CRAN;
 #'   install it with
 #'   `install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))`.
-#'   `bmm_setup(backend = "stanli")` checks only what this backend needs:
-#'   `stanli`, `brms` and `rstan`.
+#'   This installs a binary on Windows and macOS with a current version of R;
+#'   on Linux and older versions of R it builds `stanli` from source, which
+#'   needs a C++ toolchain. `bmm_setup(backend = "stanli")` checks only what this
+#'   backend needs: `stanli`, `brms` and `rstan`.
 #'
 #'   Two checks concern the toolchain. "C++ toolchain" lets R compile a small
 #'   test file; "CmdStan toolchain" is `cmdstanr`'s own check, which only looks
@@ -81,7 +83,7 @@ bmm_setup <- function(smoke_test = TRUE, backend = getOption("brms.backend", NUL
     )
   } else {
     rbind(
-      toolchain_check(fixes),
+      toolchain_check(fixes, os),
       cmdstanr_checks(chosen, fixes),
       package_check("rstan", fixes)
     )
@@ -103,7 +105,7 @@ setup_row <- function(check, status, detail, fix = NA_character_) {
   data.frame(check = check, status = status, detail = as.character(detail), fix = as.character(fix))
 }
 
-toolchain_check <- function(fixes) {
+toolchain_check <- function(fixes, os) {
   found <- probe_build_tools()
   if (is.na(found)) {
     return(setup_row("C++ toolchain", "skip", "not checked: needs the pkgbuild package"))
@@ -111,12 +113,15 @@ toolchain_check <- function(fixes) {
   if (found) {
     return(setup_row("C++ toolchain", "pass", "R compiled a small test file"))
   }
+  # on Linux install.packages() compiles stanli, which needs the toolchain too
   setup_row(
     "C++ toolchain", "fail", "R could not compile a small test file",
-    glue(
-      "{fixes$toolchain}. To fit without a toolchain, you can try the experimental stanli backend: \\
-      {fixes$stanli}, then bmm_setup(backend = \"stanli\")"
-    )
+    paste0(fixes$toolchain, if (os != "linux") {
+      glue(
+        ". To fit without a toolchain, you can try the experimental stanli backend: \\
+        {fixes$stanli}, then bmm_setup(backend = \"stanli\")"
+      )
+    })
   )
 }
 

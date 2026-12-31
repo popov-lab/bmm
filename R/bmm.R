@@ -39,9 +39,11 @@
 #'  when you ask for it, so the default does not change. It needs brms 2.24.0
 #'  or later and the stanli package, which is not on CRAN:
 #'  `install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))`.
-#'  Run `bmm_setup(backend = "stanli")` to check it. `cswald()` with
-#'  `version = "simple"` cannot be fitted with it yet; use "cmdstanr" or "rstan"
-#'  for that model.
+#'  This installs a binary on Windows and macOS with a current version of R; on
+#'  Linux and older versions of R it builds stanli from source, which needs a
+#'  C++ toolchain. Run `bmm_setup(backend = "stanli")` to check it. `cswald()`
+#'  with `version = "simple"` cannot be fitted with it yet; use "cmdstanr" or
+#'  "rstan" for that model.
 #' @param file Either `NULL` or a character string. If a string, the fitted
 #'   model object is saved via [saveRDS] in a file named after the string. The
 #'   .rds extension is added automatically. If the file already exists, `bmm`
@@ -166,6 +168,9 @@ bmm <- function(formula, data, model,
   )
   opts <- configure_options(configure_opts)
   dots$parallel <- NULL
+  # brms completes an abbreviated name and reads NULL as rstan; the refusal and
+  # the control key below depend on the backend that will run
+  opts$backend <- match.arg(opts$backend, brms_backends)
   stop_unsupported_backend(model, opts$backend)
 
   cfg <- configure_fit(formula, data, model, prior, frame_args = brms_frame_args(dots))
@@ -173,7 +178,7 @@ bmm <- function(formula, data, model,
   fit_args <- combine_args(nlist(config_args = cfg$config_args, opts, dots, prior = cfg$prior))
   fit_args$control <- configure_control(
     fit_args$control,
-    opts$backend %||% getOption("brms.backend", "rstan"),
+    opts$backend,
     fit_args$algorithm %||% getOption("brms.algorithm", "sampling")
   )
 

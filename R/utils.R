@@ -113,12 +113,16 @@ configure_control <- function(control, backend, algorithm = "sampling") {
   c(control, stats::setNames(list(step_size), key))
 }
 
+# in the order of brms's internal backend_choices(), whose first entry brms uses
+# for backend = NULL
+brms_backends <- c("rstan", "cmdstanr", "stanli", "mock")
+
 # stanli 0.46.0 stops with an index error in the likelihood of the simple cswald;
 # remove this once https://github.com/seantalts/stanli/issues/1010 is fixed.
-# pmatch(), because brms::brm() completes an abbreviated backend such as "stan"
+# Callers pass the full name of the backend
 stop_unsupported_backend <- function(model, backend) {
   stopif(
-    inherits(model, "cswald_simple") && identical(pmatch(backend, "stanli"), 1L),
+    inherits(model, "cswald_simple") && backend == "stanli",
     "cswald(version = \"simple\") cannot be fitted with the stanli backend: stanli \\
     cannot evaluate the likelihood of this model yet \\
     (https://github.com/seantalts/stanli/issues/1010). Use backend = \"cmdstanr\" or \\

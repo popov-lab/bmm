@@ -55,11 +55,12 @@ bmm or brms, the new chains would not sample the same posterior, and
 \code{add_chains()} stops after sampling them. Refit the model with \code{\link[=bmm]{bmm()}} in
 that case.
 
-For a fit sampled with the experimental stanli backend,
-\code{brms::bridge_sampler()} and other calls that need the log density of the
-model, such as \code{rstan::log_prob()}, stop on the fit that \code{add_chains()}
-returns. In the session that sampled \code{fit}, they work on \code{fit} itself, so
-run them before you add chains.
+For a fit sampled with the experimental stanli backend, calls that need the
+log density of the model (\code{brms::bridge_sampler()}, \code{loo()} with
+\code{moment_match = TRUE}, \code{rstan::log_prob()}) stop on the fit that
+\code{add_chains()} returns. Run them on \code{fit}, also after you have added chains.
+The first two work on a \code{fit} read from disk as well; \code{rstan::log_prob()}
+works only in the session that sampled \code{fit}.
 }
 \examples{
 \dontshow{if (identical(Sys.getenv("BMM_EXAMPLES"), "true")) withAutoprint(\{ # examplesIf}

@@ -96,6 +96,12 @@ test_that("a missing C++ toolchain names stanli as an experimental way to fit wi
     expect_length(grep("stanli", report$fix), 1)
     expect_equal(attr(report, "backend"), backend)
   }
+
+  local_machine(build_tools = FALSE, os = "windows", smoke = smoke_must_not_run)
+  expect_match(row_of(bmm_setup(backend = "rstan"), "C++ toolchain")$fix, "experimental stanli backend", fixed = TRUE)
+  # install.packages() compiles stanli there
+  local_machine(build_tools = FALSE, os = "linux", smoke = smoke_must_not_run)
+  expect_no_match(row_of(bmm_setup(backend = "rstan"), "C++ toolchain")$fix, "stanli", fixed = TRUE)
 })
 
 test_that("the stanli backend passes without a toolchain, cmdstanr or CmdStan", {
@@ -155,13 +161,16 @@ test_that("a missing stanli, a brms before 2.24.0 and a broken rstan each fail t
 test_that("a failing smoke test on stanli points to a newer stanli, not to a compiler", {
   too_old <- "Please install package 'stanli' version 0.25.0 or higher."
   local_machine(smoke = function(backend) list(error = too_old, seconds = 1))
-  smoke <- row_of(suppressMessages(bmm_setup(backend = "stanli")), "Smoke test")
+  report <- suppressMessages(bmm_setup(backend = "stanli"))
+  smoke <- row_of(report, "Smoke test")
 
   expect_equal(smoke$status, "fail")
   expect_equal(smoke$detail, too_old)
   expect_match(smoke$fix, "https://seantalts.r-universe.dev", fixed = TRUE)
   expect_match(smoke$fix, "https://github.com/popov-lab/bmm/issues", fixed = TRUE)
   expect_no_match(smoke$fix, "Makevars", fixed = TRUE)
+  out <- paste(capture.output(print(report, color = FALSE)), collapse = " ")
+  expect_match(out, '1 check failed.+ run bmm_setup\\(backend = "stanli"\\) again')
 })
 
 test_that("without pkgbuild the toolchain check is skipped, not failed", {

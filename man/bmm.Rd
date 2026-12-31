@@ -72,9 +72,11 @@ You can set the default backend using global
 when you ask for it, so the default does not change. It needs brms 2.24.0
 or later and the stanli package, which is not on CRAN:
 \code{install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))}.
-Run \code{bmm_setup(backend = "stanli")} to check it. \code{cswald()} with
-\code{version = "simple"} cannot be fitted with it yet; use "cmdstanr" or "rstan"
-for that model.}
+This installs a binary on Windows and macOS with a current version of R; on
+Linux and older versions of R it builds stanli from source, which needs a
+C++ toolchain. Run \code{bmm_setup(backend = "stanli")} to check it. \code{cswald()}
+with \code{version = "simple"} cannot be fitted with it yet; use "cmdstanr" or
+"rstan" for that model.}
 
 \item{file}{Either \code{NULL} or a character string. If a string, the fitted
 model object is saved via \link{saveRDS} in a file named after the string. The
