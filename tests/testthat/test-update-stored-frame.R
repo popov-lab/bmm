@@ -194,6 +194,16 @@ test_that("an mpt tree column rebuilt for check_data() stays out of the model fr
   ))
 })
 
+test_that("a tcc response rebuilt for check_data() stays out of the model frame", {
+  skip_on_cran()
+  case <- stored_frame_cases()$tcc
+  fit <- stored_frame_fit(case)
+  expect_false("dev_rad" %in% colnames(fit$data))
+  expect_false("dev_rad" %in% colnames(
+    check_stored_data(case$model, fit$data, fit$bmm$user_formula)
+  ))
+})
+
 test_that("an m column rebuilt for check_data() stays out of the model frame", {
   skip_on_cran()
   case <- stored_frame_cases()$sdt_mafc_m_column

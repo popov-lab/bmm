@@ -114,10 +114,20 @@
 #'   at that of guessing uniformly, so under a flat prior on `log(d)` the
 #'   posterior cannot be normalised, and a cell with little information
 #'   drifts towards `d = 0` without end. The default prior is proper.
+#'   The identity link (`links = list(d = "identity")`) is not a supported
+#'   route for `tcc()`: it lets `d` fall below the lower end of the table
+#'   described next, and what the likelihood reads there is no longer the model.
+#'
 #'   The likelihood reads the response probabilities from a table on a grid
 #'   of `d` values up to `d_max` in steps of 0.02, built once per chain
-#'   by quadrature and interpolated with a cubic spline (error below 1e-6 in
-#'   log probability). Beyond `d_max` the table is extended
+#'   by quadrature and interpolated with a cubic spline. For 360 options, the
+#'   shapes of [tcc_similarity()] and `d` up to 20, the error in log
+#'   probability is below 1e-6 for every response whose log probability is
+#'   above -20. It is larger for less likely responses when `d` is large, and
+#'   it grows with the number of options: with 3,600 options and the similarity
+#'   of the examples it reaches 2e-6 near `d = 0.4`.
+#'
+#'   Beyond `d_max` the table is extended
 #'   linearly, with the log probability of each response allowed to fall but
 #'   not to rise. This keeps the sampler moving during warmup but is not the
 #'   model: past `d_max` the likelihood no longer favours a larger `d`, so a
@@ -182,8 +192,8 @@
 #' @param n_options The number of response options on the wheel, an even
 #'   number: 360 for a colour wheel in 1-degree steps, 180 for orientation.
 #' @param units Either `"radians"` or `"bins"`, see `resp_error`.
-#' @param d_max The upper end of the `d` grid of the likelihood table; draws
-#'   of `d` beyond it are reported after the fit.
+#' @param d_max The upper end of the `d` grid of the likelihood table, a single
+#'   positive finite number; draws of `d` beyond it are reported after the fit.
 #' @param ... used internally for testing, ignore it
 #' @return An object of class `bmmodel`
 #' @keywords bmmodel
@@ -199,8 +209,8 @@ tcc <- function(resp_error, similarity, n_options = 360, units = c("radians", "b
   stop_missing_args()
   units <- match.arg(units)
   .check_tcc_args(similarity, n_options)
-  stopif(!is.numeric(d_max) || length(d_max) != 1 || !isTRUE(d_max > 0),
-         "`d_max` must be a single positive number.")
+  stopif(!is.numeric(d_max) || length(d_max) != 1 || !isTRUE(is.finite(d_max) && d_max > 0),
+         "`d_max` must be a single positive finite number.")
   .model_tcc(resp_error = resp_error, similarity = similarity, n_options = n_options,
              units = units, d_max = d_max, call = call, ...)
 }
@@ -391,9 +401,9 @@ configure_model.tcc <- function(model, data, formula) {
   model$other_vars$similarity
 }
 
-# The quadrature error peaks at small |d|, where the winning signal is a
-# narrow bump: the probabilities sum to 1 within 6e-7 at 100 nodes, 1e-8 at
-# 120 and 2e-10 at 140 (d from -2 to 12, n_options = 360). 120 nodes cost
+# The error of the summed probabilities peaks at small |d|, where the winning
+# signal is a narrow bump: they sum to 1 within 7e-7 at 100 nodes, 2e-8 at
+# 120 and 3e-10 at 140 (d from -2 to 12, n_options = 360). 120 nodes cost
 # 1.2 times the table build and nothing per gradient. A d step of 0.02 adds
 # about 1e-7 of interpolation error (TCC cost spike, 2026-10). Row 1 and the
 # last row pad the grid by one step, so that every node inside it has a

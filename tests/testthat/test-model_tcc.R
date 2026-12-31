@@ -52,6 +52,7 @@ test_that("tcc() refuses a similarity vector the model cannot read", {
   expect_error(tcc("err", similarity = c(0.9, f[-1])), "1 at distance 0")
   expect_error(tcc("err", similarity = c(1, f[-c(1, 2)], 1.2)), "between 0 and 1")
   expect_error(tcc("err", similarity = replace(f, 5, NA)), "between 0 and 1")
+  expect_error(tcc("err", similarity = replace(f, 5, -0.1)), "between 0 and 1")
   expect_error(tcc("err", similarity = as.character(f)), "numeric")
   expect_error(tcc("err", similarity = "vonmises"), "tcc_similarity\\(\\).*sdm\\(\\)")
   expect_error(tcc("err"), "missing.*similarity")
@@ -96,13 +97,20 @@ test_that("tcc_similarity() refuses an unknown shape, a non-positive kappa and a
   expect_error(tcc_similarity("laplace"), "missing.*kappa")
 })
 
-test_that("tcc() refuses odd or tiny option counts and a non-positive d_max", {
+test_that("tcc() refuses odd or tiny option counts and a d_max that is not positive and finite", {
   f <- tcc_test_similarity(360)
   expect_error(tcc("err", similarity = f[1:3], n_options = 5), "even number")
   expect_error(tcc("err", similarity = 1, n_options = 0), "even number")
-  expect_error(tcc("err", similarity = f, d_max = 0), "positive number")
-  expect_error(tcc("err", similarity = f, d_max = c(6, 12)), "positive number")
+  expect_error(tcc("err", similarity = c(1, 0), n_options = 2), "even number")
+  expect_error(tcc("err", similarity = f, d_max = 0), "positive finite number")
+  expect_error(tcc("err", similarity = f, d_max = c(6, 12)), "positive finite number")
+  expect_error(tcc("err", similarity = f, d_max = Inf), "positive finite number")
   expect_error(tcc("err", similarity = f, units = "degrees"), "should be one of")
+})
+
+test_that("a printed tcc model names the unit of the response", {
+  expect_output(print(tcc_test_model()), "radians in [-pi, pi]", fixed = TRUE)
+  expect_output(print(tcc_test_model(180, units = "bins")), "option steps", fixed = TRUE)
 })
 
 ############################################################################# !
@@ -132,6 +140,8 @@ test_that("check_data() refuses responses it cannot bin", {
                "'err' is not present")
   expect_error(check_data(tcc_test_model(), data.frame(err = c(0, 45)), bmf(d ~ 1)),
                "radians")
+  expect_error(check_data(tcc_test_model(), data.frame(err = c(NA, 0.1, 100)), bmf(d ~ 1)),
+               "radians")
   expect_error(check_data(tcc_test_model(units = "bins"), data.frame(err = c(1, 2.5)), bmf(d ~ 1)),
                "whole numbers")
   expect_error(check_data(tcc_test_model(), data.frame(err = c("a", "b")), bmf(d ~ 1)),
@@ -139,6 +149,14 @@ test_that("check_data() refuses responses it cannot bin", {
   expect_warning(
     check_data(tcc_test_model(), data.frame(err = 0, tcc_bin = 3), bmf(d ~ 1)),
     "reserved"
+  )
+})
+
+test_that("check_data() offers to sort rows that are not ordered by the predictors of d", {
+  withr::local_options(bmm.sort_data = "check")
+  dat <- data.frame(err = c(0, 0.1, -0.2, 1), cond = c("a", "b", "a", "b"))
+  suppressMessages(
+    expect_message(check_data(tcc_test_model(), dat, bmf(d ~ cond)), "not ordered")
   )
 })
 
@@ -196,6 +214,7 @@ test_that("dtcc() and rtcc() keep the length of empty input and return NA for a 
 })
 
 test_that("rtcc() matches the argmax of independent Gaussian memory-match signals", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   withr::local_seed(566)
   n <- 20000
   d <- 1.6
@@ -233,6 +252,7 @@ test_that("a formula for lambda or kappa is refused when the similarity is a vec
 })
 
 test_that("d reaches the likelihood through exp() of its linear predictor", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   code <- brms::stancode(tcc_mock_fit(formula = bmf(d ~ cond)))
   expect_match(code, "d = exp(d);", fixed = TRUE)
   expect_match(code, "target += tcc_lpmf(Y | mu, d, tcc_tab, tcc_grid_lo, tcc_grid_step);",
@@ -240,6 +260,7 @@ test_that("d reaches the likelihood through exp() of its linear predictor", {
 })
 
 test_that("the Stan table is built in transformed data and read by the lpmf", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   code <- brms::stancode(tcc_mock_fit(formula = bmf(d ~ cond)))
   expect_match(code, "matrix[tcc_grid_rows, rows(tcc_similarity)] tcc_tab;", fixed = TRUE)
   expect_match(code, "target += tcc_lpmf(Y | mu, d, tcc_tab, tcc_grid_lo, tcc_grid_step);",
@@ -252,6 +273,11 @@ test_that("the Stan table is built in transformed data and read by the lpmf", {
   identity_fit <- suppressWarnings(tcc_mock_fit(model = tcc_test_model(links = list(d = "identity"))))
   expect_equal(brms::standata(identity_fit)$tcc_grid_lo, -2)
   expect_equal(sdata$tcc_similarity, tcc_test_similarity(360), ignore_attr = TRUE)
+})
+
+test_that("a link set on d reaches the brms family", {
+  fit <- suppressWarnings(tcc_mock_fit(model = tcc_test_model(links = list(d = "identity"))))
+  expect_identical(fit$formula$family$link_d, "identity")
 })
 
 test_that("a table from R reaches the same lpmf as data and skips the build", {
@@ -282,6 +308,21 @@ test_that("draws of d beyond the end of the table are reported after the fit", {
   expect_silent(.tcc_check_grid(model, inside))
   expect_warning(.tcc_check_grid(model, beyond),
                  "In 2 of 4 posterior draws, d passes.*0 to 6.*Refit with d_max = 12")
+})
+
+test_that("bmm() warns after the fit when draws of d leave either end of the table", {
+  stub <- methods::new("stanfit", sim = list(samples = list(list(b_d_Intercept = c(1, 2)))))
+  warn_after_fit <- function(model, d) {
+    local_mocked_bindings(prepare_predictions = function(...) epred_prep(list(d = d)), .package = "brms")
+    dat <- data.frame(err = c(0, 0.1, -0.2, 1, 3, -2))
+    suppressMessages(bmm(bmf(d ~ 1), dat, model, backend = "mock", mock_fit = stub, rename = FALSE))
+  }
+  expect_warning(warn_after_fit(tcc_test_model(d_max = 6), cbind(c(1, 7.2), c(2, 2))),
+                 "In 1 of 2 posterior draws, d passes.*0 to 6")
+  # only a link that allows a negative d can reach the lower end
+  identity_model <- suppressWarnings(tcc_test_model(d_max = 6, links = list(d = "identity")))
+  expect_warning(warn_after_fit(identity_model, cbind(c(1, -2.5, -3), c(2, 2, 2))),
+                 "In 2 of 3 posterior draws, d passes.*-2 to 6")
 })
 
 test_that("a fit without draws is not checked against the table", {
@@ -327,6 +368,13 @@ test_that("log_lik_tcc() reads the table the fit used, for either response conve
   }
 })
 
+test_that("beyond the table log_lik() never rises with d", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  prep <- tcc_case_prep(tcc_postprocess_cases()$radians, c(6.02, 11))
+  log_lik <- vapply(seq_len(prep$nobs), log_lik_tcc, numeric(2), prep = prep)
+  expect_lt(max(log_lik[2, ] - log_lik[1, ]), 1e-9)
+})
+
 test_that("posterior_predict_tcc() draws signed offsets from the model's pmf", {
   skip_on_cran()
   withr::local_seed(567)
@@ -347,6 +395,7 @@ test_that("posterior_predict_tcc() draws signed offsets from the model's pmf", {
 })
 
 test_that("pp_simulate.tcc() draws each observation from its own d", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   withr::local_seed(568)
   case <- tcc_postprocess_cases()$radians
   prep <- tcc_case_prep(case, rep(0, 40))
@@ -419,6 +468,7 @@ tcc_stan_lp <- function(model, rows) {
 test_that("the Stan likelihood matches dtcc() on and off the d grid, from either table", {
   skip_on_cran()
   skip_unless_stan_tests()
+  # takes several seconds because it compiles a Stan program (ADR 0004, R6)
   model <- tcc_test_model(d_max = 6)
   f <- tcc_test_similarity(360)
   # runs of equal d (the per-cell path) and single rows (the per-trial path)
@@ -437,6 +487,8 @@ test_that("the Stan likelihood matches dtcc() on and off the d grid, from either
 test_that("the Stan table stays finite where Phi() underflows, past d = 63", {
   skip_on_cran()
   skip_unless_stan_tests()
+  # takes several seconds because it compiles a Stan program and builds the
+  # table up to d = 70 in Stan and in R (ADR 0004, R6)
   model <- tcc_test_model(d_max = 70)
   f <- tcc_test_similarity(360)
   rows <- data.frame(d = c(62.9, 63.5, 69.9), y = c(0L, 0L, 3L))

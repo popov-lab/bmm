@@ -30,8 +30,8 @@ number: 360 for a colour wheel in 1-degree steps, 180 for orientation.}
 
 \item{units}{Either \code{"radians"} or \code{"bins"}, see \code{resp_error}.}
 
-\item{d_max}{The upper end of the \code{d} grid of the likelihood table; draws
-of \code{d} beyond it are reported after the fit.}
+\item{d_max}{The upper end of the \code{d} grid of the likelihood table, a single
+positive finite number; draws of \code{d} beyond it are reported after the fit.}
 
 \item{...}{used internally for testing, ignore it}
 }
@@ -134,10 +134,20 @@ Keep those priors proper: as \code{d} approaches 0 the likelihood levels off
 at that of guessing uniformly, so under a flat prior on \code{log(d)} the
 posterior cannot be normalised, and a cell with little information
 drifts towards \code{d = 0} without end. The default prior is proper.
+The identity link (\code{links = list(d = "identity")}) is not a supported
+route for \code{tcc()}: it lets \code{d} fall below the lower end of the table
+described next, and what the likelihood reads there is no longer the model.
+
 The likelihood reads the response probabilities from a table on a grid
 of \code{d} values up to \code{d_max} in steps of 0.02, built once per chain
-by quadrature and interpolated with a cubic spline (error below 1e-6 in
-log probability). Beyond \code{d_max} the table is extended
+by quadrature and interpolated with a cubic spline. For 360 options, the
+shapes of \code{\link[=tcc_similarity]{tcc_similarity()}} and \code{d} up to 20, the error in log
+probability is below 1e-6 for every response whose log probability is
+above -20. It is larger for less likely responses when \code{d} is large, and
+it grows with the number of options: with 3,600 options and the similarity
+of the examples it reaches 2e-6 near \code{d = 0.4}.
+
+Beyond \code{d_max} the table is extended
 linearly, with the log probability of each response allowed to fall but
 not to rise. This keeps the sampler moving during warmup but is not the
 model: past \code{d_max} the likelihood no longer favours a larger \code{d}, so a
