@@ -17,7 +17,7 @@ add_chains(fit, chains = 1, seed = NULL, ...)
 - fit:
 
   A `bmmfit` object sampled with MCMC (`algorithm = "sampling"`) by the
-  rstan or cmdstanr backend.
+  rstan, cmdstanr or (experimental) stanli backend.
 
 - chains:
 
@@ -75,6 +75,17 @@ update of bmm or brms, the new chains would not sample the same
 posterior, and `add_chains()` stops after sampling them. Refit the model
 with [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) in that
 case.
+
+For a fit sampled with the experimental stanli backend, calls that need
+the log density of the model
+([`brms::bridge_sampler()`](https://rdrr.io/pkg/bridgesampling/man/bridge_sampler.html),
+`loo()` with `moment_match = TRUE`,
+[`rstan::log_prob()`](https://mc-stan.org/rstan/reference/stanfit-method-logprob.html))
+stop on the fit that `add_chains()` returns. Run them on `fit`, also
+after you have added chains. The first two work on a `fit` read from
+disk as well;
+[`rstan::log_prob()`](https://mc-stan.org/rstan/reference/stanfit-method-logprob.html)
+works only in the session that sampled `fit`.
 
 ## See also
 

@@ -128,9 +128,19 @@ additional progress bars.</p></dd>
 
 <dt id="arg-backend">backend<a class="anchor" aria-label="anchor" href="#arg-backend"></a></dt>
 <dd><p>Character. The backend to use for fitting the model. Can be
-"rstan" or "cmdstanr". If NULL (the default), "cmdstanr" will be used if
-the cmdstanr package is installed, otherwise "rstan" will be used. You can
-set the default backend using global <code>options(brms.backend = "rstan"/"cmdstanr")</code></p></dd>
+"rstan", "cmdstanr" or "stanli". If NULL (the default), "cmdstanr" will be
+used if the cmdstanr package is installed, otherwise "rstan" will be used.
+You can set the default backend using global
+<code>options(brms.backend = "rstan"/"cmdstanr")</code>.
+"stanli" is experimental: it fits without a C++ toolchain and is used only
+when you ask for it, so the default does not change. It needs brms 2.24.0
+or later and the stanli package, which is not on CRAN:
+<code>install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))</code>.
+This installs a binary on Windows and macOS with a current version of R; on
+Linux and older versions of R it builds stanli from source, which needs a
+C++ toolchain. Run <code>bmm_setup(backend = "stanli")</code> to check it. <code><a href="cswald.html">cswald()</a></code>
+with <code>version = "simple"</code> cannot be fitted with it yet; use "cmdstanr" or
+"rstan" for that model.</p></dd>
 
 
 <dt id="arg-file">file<a class="anchor" aria-label="anchor" href="#arg-file"></a></dt>
@@ -179,8 +189,8 @@ interactive prompt differently than last time forces a refit.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Further arguments passed to <code><a href="https://paulbuerkner.com/brms/reference/brm.html" class="external-link">brms::brm()</a></code> or Stan. See the
 description of <code><a href="https://paulbuerkner.com/brms/reference/brm.html" class="external-link">brms::brm()</a></code> for more details. Unless <code>control</code> names a
-<code>step_size</code> (<code>stepsize</code> for the rstan backend), bmm adds the starting step
-size set in <code><a href="bmm_options.html">bmm_options()</a></code> to it; the other entries of <code>control</code> are kept.
+<code>step_size</code> (or <code>stepsize</code>), bmm adds the starting step size set in
+<code><a href="bmm_options.html">bmm_options()</a></code> to it; the other entries of <code>control</code> are kept.
 <code>stanvars</code> are added to the ones the model sets up, so pass only your own;
 the fit keeps them for <code><a href="https://rdrr.io/r/stats/update.html" class="external-link">update()</a></code>.</p></dd>
 

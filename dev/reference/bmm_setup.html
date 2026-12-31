@@ -7,13 +7,21 @@
   };
 </script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"><link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet"><script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet"><link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet"><script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Check whether this machine can fit bmm models — bmm_setup"><meta name="description" content="Fitting a model with bmm() needs a C++ toolchain (a compiler
 and make) and a Stan backend, the software that turns the model into a
-program and samples from it. There are two backends: the R package
+program and samples from it. The two standard backends are the R package
 cmdstanr, which runs CmdStan, a separate program installed with
 cmdstanr::install_cmdstan(); and the R package rstan. rstan must
-load with either backend, because brms uses it to store every fit.
+load with every backend, because brms uses it to store every fit.
 bmm_setup() checks each of these, prints whether it passed, and gives
 one fix for every check that failed. It does not install or change
 anything.
+A third backend, the R package stanli, is experimental. It fits without
+a C++ toolchain and needs brms 2.24.0 or later. It is not on CRAN;
+install it with
+install.packages(&quot;stanli&quot;, repos = c(&quot;https://seantalts.r-universe.dev&quot;, getOption(&quot;repos&quot;))).
+This installs a binary on Windows and macOS with a current version of R;
+on Linux and older versions of R it builds stanli from source, which
+needs a C++ toolchain. bmm_setup(backend = &quot;stanli&quot;) checks only what this
+backend needs: stanli, brms and rstan.
 Two checks concern the toolchain. &quot;C++ toolchain&quot; lets R compile a small
 test file; &quot;CmdStan toolchain&quot; is cmdstanr's own check, which only looks
 for make and a compiler on the PATH. The second can pass while the
@@ -26,17 +34,25 @@ With smoke_test = TRUE, it finally compiles and samples a small
 two-parameter mixture model (mixture2p()) through bmm(), on the
 backend bmm() will use. This is the only check that shows the whole
 chain works. On an Apple Silicon Mac it takes about 10 seconds with
-cmdstanr and 45 seconds with rstan, and it is skipped when a check it
-needs has failed. Once every check passes, rerun the bmm() call that
-failed."><meta property="og:description" content="Fitting a model with bmm() needs a C++ toolchain (a compiler
+cmdstanr, 45 seconds with rstan and 2 seconds with stanli, and it
+is skipped when a check it needs has failed. Once every check passes,
+rerun the bmm() call that failed."><meta property="og:description" content="Fitting a model with bmm() needs a C++ toolchain (a compiler
 and make) and a Stan backend, the software that turns the model into a
-program and samples from it. There are two backends: the R package
+program and samples from it. The two standard backends are the R package
 cmdstanr, which runs CmdStan, a separate program installed with
 cmdstanr::install_cmdstan(); and the R package rstan. rstan must
-load with either backend, because brms uses it to store every fit.
+load with every backend, because brms uses it to store every fit.
 bmm_setup() checks each of these, prints whether it passed, and gives
 one fix for every check that failed. It does not install or change
 anything.
+A third backend, the R package stanli, is experimental. It fits without
+a C++ toolchain and needs brms 2.24.0 or later. It is not on CRAN;
+install it with
+install.packages(&quot;stanli&quot;, repos = c(&quot;https://seantalts.r-universe.dev&quot;, getOption(&quot;repos&quot;))).
+This installs a binary on Windows and macOS with a current version of R;
+on Linux and older versions of R it builds stanli from source, which
+needs a C++ toolchain. bmm_setup(backend = &quot;stanli&quot;) checks only what this
+backend needs: stanli, brms and rstan.
 Two checks concern the toolchain. &quot;C++ toolchain&quot; lets R compile a small
 test file; &quot;CmdStan toolchain&quot; is cmdstanr's own check, which only looks
 for make and a compiler on the PATH. The second can pass while the
@@ -49,9 +65,9 @@ With smoke_test = TRUE, it finally compiles and samples a small
 two-parameter mixture model (mixture2p()) through bmm(), on the
 backend bmm() will use. This is the only check that shows the whole
 chain works. On an Apple Silicon Mac it takes about 10 seconds with
-cmdstanr and 45 seconds with rstan, and it is skipped when a check it
-needs has failed. Once every check passes, rerun the bmm() call that
-failed."><meta property="og:image" content="https://venpopov.com/bmm/logo.png"><meta name="robots" content="noindex"></head><body>
+cmdstanr, 45 seconds with rstan and 2 seconds with stanli, and it
+is skipped when a check it needs has failed. Once every check passes,
+rerun the bmm() call that failed."><meta property="og:image" content="https://venpopov.com/bmm/logo.png"><meta name="robots" content="noindex"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -92,13 +108,21 @@ failed."><meta property="og:image" content="https://venpopov.com/bmm/logo.png"><
     <div class="ref-description section level2">
     <p>Fitting a model with <code><a href="bmm.html">bmm()</a></code> needs a C++ toolchain (a compiler
 and <code>make</code>) and a Stan backend, the software that turns the model into a
-program and samples from it. There are two backends: the R package
+program and samples from it. The two standard backends are the R package
 <code>cmdstanr</code>, which runs CmdStan, a separate program installed with
 <code><a href="https://mc-stan.org/cmdstanr/reference/install_cmdstan.html" class="external-link">cmdstanr::install_cmdstan()</a></code>; and the R package <code>rstan</code>. <code>rstan</code> must
-load with either backend, because <code>brms</code> uses it to store every fit.
+load with every backend, because <code>brms</code> uses it to store every fit.
 <code>bmm_setup()</code> checks each of these, prints whether it passed, and gives
 one fix for every check that failed. It does not install or change
 anything.</p>
+<p>A third backend, the R package <code>stanli</code>, is experimental. It fits without
+a C++ toolchain and needs <code>brms</code> 2.24.0 or later. It is not on CRAN;
+install it with
+<code>install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))</code>.
+This installs a binary on Windows and macOS with a current version of R;
+on Linux and older versions of R it builds <code>stanli</code> from source, which
+needs a C++ toolchain. <code>bmm_setup(backend = "stanli")</code> checks only what this
+backend needs: <code>stanli</code>, <code>brms</code> and <code>rstan</code>.</p>
 <p>Two checks concern the toolchain. "C++ toolchain" lets R compile a small
 test file; "CmdStan toolchain" is <code>cmdstanr</code>'s own check, which only looks
 for <code>make</code> and a compiler on the <code>PATH</code>. The second can pass while the
@@ -111,9 +135,9 @@ fit saved with an older <code>cmdstanr</code>.</p>
 two-parameter mixture model (<code><a href="mixture2p.html">mixture2p()</a></code>) through <code><a href="bmm.html">bmm()</a></code>, on the
 backend <code><a href="bmm.html">bmm()</a></code> will use. This is the only check that shows the whole
 chain works. On an Apple Silicon Mac it takes about 10 seconds with
-<code>cmdstanr</code> and 45 seconds with <code>rstan</code>, and it is skipped when a check it
-needs has failed. Once every check passes, rerun the <code><a href="bmm.html">bmm()</a></code> call that
-failed.</p>
+<code>cmdstanr</code>, 45 seconds with <code>rstan</code> and 2 seconds with <code>stanli</code>, and it
+is skipped when a check it needs has failed. Once every check passes,
+rerun the <code><a href="bmm.html">bmm()</a></code> call that failed.</p>
     </div>
 
     <div class="section level2">
@@ -131,10 +155,11 @@ to <code>TRUE</code>.</p></dd>
 
 
 <dt id="arg-backend">backend<a class="anchor" aria-label="anchor" href="#arg-backend"></a></dt>
-<dd><p>The backend to check, <code>"cmdstanr"</code> or <code>"rstan"</code>. The default
-checks the backend <code><a href="bmm.html">bmm()</a></code> would choose: the <code>brms.backend</code> option if it
-is set, otherwise <code>cmdstanr</code> whenever the <code>cmdstanr</code> package is
-installed, even when CmdStan is not, and <code>rstan</code> otherwise.</p></dd>
+<dd><p>The backend to check, <code>"cmdstanr"</code>, <code>"rstan"</code> or the
+experimental <code>"stanli"</code>. The default checks the backend <code><a href="bmm.html">bmm()</a></code> would
+choose: the <code>brms.backend</code> option if it is set, otherwise <code>cmdstanr</code>
+whenever the <code>cmdstanr</code> package is installed, even when CmdStan is not,
+and <code>rstan</code> otherwise. <code>stanli</code> is never chosen by default.</p></dd>
 
 </dl></div>
     <div class="section level2">

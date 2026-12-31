@@ -78,6 +78,19 @@
   such as `loo`, are removed from the result, because they describe the
   old chains only; add them again
   ([\#555](https://github.com/popov-lab/bmm/issues/555)).
+- [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) now works
+  with `backend = "stanli"`, an experimental backend that fits without a
+  C++ toolchain. Before, every such fit warned that the control setting
+  `step_size` is ignored, and
+  [`update()`](https://rdrr.io/r/stats/update.html) stopped.
+  [`add_chains()`](https://venpopov.com/bmm/dev/reference/add_chains.md)
+  takes these fits too, and `bmm_setup(backend = "stanli")` checks your
+  machine. `cswald(version = "simple")` cannot be fitted with stanli
+  yet; use `cmdstanr` or `rstan` for it. The backend needs brms 2.24.0
+  or later and the stanli package, which is not on CRAN:
+  `install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))`.
+  `cmdstanr` stays the default
+  ([\#776](https://github.com/popov-lab/bmm/issues/776)).
 - [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) takes
   `activation = "laplace"` for the SDM with a Laplace activation kernel
   (Oberauer, 2023, eq. 2 and Table 2), and `scaling = "density"`,
@@ -505,6 +518,12 @@
   must be greater than or equal to 0”, and passing your own `init` was
   the only way around it. Bounds on an intercept or on a group-level
   standard deviation (`class = sd`) are respected too.
+- [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) with a
+  shortened name for the rstan backend, such as `backend = "rs"`,
+  returned a fit without posterior draws, after the message “‘control’
+  list contains unknown members of names: step_size”. It now samples as
+  with `backend = "rstan"`
+  ([\#777](https://github.com/popov-lab/bmm/issues/777)).
 - A prior with `class = "Intercept"` on a parameter named by `nlpar`,
   such as
   `set_prior("normal(2, 0.5)", nlpar = "c", class = "Intercept")` on an

@@ -69,13 +69,13 @@ bmm_options(
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) and
   [`update()`](https://rdrr.io/r/stats/update.html) start Stan's
   step-size search, passed as `control = list(step_size = )` (`stepsize`
-  for the rstan backend). Stan's own starting value of 1 is far above
-  the step sizes the hierarchical models in bmm adapt to, and the
-  oversized trial steps of the search print `lkj_corr_cholesky_lpdf` and
-  `von_mises_lpdf` exceptions at the start of warmup. The adapted step
-  size and the posterior do not depend on the starting value. `FALSE`
-  leaves the starting step size to Stan; a `step_size` (or `stepsize`)
-  in the `control` list of
+  for the rstan and stanli backends). Stan's own starting value of 1 is
+  far above the step sizes the hierarchical models in bmm adapt to, and
+  the oversized trial steps of the search print `lkj_corr_cholesky_lpdf`
+  and `von_mises_lpdf` exceptions at the start of warmup. The adapted
+  step size and the posterior do not depend on the starting value.
+  `FALSE` leaves the starting step size to Stan; a `step_size` (or
+  `stepsize`) in the `control` list of
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) always wins.
   **Default: 0.01**
 

@@ -67,7 +67,7 @@ effective sample sizes are too small, and the chains it has should be kept.</p>
 
 <dl><dt id="arg-fit">fit<a class="anchor" aria-label="anchor" href="#arg-fit"></a></dt>
 <dd><p>A <code>bmmfit</code> object sampled with MCMC (<code>algorithm = "sampling"</code>) by
-the rstan or cmdstanr backend.</p></dd>
+the rstan, cmdstanr or (experimental) stanli backend.</p></dd>
 
 
 <dt id="arg-chains">chains<a class="anchor" aria-label="anchor" href="#arg-chains"></a></dt>
@@ -116,6 +116,12 @@ differs from the one <code>fit</code> was sampled with, as it can after an updat
 bmm or brms, the new chains would not sample the same posterior, and
 <code>add_chains()</code> stops after sampling them. Refit the model with <code><a href="bmm.html">bmm()</a></code> in
 that case.</p>
+<p>For a fit sampled with the experimental stanli backend, calls that need the
+log density of the model (<code><a href="https://rdrr.io/pkg/bridgesampling/man/bridge_sampler.html" class="external-link">brms::bridge_sampler()</a></code>, <code>loo()</code> with
+<code>moment_match = TRUE</code>, <code><a href="https://mc-stan.org/rstan/reference/stanfit-method-logprob.html" class="external-link">rstan::log_prob()</a></code>) stop on the fit that
+<code>add_chains()</code> returns. Run them on <code>fit</code>, also after you have added chains.
+The first two work on a <code>fit</code> read from disk as well; <code><a href="https://mc-stan.org/rstan/reference/stanfit-method-logprob.html" class="external-link">rstan::log_prob()</a></code>
+works only in the session that sampled <code>fit</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
