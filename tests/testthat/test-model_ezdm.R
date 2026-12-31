@@ -329,6 +329,20 @@ test_that("ezdm 4par ignores nearly constant RTs at an unused boundary", {
   expect_false(any(grepl("standard deviation of the reaction times", out$warnings)))
 })
 
+# 40 lower responses without summaries: the first pass writes the placeholder -1,
+# which only the indicator column tells from a summary when update() checks the
+# stored data again
+test_that("ezdm 4par does not read its placeholder for missing summaries as nearly constant RTs", {
+  d0 <- data.frame(
+    mean_rt_upper = 0.5, mean_rt_lower = NA_real_, var_rt_upper = 0.02, var_rt_lower = NA_real_,
+    n_upper = 60L, n_trials = 100L
+  )
+  d1 <- collect_warnings(check_data(ezdm4_model(), d0, ezdm4_formula))$value
+  expect_identical(d1$var_rt_lower, -1)
+  out <- collect_warnings(check_data(ezdm4_model(), d1, ezdm4_formula))
+  expect_false(any(grepl("standard deviation of the reaction times", out$warnings)))
+})
+
 test_that("check_data() refuses reserved 4par indicator columns with other values", {
   d0 <- data.frame(
     mean_rt_upper = 0.5, mean_rt_lower = 0.6, var_rt_upper = 0.02,

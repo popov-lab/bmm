@@ -51,8 +51,11 @@ used when \code{method = "robust"}.}
 seconds) of the uniform contaminant distribution over reaction times. Can
 be numeric values or the strings "min" and "max" for data-driven bounds
 (default), which are extended by half the data range on each side (at
-least 0.1 s), as in \code{\link[=ezdm_summary_stats]{ezdm_summary_stats()}}. Only used when
-\code{method = "mixture"}. See Details for what the buffer costs.}
+least 0.1 s), as in \code{\link[=ezdm_summary_stats]{ezdm_summary_stats()}}. A reaction time outside
+numeric bounds cannot be classified as a contaminant: it stays in the
+statistics at full weight, and a warning says that the bounds do not cover
+the data. Only used when \code{method = "mixture"}. See Details for what the
+buffer costs.}
 
 \item{min_trials}{Integer. Minimum number of complete trials required to fit
 the mixture. Cells with fewer trials fall back to \code{method = "simple"} with
@@ -134,9 +137,9 @@ would not remove contaminants but bias \eqn{\kappa} upward. The
 likelihood reads the robust statistics as the mean and the variance,
 and for right-skewed reaction times both lie lower even without
 contaminants. In simulations from the model (three parameter sets,
-100 trials per cell) the median was 9-12\\% below the mean and
-\eqn{(IQR/1.349)^2} 27-32\\% below the variance; with 200,000 trials
-this raised drift rate by 8-10\\% and lowered boundary by 7-9\\%.
+100 trials per cell) the median was 9-12\% below the mean and
+\eqn{(IQR/1.349)^2} 27-32\% below the variance; with 200,000 trials
+this raised drift rate by 8-10\% and lowered boundary by 7-9\%.
 Qarehdaghi and Amani Rad (2024, p. 2074) report the same direction of
 bias for the robust EZ-CDM.}
 \item{\code{"mixture"}}{A joint EM over reaction times and angles. Contaminant
@@ -144,7 +147,7 @@ trials are uniform on \code{contaminant_bound} \emph{and} uniform on the circle;
 cognitive trials follow \code{distribution} in time and a von Mises in
 angle. All four statistics are then computed as
 responsibility-weighted moments, and \code{n_trials} is the effective number
-of clean trials. Qarehdaghi and Amani Rad (2024, pp. 2081-2086)
+of clean trials. Qarehdaghi and Amani Rad (2024, pp. 2081-2087)
 estimate the proportion of guesses from a uniform and von Mises
 mixture over the angles and then recover the decision-time moments
 from a split of the trials by accuracy; the mixture here puts both
@@ -155,8 +158,8 @@ alone.}
 
 Weighted moments, rather than the moments of the fitted parametric
 component, are used deliberately: they are distribution-free, they make
-both channels use the same weights, and they reduce exactly to the
-\code{"simple"} statistics when every weight is one. The cost is that a
+both channels use the same weights, and they equal the \code{"simple"}
+statistics up to rounding when every weight is one. The cost is that a
 contaminant hidden under the cognitive reaction-time distribution keeps
 part of its weight, so \code{var_rt} is corrected conservatively.
 
@@ -168,19 +171,22 @@ them can cut the variance substantially. Gating on BIC makes
 \code{method = "mixture"} return the plain statistics, with
 \code{contaminant_prop = 0}, when there is no evidence of contamination: in 200
 simulated contaminant-free cells of 150 trials, every row equalled the
-\code{"simple"} one. If the EM stops at \code{maxit} without converging, the gate
-judges its last iterate, which is returned if it passes; otherwise the
-plain statistics are returned. Both cases warn.
+\code{"simple"} one. The gate can still pass by chance: in a second simulation
+it did so in 3, 1 and 1 of 300 contaminant-free cells of 50, 150 and 300
+trials. Such a cell can change a lot: in the three cells of 50 trials,
+\code{var_rt} fell by 9\%, 46\% and 69\%. If the EM stops at \code{maxit} without
+converging, the gate judges its last iterate, which is returned if it
+passes; otherwise the plain statistics are returned. Both cases warn.
 
 The data-driven bounds are widened by half the data range on each side, as
 in \code{\link[=ezdm_summary_stats]{ezdm_summary_stats()}}. The wider uniform has a lower density, so the
 mixture detects less contamination than there is. In simulations with
 contaminants uniform on 0.1-4 s and 150 trials per cell, the estimated
 proportion averaged 0.034 at a true 0.050 and 0.147 at 0.200, and the
-non-decision time implied by the statistics stayed 5\\% and 13\\% too low
-(median over cells; 52\\% and 104\\% too low with \code{"simple"}). With the true
+non-decision time implied by the statistics stayed 5\% and 13\% too low
+(median over cells; 52\% and 104\% too low with \code{"simple"}). With the true
 range as \code{contaminant_bound = c(0.1, 4)} the proportions were 0.042 and
-0.192 and the non-decision time 2.5\\% and 7\\% too low. If you know the
+0.192 and the non-decision time 2.5\% and 7\% too low. If you know the
 range contaminant reaction times can take, for example the response
 window, pass it as numeric bounds.
 }

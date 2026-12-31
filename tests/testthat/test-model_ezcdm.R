@@ -100,6 +100,13 @@ test_that("ezcdm model accepts custom links", {
   expect_equal(model$links$bound, "log")
 })
 
+# the family takes its links by position
+test_that("a user link reaches the ezcdm parameter it names", {
+  code <- stancode(ezcdm_test_formula, ezcdm_valid_data(), ezcdm_test_model(links = list(bound = "softplus")))
+  expect_match(code, "bound = log1p_exp(bound);", fixed = TRUE)
+  expect_match(code, "ndt = exp(ndt);", fixed = TRUE)
+})
+
 test_that("ezcdm validates its links like the other models", {
   expect_warning(
     model <- ezcdm_test_model(links = list(bond = "softplus")),
@@ -187,7 +194,7 @@ test_that("ezcdm check_data warns about near-constant RTs whatever the formula, 
   for (formula in list(ezcdm_test_formula, hierarchical)) {
     expect_warning(
       check_data(ezcdm_test_model(), data, formula),
-      "random effect on ndt.*may.*maximum treedepth"
+      "random effect on ndt.*may.*maximum treedepth.*in \\?ezcdm"
     )
   }
 })

@@ -3134,7 +3134,7 @@ rezdm <- function(n, n_trials, drift, bound, ndt, zr = 0.5, s = 1,
 #'   and then `mean_rt` from the conditional normal, so it simulates the same
 #'   distribution that `dezcdm()` evaluates. Simulated `mean_rt` is not
 #'   truncated at `ndt`; values below it occur only at the smallest trial
-#'   counts, in at most about 0.2\% of replicates at `n_trials = 3`. That
+#'   counts, in at most about 0.2% of replicates at `n_trials = 3`. That
 #'   share is largest at small \eqn{\kappa} and falls to zero by
 #'   \eqn{\kappa = 5}.
 #'

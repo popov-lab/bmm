@@ -1401,6 +1401,9 @@ test_that("rezcdm() pairs trials, drift, bound, non-decision time and drift angl
     mrt <- ndt[k] + bound[k] / drift[k] * besselI(kappa, 1) / besselI(kappa, 0)
     obs <- sim$mean_rt[g == k]
     expect_mean_near(obs, mrt, sd(obs) / sqrt(length(obs)))
+    # the circular variance of a von Mises; 0.02 leaves room for the bias of the
+    # resultant length of 50 angles, and the three groups differ by 0.1 or more
+    expect_lt(abs(mean(sim$var_angle[g == k]) - (1 - besselI(kappa, 1) / besselI(kappa, 0))), 0.02)
   }
   # n not a multiple of the length of driftangle: draw i takes element i, and
   # a concentration of 100 over 50 trials puts each circular mean within

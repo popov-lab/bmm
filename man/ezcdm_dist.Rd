@@ -124,7 +124,7 @@ summarises them, draws \code{var_rt} from the moment-matched Gamma distribution
 and then \code{mean_rt} from the conditional normal, so it simulates the same
 distribution that \code{dezcdm()} evaluates. Simulated \code{mean_rt} is not
 truncated at \code{ndt}; values below it occur only at the smallest trial
-counts, in at most about 0.2\\% of replicates at \code{n_trials = 3}. That
+counts, in at most about 0.2\% of replicates at \code{n_trials = 3}. That
 share is largest at small \eqn{\kappa} and falls to zero by
 \eqn{\kappa = 5}.
 }

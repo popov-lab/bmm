@@ -1057,6 +1057,67 @@ test_that("ezcdm_summary_stats() warns when the contaminant proportion is clippe
   expect_gt(clipped$contaminant_prop, 0)
 })
 
+# 120 cognitive trials and 30 contaminants uniform on 0.1-4 s and on the circle,
+# as quantiles, so that the reference values below do not depend on a random
+# number generator. Eight reaction times lie above 3 s.
+ezcdm_contaminated_cell <- function() {
+  shuffle <- function(x, step) x[(seq_along(x) * step) %% length(x) + 1]
+  q <- (1:120 - 0.5) / 120
+  u <- (1:30 - 0.5) / 30
+  data.frame(
+    angle = c(0.5 + shuffle(qnorm(q, sd = 0.5), 37), shuffle(pi * (2 * u - 1), 11)),
+    rt = c(0.3 + qgamma(q, shape = 6, rate = 12), 0.1 + 3.9 * u)
+  )
+}
+
+expect_mixture_statistics <- function(result, reference) {
+  expect_lt(max(abs(unlist(result[names(reference)]) / reference - 1)), 1e-3)
+}
+
+# reference: direct maximisation of the mixture likelihood with optim() and
+# densities written out by hand, over the data range widened by half on each side
+test_that("ezcdm_summary_stats(method = 'mixture') weights the trials by the maximum-likelihood mixture", {
+  cell <- ezcdm_contaminated_cell()
+  expect_mixture_statistics(
+    ezcdm_summary_stats(cell$angle, cell$rt),
+    c(mean_angle = 0.507023526, var_angle = 0.121822814, mean_rt = 0.802179868,
+      var_rt = 0.0459875300, contaminant_prop = 0.186066185)
+  )
+})
+
+test_that("ezcdm_summary_stats() widens data-driven bounds by half the data range on each side", {
+  cell <- ezcdm_contaminated_cell()
+  buffer <- 0.5 * diff(range(cell$rt))
+  widened <- c(max(0.001, min(cell$rt) - buffer), max(cell$rt) + buffer)
+  default <- ezcdm_summary_stats(cell$angle, cell$rt)
+  plain <- ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = range(cell$rt))
+
+  expect_equal(default, ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = widened))
+  expect_gt(plain$contaminant_prop - default$contaminant_prop, 0.01)
+})
+
+# same reference method; a trial above 3 s has the cognitive component only
+test_that("ezcdm_summary_stats() warns about RTs outside numeric bounds and keeps them at full weight", {
+  cell <- ezcdm_contaminated_cell()
+  out <- collect_warnings(ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = c(0.05, 3)))
+  expect_length(out$warnings, 1L)
+  expect_match(out$warnings, "Upper contaminant bound \\(3\\) is less than the maximum observed RT")
+  expect_mixture_statistics(out$value, c(
+    mean_angle = 0.503472901, var_angle = 0.199943482, mean_rt = 1.00121553,
+    var_rt = 0.484365680, contaminant_prop = 0.0930890531
+  ))
+
+  out <- collect_warnings(ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = c(0.2, 4)))
+  expect_length(out$warnings, 1L)
+  expect_match(out$warnings, "Lower contaminant bound \\(0.2\\) is greater than the minimum observed RT")
+
+  # a lower bound above the resolved "max" falls back to the default bounds
+  out <- collect_warnings(ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = c(20, "max")))
+  expect_length(out$warnings, 1L)
+  expect_match(out$warnings, "Resolved contaminant bounds are invalid \\(lower >= upper\\). Using data range with buffer.")
+  expect_equal(out$value, ezcdm_summary_stats(cell$angle, cell$rt))
+})
+
 test_that("ezcdm_summary_stats() validates the contamination arguments", {
   withr::local_seed(9)
   angle <- brms::rvon_mises(40, mu = 0, kappa = 3)

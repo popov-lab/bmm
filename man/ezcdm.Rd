@@ -18,7 +18,7 @@ ezcdm(
 \arguments{
 \item{mean_angle}{The name of the variable coding the circular mean of the
 response angles (in radians) in the data. Circular means coded on
-[0, \eqn{2\pi}) are wrapped to [\eqn{-\pi}, \eqn{\pi}), the range of the
+[0, \eqn{2\pi}) are wrapped to \eqn{(-\pi, \pi]}, the range of the
 circular means that \code{posterior_predict()} and \code{pp_check()} simulate.}
 
 \item{var_angle}{The name of the variable coding the circular variance of the
@@ -41,7 +41,7 @@ alternative to the default "log" link that grows linearly for large values
 and avoids the numerical blow-up of \code{exp()}. The drift angle \code{driftangle}
 has an identity link on the radian scale. Coding the responses as
 deviations from the target keeps it near 0, far from the wrap-around at
-\eqn{\pm\pi}; for data centered near \eqn{\pm\pi},
+\eqn{\pm\pi}{+-pi}; for data centered near \eqn{\pm\pi}{+-pi},
 \code{links = list(driftangle = "tan_half")} keeps the angle in
 \eqn{(-\pi, \pi]}. A name that is not a parameter of the model is an
 error (a close misspelling is read as the parameter, with a warning), and
@@ -167,8 +167,11 @@ ran at the maximum treedepth in every fit we simulated. \code{bmm()} warns when 
 reaction times is below 5\% of their mean, a limit that grows beyond 200
 trials to 8\% at 512 trials, because more trials fix the non-decision
 time more tightly; summaries of fewer than 30 trials are not checked.
-The published ranges of the EZ-CDM parameters imply 13\% or more, so
-check such rows for errors in the summaries first.
+With drift rate and boundary between 0.5 and 4.5, the range that
+Qarehdaghi and Amani Rad (2024, p. 2066) simulated, the model implies a
+standard deviation of at least 12.8\% of the mean for a non-decision time of
+0.3 s and of at least 8.4\% for 0.5 s, so check such rows for errors in the
+summaries first.
 }
 
 \examples{
