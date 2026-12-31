@@ -5,6 +5,9 @@
 # gets a test block of its own (R6) and the report is cached per file. The
 # model_performance() block reads that cache; testthat runs blocks in file
 # order, so it is placed after the per-fixture blocks and finds them filled.
+# insight, which report reads the fit through, stops on a fit with group-level
+# terms without reformulas and only suggests it, so the blocks that read such
+# a fit are gated on it.
 
 report_cache <- new.env(parent = emptyenv())
 
@@ -24,6 +27,7 @@ for (case in model_test_cases("fixture")) {
   test_that(paste0("report() describes the fit in ", case$file, " in bmm's terms"), {
     skip_if_not_installed("report")
     skip_if_not_installed("performance")
+    skip_if_not_installed("reformulas")
     cached <- fixture_report(case$file)
     label <- report_fit_label(cached$fit)
     text <- as.character(cached$report)
@@ -93,6 +97,7 @@ test_that("report_model() lists all response variables in one sentence", {
 
 test_that("report_model() names the grouping factors of the random effects", {
   skip_if_not_installed("report")
+  skip_if_not_installed("reformulas")
   fit <- load_fixture_fit("bmmfit_m3_ppcheck.rds")
   expect_match(
     suppressMessages(report::report_model(fit)),
@@ -117,6 +122,7 @@ test_that("report_priors() gives the sentences of prior_info()", {
 test_that("report_info() replaces report's threshold sentence with the fit's convergence numbers", {
   skip_if_not_installed("report")
   skip_if_not_installed("performance")
+  skip_if_not_installed("reformulas")
   for (case in model_test_cases("fixture")) {
     cached <- fixture_report(case$file)
     fit <- cached$fit
@@ -147,6 +153,7 @@ test_that("report_info() replaces report's threshold sentence with the fit's con
 test_that("model_performance() returns only the indices defined for bmm models", {
   skip_if_not_installed("report")
   skip_if_not_installed("performance")
+  skip_if_not_installed("reformulas")
   for (case in model_test_cases("fixture")) {
     cached <- fixture_report(case$file)
     perf <- attr(attr(cached$report, "table"), "performance")
