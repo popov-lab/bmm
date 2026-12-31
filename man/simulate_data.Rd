@@ -94,15 +94,16 @@ columns they read and of the parameters, \code{\link[=mixture3p]{mixture3p()}} a
 rows that share the set size and the values of every \code{nt_features} column
 (those beyond a row's set size included; for \code{\link[=imm]{imm()}} also of every
 \code{nt_distances} column), \code{\link[=ddm]{ddm()}} and \code{\link[=cswald]{cswald()}} the rows that share their
-parameter values, and \code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of
-options.
+parameter values, \code{\link[=sdm]{sdm()}} with \code{options} the rows that offer the same set
+of options, and \code{\link[=sdt_ranking]{sdt_ranking()}} the rows with the same number of options.
 }
 \section{Design}{
 
 The columns each model reads from \code{design}, under the names the model was
 specified with:\tabular{ll}{
    Model \tab Columns \cr
-   \code{\link[=sdm]{sdm()}}, \code{\link[=ddm]{ddm()}}, \code{\link[=cswald]{cswald()}} \tab none \cr
+   \code{\link[=ddm]{ddm()}}, \code{\link[=cswald]{cswald()}} \tab none \cr
+   \code{\link[=sdm]{sdm()}} \tab the \code{options} columns and the \code{n_alternatives} column, where they name columns; none otherwise \cr
    \code{\link[=mixture2p]{mixture2p()}} \tab \code{set_size} (if it names a column) for the versions \code{"slot"} and \code{"slot_averaging"}; none for \code{"simple"} \cr
    \code{\link[=mixture3p]{mixture3p()}} \tab \code{set_size} (if it names a column), \code{nt_features}, of which a row's first \code{set_size - 1} are read \cr
    \code{\link[=imm]{imm()}} \tab as \code{\link[=mixture3p]{mixture3p()}}, plus \code{nt_distances} for the versions \code{"full"} and \code{"bsc"} \cr

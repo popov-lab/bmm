@@ -63,8 +63,8 @@
 #' rows that share the set size and the values of every `nt_features` column
 #' (those beyond a row's set size included; for [imm()] also of every
 #' `nt_distances` column), [ddm()] and [cswald()] the rows that share their
-#' parameter values, and [sdt_ranking()] the rows with the same number of
-#' options.
+#' parameter values, [sdm()] with `options` the rows that offer the same set
+#' of options, and [sdt_ranking()] the rows with the same number of options.
 #'
 #' @section Design:
 #' The columns each model reads from `design`, under the names the model was
@@ -72,7 +72,8 @@
 #'
 #' | Model | Columns |
 #' |:--|:--|
-#' | [sdm()], [ddm()], [cswald()] | none |
+#' | [ddm()], [cswald()] | none |
+#' | [sdm()] | the `options` columns and the `n_alternatives` column, where they name columns; none otherwise |
 #' | [mixture2p()] | `set_size` (if it names a column) for the versions `"slot"` and `"slot_averaging"`; none for `"simple"` |
 #' | [mixture3p()] | `set_size` (if it names a column), `nt_features`, of which a row's first `set_size - 1` are read |
 #' | [imm()] | as [mixture3p()], plus `nt_distances` for the versions `"full"` and `"bsc"` |
