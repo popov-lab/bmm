@@ -64,9 +64,19 @@ printed. Set refresh = 0 to turn this off as well. If using backend =
 additional progress bars.}
 
 \item{backend}{Character. The backend to use for fitting the model. Can be
-"rstan" or "cmdstanr". If NULL (the default), "cmdstanr" will be used if
-the cmdstanr package is installed, otherwise "rstan" will be used. You can
-set the default backend using global \code{options(brms.backend = "rstan"/"cmdstanr")}}
+"rstan", "cmdstanr" or "stanli". If NULL (the default), "cmdstanr" will be
+used if the cmdstanr package is installed, otherwise "rstan" will be used.
+You can set the default backend using global
+\code{options(brms.backend = "rstan"/"cmdstanr")}.
+"stanli" is experimental: it fits without a C++ toolchain and is used only
+when you ask for it, so the default does not change. It needs brms 2.24.0
+or later and the stanli package, which is not on CRAN:
+\code{install.packages("stanli", repos = c("https://seantalts.r-universe.dev", getOption("repos")))}.
+This installs a binary on Windows and macOS with a current version of R; on
+Linux and older versions of R it builds stanli from source, which needs a
+C++ toolchain. Run \code{bmm_setup(backend = "stanli")} to check it. \code{cswald()}
+with \code{version = "simple"} cannot be fitted with it yet; use "cmdstanr" or
+"rstan" for that model.}
 
 \item{file}{Either \code{NULL} or a character string. If a string, the fitted
 model object is saved via \link{saveRDS} in a file named after the string. The
@@ -107,8 +117,8 @@ interactive prompt differently than last time forces a refit.}
 
 \item{...}{Further arguments passed to \code{\link[brms:brm]{brms::brm()}} or Stan. See the
 description of \code{\link[brms:brm]{brms::brm()}} for more details. Unless \code{control} names a
-\code{step_size} (\code{stepsize} for the rstan backend), bmm adds the starting step
-size set in \code{\link[=bmm_options]{bmm_options()}} to it; the other entries of \code{control} are kept.
+\code{step_size} (or \code{stepsize}), bmm adds the starting step size set in
+\code{\link[=bmm_options]{bmm_options()}} to it; the other entries of \code{control} are kept.
 \code{stanvars} are added to the ones the model sets up, so pass only your own;
 the fit keeps them for \code{\link[=update]{update()}}.}
 }

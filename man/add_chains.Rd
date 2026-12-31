@@ -8,7 +8,7 @@ add_chains(fit, chains = 1, seed = NULL, ...)
 }
 \arguments{
 \item{fit}{A \code{bmmfit} object sampled with MCMC (\code{algorithm = "sampling"}) by
-the rstan or cmdstanr backend.}
+the rstan, cmdstanr or (experimental) stanli backend.}
 
 \item{chains}{The number of chains to add, a positive whole number.}
 
@@ -54,6 +54,13 @@ differs from the one \code{fit} was sampled with, as it can after an update of
 bmm or brms, the new chains would not sample the same posterior, and
 \code{add_chains()} stops after sampling them. Refit the model with \code{\link[=bmm]{bmm()}} in
 that case.
+
+For a fit sampled with the experimental stanli backend, calls that need the
+log density of the model (\code{brms::bridge_sampler()}, \code{loo()} with
+\code{moment_match = TRUE}, \code{rstan::log_prob()}) stop on the fit that
+\code{add_chains()} returns. Run them on \code{fit}, also after you have added chains.
+The first two work on a \code{fit} read from disk as well; \code{rstan::log_prob()}
+works only in the session that sampled \code{fit}.
 }
 \examples{
 \dontshow{if (identical(Sys.getenv("BMM_EXAMPLES"), "true")) withAutoprint(\{ # examplesIf}

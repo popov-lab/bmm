@@ -6,6 +6,7 @@
 \alias{find_predictors.bmmfit}
 \alias{find_response.bmmfit}
 \alias{get_data.bmmfit}
+\alias{get_modelmatrix.bmmfit}
 \alias{find_parameters.bmmfit}
 \alias{get_priors.bmmfit}
 \alias{model_info.bmmfit}
@@ -34,6 +35,8 @@
   verbose = FALSE,
   ...
 )
+
+\method{get_modelmatrix}{bmmfit}(x, ...)
 
 \method{find_parameters}{bmmfit}(
   x,
@@ -118,6 +121,9 @@ response columns you named, such as the \code{rating} column of
 \code{\link[=sdt_rating]{sdt_rating()}} or the \code{judgment} and \code{confidence} columns of
 \code{\link[=sdt_cdp]{sdt_cdp()}}. The model frame stored in the fit is always the
 source; \code{source} is ignored.
+\item \code{get_modelmatrix()} returns the design matrix of the \code{conditional}
+formula: one row per row of \code{get_data()}, with a column for the
+intercept and the columns of all population-level predictors.
 \item \code{find_parameters()} returns the names of the posterior draws in one
 element per model parameter (\verb{<parameter>} for the population-level
 coefficients, \verb{<parameter>_random} for the group-level ones), without
