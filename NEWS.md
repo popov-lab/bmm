@@ -71,7 +71,7 @@
 <!-- [1.6.0] `supported_models()` and `parameters()` removed; use `bmm_models()` and `parameter_info()` -->
 <!-- [1.6.0] `fit_model()`, `IMMfull()`, `IMMabc()`, `IMMbsc()`, `sdmSimple()`, `setsize =`, `parallel =` removed -->
 <!-- [1.6.0] an argument a model constructor does not use is an error, not a warning (#552) -->
-<!-- [1.6.0] the `log` default of five density functions changes (#553) -->
+* [1.6.0] `dm3()`, `dmpt()`, `dddm()`, `dcswald()` and `dezdm()`: a call without `log` now returns the density. Up to bmm 1.5 it returned the log density. The default of `log` is now `FALSE`, as in base R and the other density functions of bmm. Such a call gives no warning, so check scripts that sum or compare its values, and write `log = TRUE` to keep the log density. Calls that pass `log`, and fits with `bmm()`, give what they gave before (#553).
 
 ### Changes to default priors
 <!-- From 1.5.0 every change to a default prior is listed here (ADR 0008 § D4); defaults do not change inside a minor line. -->
@@ -91,7 +91,7 @@
 * `model_spec()` of `ezdm()` returns new default priors, in both versions: `main` of `drift` is normal(0,2) (before: cauchy(0,1)) and `main` of `bound` is normal(0.25,0.4) (before: normal(0,0.5)) (#759).
 <!-- [1.6.0] contract changes (ADR 0005 announcement rule), filled by the pull request that lands each: -->
 <!-- [1.6.0] `bmm_contract_version()` = 1.0 pinned; `register_bmm_model()` (#442) -->
-<!-- [1.6.0] the `log` default of `dm3()`, `dmpt()`, `dddm()`, `dcswald()`, `dezdm()` becomes FALSE (#553) -->
+* [1.6.0] The density that `model_spec()$functions` names for `m3()`, `mpt()`, `ddm()`, `cswald()` and `ezdm()` returns the density when `log` is not passed, as for every other model. In bmm 1.5 these five returned the log density. A package that calls the named function should pass `log`, which gives the same result in every version (#553).
 <!-- [1.6.0] `supported_models()` and `parameters()` removed (#474, #481) -->
 
 ### Other changes
