@@ -69,6 +69,8 @@ bmm's `d*`/`r*` functions or the Stan likelihood; the file header says how.
 | `imm` (full) | source drawn per trial, von Mises by rejection | 20, 50 x 100, 300, 600 | 150 | to come |
 | `mixture2p` | source drawn per trial, von Mises by rejection | 20, 50 x 30, 100, 300 | 50 | to come |
 | `mixture3p` | source (target, lure, guess) drawn per trial, von Mises by rejection | 20, 50 x 60, 150, 300 | 100 | to come |
+| `rdm` (simple) | every accumulator's first passage built from Brownian motion, the first wins | 20, 50 x 60, 160, 300 | 100 | to come |
+| `rdm` (custom) | as `rdm` (simple), with a start range and accumulator counts that vary over trials | 20, 50 x 60, 160, 300 | 100 | to come |
 | `sdm` (von Mises) | inverse CDF of the density on a fine grid | 20, 50 x 30, 100, 300 | 50 | to come |
 | `sdm` (Laplace) | inverse CDF of the density on a fine grid | 20, 50 x 30, 100, 300 | 50 | to come |
 | `psychometric_function` | observer with lapse and guess, cumulative normal | 20, 50 x 30, 100, 300 | 50 | to come |

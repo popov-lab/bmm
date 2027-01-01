@@ -16,6 +16,7 @@ constructor_calls <- function() {
     mixture3p = quote(mixture3p("y", nt_features = "x", set_size = 2)),
     mpt = bquote(mpt(.(tree))),
     psychometric_function = quote(psychometric_function("y", "x")),
+    rdm = quote(rdm("rt", "resp", n_choices = 2)),
     sdm = quote(sdm("y")),
     sdt_cdp = quote(sdt_cdp(stimulus = "s", n_new = 2, n_old = 2)),
     sdt_mafc = quote(sdt_mafc("k", "n", m = 3)),

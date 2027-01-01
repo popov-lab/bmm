@@ -106,6 +106,19 @@ reference_cases <- function() {
         data = dat, seed = 115
       )
     }),
+    # three options, so an error trial has two error accumulators in the race
+    rdm = withr::with_seed(119, {
+      dat <- rbind(
+        cbind(rrdm(150, drift = c(4, 1.2, 1.2), gap = 1.3, ndt = 0.3), cond = "A"),
+        cbind(rrdm(150, drift = c(2.5, 1.2, 1.2), gap = 1.3, ndt = 0.3), cond = "B")
+      )
+      dat$cond <- two_conds(dat$cond)
+      list(
+        model = rdm(rt = "rt", response = "response", n_choices = 3),
+        formula = bmf(driftc ~ cond, drifte ~ 1, gap ~ 1, ndt ~ 1),
+        data = dat, seed = 119
+      )
+    }),
     sdm = list(
       model = sdm(resp_error = "dev_rad"),
       formula = bmf(c ~ 0 + set_size, kappa ~ 0 + set_size),
