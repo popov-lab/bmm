@@ -265,6 +265,16 @@ test_that("bmm() stops on the removed argument parallel and names cores", {
   }
 })
 
+test_that("bmm() stops on the old argument model_type and points to ?bmm", {
+  dat <- data.frame(y = c(-0.5, 0.1, 0.4, 1.2))
+  expect_error(
+    bmm(bmf(c ~ 1, kappa ~ 1), dat, sdm("y"), backend = "mock", mock_fit = 1, rename = FALSE,
+        model_type = "sdmSimple"),
+    'The "model_type" argument was deprecated on Feb 3, 2024. Either:\n- See ?bmm for the new usage',
+    fixed = TRUE
+  )
+})
+
 test_that("check_data() methods see the name of the user's data", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   withr::local_seed(445)
