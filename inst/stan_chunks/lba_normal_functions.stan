@@ -3,15 +3,14 @@ real lba_normal_g(real z) {
   return z * Phi(z) + exp(std_normal_lpdf(z |));
 }
 
-// z * Phi(-z) - phi(z), an antiderivative of the standard normal upper tail
-real lba_normal_h(real z) {
-  return z * Phi(-z) - exp(std_normal_lpdf(z |));
+// standard normal upper tail Phi(-z), by erfc where Stan's Phi() returns 0
+real lba_normal_upper(real z) {
+  return z > 37.5 ? 0.5 * erfc(0.7071067811865476 * z) : Phi(-z);
 }
 
-// 1 - z * Phi(-z) / phi(z) for z above 30, by its asymptotic series
-real lba_normal_mills_gap(real z) {
-  real q = inv_square(z);
-  return q * (1 - q * (3 - q * (15 - q * (105 - 945 * q))));
+// z * Phi(-z) - phi(z), an antiderivative of the standard normal upper tail
+real lba_normal_h(real z) {
+  return z * lba_normal_upper(z) - exp(std_normal_lpdf(z |));
 }
 
 // log survivor for a mean drift a > 30 SDs below zero, whose drifts up to e, or up to e + delta, are too slow to finish
@@ -19,14 +18,14 @@ real lba_normal_tail_log_surv(real a, real e, real delta) {
   real mid = e + 0.5 * delta;
   real hi = e + delta;
   real z_m = a + mid;
-  real gap_a = lba_normal_mills_gap(a);
+  real gap_a = lba_mills_gap(a);
   if (delta * z_m < 1e-2) {
-    real gap_m = lba_normal_mills_gap(z_m);
+    real gap_m = lba_mills_gap(z_m);
     real log_ratio = log1m(gap_m) - log1m(gap_a) - log1p(mid / a) - mid * (a + 0.5 * mid);
     return lba_log_clip(-expm1(log_ratio) - exp(log_ratio) * square(delta * z_m) / (24 * (1 - gap_m)));
   }
-  return log1m(a * (exp(-e * (a + 0.5 * e)) * lba_normal_mills_gap(a + e)
-                    - exp(-hi * (a + 0.5 * hi)) * lba_normal_mills_gap(a + hi)) / (delta * (1 - gap_a)));
+  return log1m(a * (exp(-e * (a + 0.5 * e)) * lba_mills_gap(a + e)
+                    - exp(-hi * (a + 0.5 * hi)) * lba_mills_gap(a + hi)) / (delta * (1 - gap_a)));
 }
 
 // log of the drift rate times its normal density, integrated over the rates that reach b at time t
@@ -76,7 +75,7 @@ real lba_normal_single_lccdf(real t, real v, real b, real A, real s) {
   if (delta < 1e-4) {
     real z_m = 0.5 * (z_lo + z_hi);
     real corr = square(delta) / 24 * z_m * exp(std_normal_lpdf(z_m |));
-    num = (v >= 0 ? Phi(z_m) + expm1(log_denom) : exp(log_denom) - Phi(-z_m)) - corr;
+    num = (v >= 0 ? Phi(z_m) + expm1(log_denom) : exp(log_denom) - lba_normal_upper(z_m)) - corr;
   } else if (v >= 0) {
     num = (lba_normal_g(z_hi) - lba_normal_g(z_lo)) / delta + expm1(log_denom);
   } else {

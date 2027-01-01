@@ -8,11 +8,17 @@ real lba_log_floor() {
   return log(1e-300);
 }
 
+// 1 - z * Phi(-z) / phi(z) for z above 30, by its asymptotic series
+real lba_mills_gap(real z) {
+  real q = inv_square(z);
+  return q * (1 - q * (3 - q * (15 - q * (105 - 945 * q))));
+}
+
 // log of the standard normal CDF
 real lba_log_Phi(real z) {
   if (z >= 0) return log1m(0.5 * erfc(0.7071067811865476 * z));
   if (z > -37) return log(0.5 * erfc(-0.7071067811865476 * z));
-  return std_normal_lcdf(z |);
+  return std_normal_lpdf(z |) - log(-z) + log1m(lba_mills_gap(-z));
 }
 
 // log(Phi(hi) - Phi(lo)) for hi > lo

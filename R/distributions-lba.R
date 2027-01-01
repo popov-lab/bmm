@@ -302,9 +302,13 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 #   adjoint of a branch whose value is discarded: a numerator that has rounded
 #   to zero is floored at log(1e-300), and x = 0 never reaches log1m_exp(),
 #   whose partial there is +Inf.
-# - log Phi(z) is spelled with erfc down to z = -37 for its exact derivative
-#   (std_normal_lcdf's is approximate), with the upper tail through log1m so
-#   that expm1() of the result keeps 1 - Phi(z) at full relative precision.
+# - log Phi(z) is spelled with erfc down to z = -37 and with the series of Mills'
+#   ratio below it for its exact derivative (std_normal_lcdf's is approximate,
+#   and the density for v < 0 multiplies its error, by 6e4 at t = 300), with
+#   the upper tail through log1m so that expm1() of the result keeps
+#   1 - Phi(z) at full relative precision.
+# - The upper tail Phi(-z) is taken from erfc above z = 37.5, where Stan's Phi()
+#   returns 0 and pnorm() does not.
 .lba_normal_log_M <- function(t, v, b, A, s) {
   z_lo <- ((b - A) / t - v) / s
   z_hi <- (b / t - v) / s

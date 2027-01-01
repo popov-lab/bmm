@@ -246,12 +246,13 @@ test_that("Stan code for normal LBA contains expected elements", {
   code <- bmm:::.lba_stan_code("lba_normal_simple", c("driftc", "drifte"), "normal")
   expect_true(grepl("lba_normal_single_lpdf", code))
   expect_true(grepl("lba_normal_single_lccdf", code))
-  expect_true(grepl("std_normal_lcdf", code))
   expect_true(grepl("lba_log_clip", code))
   # single-pass race replaces the lba_race_loglik helper
   expect_false(grepl("lba_race_loglik", code))
   expect_true(grepl("lba_reps", code))
   expect_false(grepl("Phi_approx", code))
+  # its Stan gradient is an approximation whose error the density magnifies
+  expect_false(grepl("std_normal_lcdf", code))
 })
 
 test_that("LBA generated Stan code uses vectorized custom likelihoods", {
@@ -589,7 +590,7 @@ test_that("plba() follows its definition when the mean drift is 30 to 60 SDs bel
                stats::pnorm(v / s, log.p = TRUE))
     }, 0, sp, rel.tol = 1e-10)$value / sp
   }
-  cases <- expand.grid(t = c(30, 300), v = c(-15.5, -18.45, -20, -30), sp = c(1e-3, 0.4))
+  cases <- expand.grid(t = c(30, 300), v = c(-15.5, -18.45, -20, -30), sp = c(1e-8, 1e-3, 0.4))
   for (i in seq_len(nrow(cases))) {
     x <- cases[i, ]
     expect_equal(

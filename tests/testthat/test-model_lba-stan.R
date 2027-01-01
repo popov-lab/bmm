@@ -66,13 +66,15 @@
 }
 
 # mean drifts where Phi(v / s) nears the smallest double or is 0, with a wide and
-# a narrow start range
+# a narrow start range; in the last three rows Phi(v / s) is above 1e-300 and
+# Stan's Phi() already returns 0 for the drifts that finish
 .lba_kernel_far_below <- function() {
   g <- data.frame(
-    t = c(0.5, 30, 300, 30, 300), v = c(-40, -36.9, -40, -60, -40),
-    A = c(0.4, 0.4, 0.4, 1e-3, 1e-8), gap = c(0.5, 0.01, 0.01, 0.01, 0.01)
+    t = c(0.5, 30, 300, 30, 300, 0.5, 1, 1), v = c(-40, -36.9, -40, -60, -40, -92.6, -37.045, -37.045),
+    A = c(0.4, 0.4, 0.4, 1e-3, 1e-8, 0.5, 1e-4, 5e-5), gap = c(0.5, 0.01, 0.01, 0.01, 0.01, 0.1, 0.4549001, 0.455),
+    s = c(1, 1, 1, 1, 1, 2.5, 1, 1)
   )
-  transform(g, b = gap + A, s = 1, dist = "normal")
+  transform(g, b = gap + A, dist = "normal")
 }
 
 # One fixed_param sample of the whole grid, cached: the grid and R twins never
@@ -122,6 +124,7 @@ test_that("Stan normal LBA kernel matches the R kernel on the grid", {
   expect_gt(sum(ok_lpdf), 0)
   expect_lt(max(abs(d$stan_lpdf[ok_lpdf] - d$r_lpdf[ok_lpdf])), 1e-6)
   expect_lt(max(abs(d$stan_lsurv[ok_lsurv] - d$r_lsurv[ok_lsurv])), 1e-6)
+  expect_lt(max(d$stan_lsurv[d$v / d$s < -30]), 0)
 })
 
 # Independent of both the closed-form M assembly (R) and its Stan twin: the
@@ -171,10 +174,11 @@ test_that("Stan normal LBA lpdf matches an independent start-point quadrature", 
 # once bmm's namespace is loaded): autodiff versus finite differences of the
 # drift partial at points where the Phi difference and the truncation
 # denominator, both once taken from std_normal_lcdf (whose Stan gradient is a
-# piecewise approximation), were off by 17 %, 7 %, 2.2 % and 0.17 %. The log
-# survivor is checked where the mean drift is so far below zero that
-# Phi(v / s) underflows, against the slope of the R kernel: a wrong constant in
-# place of the survivor has finite differences that agree with its gradient.
+# piecewise approximation), were off by 17 %, 7 %, 2.2 % and 0.17 %. Where the
+# mean drift is so far below zero that Phi(v / s) underflows, both functions are
+# checked against the slope of the R kernel: a wrong constant in place of the
+# survivor has finite differences that agree with its gradient, and those of the
+# density are rounding at cmdstan's step.
 test_that("Stan normal LBA drift gradients match finite differences", {
   skip_unless_stan_tests()
   skip_on_cran()
@@ -195,25 +199,25 @@ test_that("Stan normal LBA drift gradients match finite differences", {
   )
 
   pts <- data.frame(
-    t = c(4.6415888, 10, 4.6415888, 0.4641589, 30, 300, 300),
-    v = c(-2, -2, 3, 8, -40, -40, -60),
-    b = c(rep(0.3, 4), 0.41, 0.41, 0.01 + 1e-8),
-    A = c(rep(0.25, 4), 0.4, 0.4, 1e-8),
-    s = c(0.3, 0.3, 1, 2.5, 1, 1, 1),
-    surv = rep(0:1, c(4, 3))
+    t = c(4.6415888, 10, 4.6415888, 0.4641589, 30, 100, 30, 300, 300),
+    v = c(-2, -2, 3, 8, -40, -42, -40, -40, -60),
+    b = c(rep(0.3, 4), rep(0.41, 4), 0.01 + 1e-8),
+    A = c(rep(0.25, 4), rep(0.4, 4), 1e-8),
+    s = c(0.3, 0.3, 1, 2.5, rep(1, 5)),
+    surv = rep(0:1, c(6, 3))
   )
   for (i in seq_len(nrow(pts))) {
-    # error = 1 keeps cmdstan from aborting at its own 1e-6 threshold so the
+    # error = 1e3 keeps cmdstan from aborting at its own 1e-6 threshold so the
     # expectation below sees the numbers
     invisible(utils::capture.output(diag <- mod$diagnose(
       data = as.list(pts[i, c("t", "b", "A", "s", "surv")]),
-      init = list(list(v = pts$v[i])), error = 1
+      init = list(list(v = pts$v[i])), error = 1e3
     )))
     g <- diag$gradients()
     slope <- g$finite_diff
-    if (pts$surv[i] == 1) {
-      v <- pts$v[i] + c(-1e-4, 1e-4)
-      slope <- diff(.lba_lsurv_single(pts$t[i], v, pts$b[i], pts$A[i], pts$s[i], "normal")) / 2e-4
+    if (pts$v[i] < -30) {
+      kernel <- if (pts$surv[i] == 1) .lba_lsurv_single else .lba_lpdf_single
+      slope <- diff(kernel(pts$t[i], pts$v[i] + c(-0.1, 0.1), pts$b[i], pts$A[i], pts$s[i], "normal")) / 0.2
     }
     expect_lt(abs(g$model - slope), 1e-4 * max(abs(slope), 1e-3))
   }
