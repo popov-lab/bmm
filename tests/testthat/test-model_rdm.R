@@ -1589,9 +1589,12 @@ test_that("the initial ndt of rdm is drawn from 0.4 to 0.6 times the fastest res
 # Two parameter sets far apart, placed on random rows: a near threshold with no
 # start range and drifts that favour the first accumulator, and a far threshold
 # with a wide start range that favours the others. ndt is the same, so a draw
-# paired with the other row's threshold or start range crosses 0.8 s, and one
-# paired with the other row's drifts picks the other accumulator. Shares at
-# 2e4 rows: 0.95-0.98 and 0.02-0.03 for the first accumulator, RTs 99 % apart
+# paired with the other row's threshold crosses 0.8 s, and one paired with the
+# other row's drifts picks the other accumulator. Shares at 2e4 rows: 0.95-0.98
+# and 0.02-0.03 for the first accumulator, RTs 99 % apart. The other
+# row's start range leaves these shares on their side but moves the mean RTs to
+# 0.447 and 1.364 (simple) or 0.449 and 1.675 (custom). mean_rt is the integral
+# of the race's survivor, from stats::pnorm() and quadrature without bmm code
 test_that("simulate_data() of rdm draws each row from that row's parameters", {
   withr::local_seed(502)
   n <- 2000
@@ -1601,11 +1604,11 @@ test_that("simulate_data() of rdm draws each row from that row's parameters", {
   cases <- list(
     simple = list(model = rdm("rt", "response", n_choices = 3),
                   pars = list(driftc = ifelse(near, 6, 0.3), drifte = ifelse(near, 0.3, 2)),
-                  first = 1L),
+                  first = 1L, mean_rt = c(near = 0.363, far = 1.577)),
     custom = list(model = rdm("rt", "label", version = "custom"),
                   pars = list(correct = ifelse(near, 6, 0.3), lure = ifelse(near, 0.3, 2)),
                   formula = bmf(correct ~ 1, lure ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1),
-                  first = "correct")
+                  first = "correct", mean_rt = c(near = 0.365, far = 1.928))
   )
 
   for (version in names(cases)) {
@@ -1618,6 +1621,8 @@ test_that("simulate_data() of rdm draws each row from that row's parameters", {
     expect_identical(data[c("row", "cond")], design, label = version)
     expect_gt(mean(data$rt[near] < 0.8), 0.95, label = version)
     expect_gt(mean(data$rt[!near] > 0.8), 0.95, label = version)
+    expect_lt(abs(mean(data$rt[near]) - case$mean_rt[["near"]]), 0.03, label = version)
+    expect_lt(abs(mean(data$rt[!near]) - case$mean_rt[["far"]]), 0.1, label = version)
     expect_gt(mean(response[near] == case$first), 0.9, label = version)
     expect_lt(mean(response[!near] == case$first), 0.07, label = version)
   }

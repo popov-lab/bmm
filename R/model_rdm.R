@@ -440,12 +440,12 @@ bmf2bf.rdm_custom <- function(model, formula) {
 # helper: a vector or array temporary in a per-row Stan function is allocated
 # on the autodiff stack for every observation on every leapfrog step, and the
 # unrolled form measured 22% (sp fixed) and 8% (sp free) less time per
-# gradient with bitwise-identical log density and gradients
-# (local/logs/benchmark_rdm_2026-09-25.md). The winner contributes log(n_win)
-# and n_win - 1 survival copies, each loser n_j copies; the strict reps > 0
-# guard keeps zero-count or underflowed survivals out of the sum (0 * -inf
-# would poison the likelihood with NaN). Only the constructor's default sp
-# (see .rdm_start_var) takes the plain-Wald path.
+# gradient with bitwise-identical log density and gradients. The winner
+# contributes log(n_win) and n_win - 1 survival copies, each loser n_j
+# copies; the strict reps > 0 guard keeps zero-count or underflowed
+# survivals out of the sum (0 * -inf would poison the likelihood with NaN).
+# Only the constructor's default sp (see .rdm_start_var) takes the
+# plain-Wald path.
 .rdm_stan_code <- function(family_name, cat_names, start_var) {
   n_cats <- length(cat_names)
   cat_args <- paste(paste0("vector ", cat_names), collapse = ", ")

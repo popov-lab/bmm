@@ -41,8 +41,9 @@ the fit, so \code{thetat = 0.6} with \code{thetant = 0.2} gives a probability of
 recall of 0.75 there.}
 
 \item{...}{\code{n_trials}, the number of observations when \code{design} is \code{NULL};
-\code{formula}, the \code{\link[=bmmformula]{bmmformula()}} with the activation functions, for the
-custom versions of \code{\link[=m3]{m3()}} and \code{\link[=rdm]{rdm()}}, whose parameters exist only in that formula.}
+\code{formula}, the \code{\link[=bmmformula]{bmmformula()}} of the model, for the custom versions of
+\code{\link[=m3]{m3()}} and \code{\link[=rdm]{rdm()}}, whose parameters exist only there: in the activation
+functions of \code{\link[=m3]{m3()}}, and as the names of the accumulators of \code{\link[=rdm]{rdm()}}.}
 }
 \value{
 A data frame: \code{design} with the response columns added. It carries

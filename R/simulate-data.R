@@ -34,8 +34,9 @@
 #'   the fit, so `thetat = 0.6` with `thetant = 0.2` gives a probability of
 #'   recall of 0.75 there.
 #' @param ... `n_trials`, the number of observations when `design` is `NULL`;
-#'   `formula`, the [bmmformula()] with the activation functions, for the
-#'   custom versions of [m3()] and [rdm()], whose parameters exist only in that formula.
+#'   `formula`, the [bmmformula()] of the model, for the custom versions of
+#'   [m3()] and [rdm()], whose parameters exist only there: in the activation
+#'   functions of [m3()], and as the names of the accumulators of [rdm()].
 #'
 #' @details
 #' The values are converted from the link scale with the inverse of each

@@ -170,6 +170,11 @@ for (case_name in names(draw_free_cases())) {
     response <- insight::find_response(fit)
     columns <- names(insight::get_data(fit))
     expect_true(length(response) > 0 && all(response %in% columns))
+    # the user's response columns lead the trial rows; the cells of an
+    # aggregated model such as ezdm() keep the order of the brms frame
+    if (model_spec(fit)$trial_level) {
+      expect_identical(utils::head(columns, length(response)), response)
+    }
     expect_true(all(insight::find_predictors(fit, effects = "all", flatten = TRUE) %in% columns))
     expect_identical(length(insight::find_formula(fit)$conditional), 3L)
     expect_no_error(insight::model_info(fit))
