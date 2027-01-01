@@ -53,6 +53,13 @@ local_regtest <- function(..., env = parent.frame()) {
   }, envir = env)
 }
 
+# a registration that a test expects to be refused would otherwise reach the
+# later tests of the worker when the refusal fails
+local_registry <- function(env = parent.frame()) {
+  listed <- ls(.bmm_registry)
+  withr::defer(rm(list = setdiff(ls(.bmm_registry), listed), envir = .bmm_registry), envir = env)
+}
+
 regtest_data <- function() {
   withr::local_seed(442)
   data.frame(y = stats::rnorm(40), x = rep(c("a", "b"), 20), id = rep(1:2, each = 20))
@@ -92,6 +99,8 @@ test_that("a registered model with a url links to it in the markdown list", {
 })
 
 test_that("a registered model fits on the mock backend and the fit records its package", {
+  # a mock fit, past the CRAN-tier limit of R10
+  skip_on_cran()
   local_regtest()
   fit <- bmm(bmf(mu ~ x, sigma ~ 1), regtest_data(), regtest("y"),
              backend = "mock", mock_fit = 1, rename = FALSE)
@@ -107,6 +116,8 @@ test_that("a registered model fits on the mock backend and the fit records its p
 })
 
 test_that("model_spec() names the package of a registered model, and NA for an unknown one", {
+  # a mock fit, past the CRAN-tier limit of R10
+  skip_on_cran()
   fit <- local({
     local_regtest()
     spec <- model_spec(regtest("y"))
@@ -132,7 +143,22 @@ test_that("model_spec() takes a registered constructor without a version field o
   expect_identical(model_spec(no_version("y"))$version, NA_character_)
 })
 
+test_that("a model that extends one of bmm's own goes by its registered name", {
+  local_registry()
+  extended <- function(resp_error = NULL, ...) {
+    model <- .model_sdm(resp_error = resp_error, ...)
+    class(model) <- c(class(model), "regsdm")
+    model
+  }
+  register_bmm_model("regsdm", extended, extended, package = "bmmregtest", version = "0.1.0")
+  spec <- model_spec(extended("y"))
+  expect_identical(spec$model, "regsdm")
+  expect_identical(spec$package, "bmmregtest")
+})
+
 test_that("a fit of a built-in model records bmm as its package and no other version", {
+  # a mock fit, past the CRAN-tier limit of R10
+  skip_on_cran()
   fit <- stored_frame_fit(model_cases_mixture2p()$stored_frame$mixture2p)
   expect_identical(fit$bmm$package, "bmm")
   expect_false(any(c("bmmregtest", "bmmspike") %in% names(fit$version)))
@@ -140,6 +166,8 @@ test_that("a fit of a built-in model records bmm as its package and no other ver
 })
 
 test_that("the extractors and bmm_data_check() accept a registered model", {
+  # brms builds the model four times, close to the CRAN-tier limit of R10
+  skip_on_cran()
   local_regtest()
   formula <- bmf(mu ~ x + (1 | id), sigma ~ 1)
   data <- regtest_data()
@@ -160,6 +188,7 @@ test_that("the extractors and bmm_data_check() accept a registered model", {
 })
 
 test_that("register_bmm_model() refuses bmm's names and another package's model", {
+  local_registry()
   local_regtest()
   expect_error(
     register_bmm_model("regtest", .model_regtest, regtest, package = "othpkg", version = "1.0"),
@@ -175,18 +204,38 @@ test_that("register_bmm_model() refuses bmm's names and another package's model"
                      package = "othpkg", version = "1.0", overwrite = TRUE)
   expect_identical(model_package("regtest"), "othpkg")
 
-  expect_error(
-    register_bmm_model("imm", .model_regtest, regtest, package = "othpkg", version = "1.0"),
-    "model bmm defines itself"
-  )
-  expect_error(
-    register_bmm_model("regtest", .model_regtest, regtest, package = "bmm"),
-    "`package` must be the name"
-  )
+  # a model name, a version class, a version class no default constructor has,
+  # and a class several models share
+  for (name in c("imm", "imm_full", "ezdm_4par", "circular")) {
+    constructor <- function() structure(.model_regtest(), class = c("bmmodel", name))
+    expect_error(
+      register_bmm_model(name, constructor, regtest, package = "othpkg", version = "1.0"),
+      "models bmm defines itself", label = name
+    )
+  }
+})
+
+test_that("register_bmm_model() refuses arguments that cannot name a model, a package or a page", {
+  local_registry()
+  register <- function(name = "regtest", package = "othpkg", url = NULL) {
+    register_bmm_model(name, .model_regtest, regtest, package = package, version = "1.0", url = url)
+  }
+  for (name in list(c("regtest", "other"), NA_character_, "")) {
+    expect_error(register(name = name), "`name` must be a single, non-empty string", label = deparse(name))
+  }
+  expect_error(register(package = NULL), "`package` must be .*, a single string")
+  # a second version stamp would not find the first one in the Stan code
+  expect_error(register(package = "my pkg"), "`package` must be .*, a single string")
+  # the fit's record of these versions would be overwritten
+  for (package in c("bmm", "brms", "rstan", "cmdstan")) {
+    expect_error(register(package = package), "a fit stores another version under that name", label = package)
+  }
+  expect_error(register(url = 5), "`url` must be a single, non-empty string")
   expect_error(register_bmm_model("regtest", .model_regtest, package = "othpkg"), "alias")
 })
 
 test_that("register_bmm_model() checks that the constructor builds the named model", {
+  local_registry()
   needs_args <- function(y) y
   expect_error(
     register_bmm_model("regtest2", needs_args, regtest, package = "othpkg", version = "1.0"),

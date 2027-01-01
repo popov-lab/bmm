@@ -90,10 +90,11 @@ Files:
   the model, when a model bmm defines lacks either.
 - `check-extension.R` and `bmmspike/`: a throwaway package that defines a model
   and registers it with `register_bmm_model()`, and the script that fits it and
-  compares the posterior with `brms::shifted_lognormal()`. `run.R` does not run
-  it, because its model would stay registered for the other tests. Run it on
-  its own (`Rscript tests/local/check-extension.R`) after a change to the
-  registry, to `check_model()` or to what a fit stores about its model.
+  compares the posterior with `brms::shifted_lognormal()`. Neither `run.R` nor
+  the weekly `local-tests` workflow runs it, because its model would stay
+  registered for the other tests. Run it by hand
+  (`Rscript tests/local/check-extension.R`) after a change to the registry, to
+  `check_model()` or to what a fit stores about its model.
 
 A test that only compiles a Stan program (parity or gradient checks) belongs in
 `tests/testthat` behind `skip_unless_stan_tests()`, registered under rule R1
