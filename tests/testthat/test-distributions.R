@@ -1736,19 +1736,20 @@ test_that("dcswald with sndt matches the numerical convolution (simple)", {
 
 test_that("dcswald censored term with sndt matches the numerical integral", {
   ndt <- 0.3
-  sndt <- 0.25
   rt <- c(0.4, 0.6, 1, 1.8)
-  for (drift in c(2, -0.8)) {
-    bound <- if (drift > 0) 1.2 else 0.8
-    s_num <- sapply(rt, function(ti) {
-      1 - stats::integrate(
-        function(th) {
-          .pwald(ti - th, drift, bound, s = 1, lower.tail = TRUE, log.p = FALSE) / sndt
-        },
-        lower = ndt, upper = ndt + sndt, rel.tol = 1e-12
-      )$value
-    })
-    expect_equal(dcswald(rt, 0, drift, bound, ndt, sndt = sndt), s_num, tolerance = 1e-8)
+  for (sndt in c(0.25, 5e-4)) {
+    for (drift in c(2, -0.8)) {
+      bound <- if (drift > 0) 1.2 else 0.8
+      s_num <- sapply(rt, function(ti) {
+        1 - stats::integrate(
+          function(th) {
+            .pwald(ti - th, drift, bound, s = 1, lower.tail = TRUE, log.p = FALSE) / sndt
+          },
+          lower = ndt, upper = ndt + sndt, rel.tol = 1e-12
+        )$value
+      })
+      expect_equal(dcswald(rt, 0, drift, bound, ndt, sndt = sndt), s_num, tolerance = 1e-8)
+    }
   }
 })
 

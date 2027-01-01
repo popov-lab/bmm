@@ -1399,7 +1399,9 @@ test_that("the vectorized cswald likelihood matches the scalar and R versions", 
       )))
       expect_identical(lp_guard[-valid], rep(-Inf, 8))
       expect_identical(lp_guard_r[-valid], rep(-Inf, 8))
-      expect_equal(lp_guard[valid], lp_guard_r[valid], tolerance = 1e-10)
+      # a window of 5e-4 makes the density a difference of nearly equal survivors,
+      # where one rounding unit already shows at 2e-11
+      expect_equal(lp_guard[valid], lp_guard_r[valid], tolerance = if (sndt == 0) 1e-10 else 1e-8)
       if (sndt == 0) {
         expect_identical(
           as.numeric(guard_fit$draws("lp_vector", format = "draws_matrix")[1, 1]),
@@ -1630,7 +1632,8 @@ test_that("the cswald survivor and the sndt terms keep a finite gradient at thei
   )$gradients()$model
   expect_true(all(is.finite(grad)))
 
-  # where a central difference is accurate, the gradient is that of the R twin
+  # row 9 is left out: Stan's zero-drift limit has no drift term, so its partial in
+  # drift is finite but wrong there; rows 10 to 13 lie at a switch of the form
   smooth <- 1:8
   by_difference <- vapply(pars, function(p) {
     h <- pmin(1e-5, rows$sndt[smooth] * 1e-4)

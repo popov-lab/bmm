@@ -200,21 +200,22 @@ time adds a smaller difference on top.
 The crisk race only approximates a single diffusion process, and the
 approximation degrades as errors become frequent. A free \code{sndt} can absorb
 that approximation error rather than genuine non-decision-time
-variability. Maximum likelihood estimates from 10,000 trials of a diffusion
-process with 17\% errors (\code{bound} 1.6, \code{sndt} 0.2) had a \code{bound} of 1.1 to
-1.2 and an \code{sndt} of 0.38 to 0.46, and 100,000 trials did not change that;
-with 10\% errors they were 1.2 to 1.3 and 0.31 to 0.35. From data of its own
-racing process the same version gave 1.57 to 1.62 and 0.19 to 0.21. A
-likelihood with one draw per trial gives nearly the same estimates, so this
-is a property of the crisk approximation itself. Options:
+variability: \code{sndt} then comes out too large and \code{bound} too small. In one
+setting (10,000 trials of a diffusion process with \code{bound} 1.6, \code{sndt} 0.2
+and 10\% or 17\% errors), the maximum likelihood estimates were 1.1 to 1.3
+for \code{bound} and 0.31 to 0.46 for \code{sndt}. From as many trials of the
+version's own racing process with 10\% errors they were 1.57 to 1.62 and
+0.19 to 0.21, so this is a property of the crisk approximation itself.
+Options:
 \itemize{
 \item Below roughly 10\% errors, use the \code{"simple"} version, for which
 Miller et al. (2018) report that the bias from a variable non-decision
 time can be removed.
 \item At substantial error rates, prefer the \code{ddm} model (exact, but
 currently without non-decision-time variability) or keep \code{sndt} fixed
-at 0: for the same diffusion data, \code{bound} was then 1.7 to 1.8 and the
-drift rate within 10\% of its true value.
+at 0. For the diffusion data above, \code{bound} was then 1.7 to 1.8 and the
+drift rate within 10\% of its true value; at other parameter values the
+error can be larger or smaller.
 \item Fix \code{sndt} at a plausible value (e.g. \code{bmf(..., sndt = 0.1)}) to
 bound its influence while letting the mean non-decision time exceed
 the fastest response.
