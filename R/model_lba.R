@@ -342,9 +342,9 @@ settable_links.lba_custom <- function(model) {
 #'   integral of the race survivor); it is deterministic, not
 #'   simulation-based. It integrates the race for every draw and observation,
 #'   for two accumulators at about 0.3 ms each for the normal, 0.7 ms for the
-#'   lognormal and 1.3 ms for the gamma drift: 20, 45 and 85 minutes for 4000
-#'   draws of 1000 observations. `posterior_epred(fit, ndraws = )` limits the
-#'   cost. The mean is infinite for a race in which only one normal-drift
+#'   lognormal and 1.3 to 1.8 ms for the gamma drift: 20, 45 and 85 to 120
+#'   minutes for 4000 draws of 1000 observations.
+#'   `posterior_epred(fit, ndraws = )` limits the cost. The mean is infinite for a race in which only one normal-drift
 #'   accumulator runs (an `accumulators` column that leaves one category with
 #'   one accumulator on a trial), and for a race of gamma-drift accumulators
 #'   whose shapes sum to at most 1; with lognormal drifts it is always finite.
@@ -414,9 +414,8 @@ lba <- function(rt, response, n_choices = NULL,
 check_model.lba <- function(model, data = NULL, formula = NULL) {
   constants <- names(formula)[is_constant(formula)]
   lognormal <- model$other_vars$distribution == "lognormal"
-  drifts <- if (model$version == "simple") c("driftc", "drifte") else setdiff(names(formula), .lba_shared_pars)
   stopif(
-    lognormal && !is.null(data) && is_bmmformula(formula) && !any(c("gap", "sp", drifts) %in% constants),
+    lognormal && !is.null(data) && is_bmmformula(formula) && length(setdiff(constants, c("ndt", "s"))) == 0,
     "With a lognormal drift, `gap`, `sp` and the drift parameters cannot all be \\
     estimated: multiplying `gap` and `sp` by a constant and adding its \\
     logarithm to every drift parameter leaves the likelihood unchanged. Fix \\

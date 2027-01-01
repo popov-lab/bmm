@@ -311,9 +311,9 @@ rather than of the specific error observed. Because of that constant,
 integral of the race survivor); it is deterministic, not
 simulation-based. It integrates the race for every draw and observation,
 for two accumulators at about 0.3 ms each for the normal, 0.7 ms for the
-lognormal and 1.3 ms for the gamma drift: 20, 45 and 85 minutes for 4000
-draws of 1000 observations. \code{posterior_epred(fit, ndraws = )} limits the
-cost. The mean is infinite for a race in which only one normal-drift
+lognormal and 1.3 to 1.8 ms for the gamma drift: 20, 45 and 85 to 120
+minutes for 4000 draws of 1000 observations.
+\code{posterior_epred(fit, ndraws = )} limits the cost. The mean is infinite for a race in which only one normal-drift
 accumulator runs (an \code{accumulators} column that leaves one category with
 one accumulator on a trial), and for a race of gamma-drift accumulators
 whose shapes sum to at most 1; with lognormal drifts it is always finite.

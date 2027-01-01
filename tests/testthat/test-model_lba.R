@@ -1080,6 +1080,14 @@ test_that("a lognormal drift needs gap, sp or a drift parameter fixed in the for
     constants <- priors$dpar[grepl("^constant", priors$prior)]
     expect_identical(setdiff(constants, c("", "s")), names(v$one_fixed)[2])
   }
+  # simulate_data() estimates nothing, so nothing has to be fixed; with meanlogs
+  # 40 apart the same category wins every race
+  data <- simulate_data(
+    lba("rt", "choice", version = "custom", distribution = "lognormal"),
+    list(hit = 20, miss = -20, gap = 0.5, sp = 0.3, ndt = 0.2), n_trials = 5, scale = "native",
+    formula = bmf(hit ~ 1, miss ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
+  )
+  expect_identical(data$choice, rep("hit", 5))
 })
 
 
