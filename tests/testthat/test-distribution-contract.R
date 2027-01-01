@@ -5,7 +5,7 @@
 # interleaves parameter groups and compares each group with a reference
 # outside the function's own code (a closed form, quadrature, or the single-
 # trial density of the matching d*()). Every per-observation argument of the
-# sdm, ddm, ezdm, SDT and psychometric d*() and r*() functions is varied in at least one
+# sdm, ddm, cswald, ezdm, SDT and psychometric d*() and r*() functions is varied in at least one
 # test with a vector (matrix) whose recycled form reads differently reversed:
 # a mutant that reverses any one of them after recycling (the rezdm() ones
 # once per version) fails a test in this file or in test-distributions.R.
@@ -16,9 +16,8 @@
 # and 4. Recycled to 7, a vector of length 3
 # or 4 is chosen so that reversing it changes the expected draws; one of
 # length 2 reads the same reversed (a b a b a b a) and is caught only when
-# shifted. Non-multiple lengths recycle silently, as rnorm() does; the cswald
-# tests use multiples only until #406 lands. The circular mixtures are tested
-# for element-wise values, item locations given by rows and draws paired with
+# shifted. Non-multiple lengths recycle silently, as rnorm() does. The
+# circular mixtures are tested for element-wise values, item locations given by rows and draws paired with
 # their row; the reversal claim above does not extend to the parameters of
 # their r*() functions.
 
@@ -184,14 +183,18 @@ test_that("rejection_sampling() is deprecated and still samples", {
 
 test_that("dddm() recycles the observations and the parameters to the longest argument", {
   expect_elementwise(dddm, list(rt = c(0.6, 0.7), response = c(1, 0), drift = 1:4,
-                                bound = c(1, 1.5), ndt = c(0.2, 0.3, 0.25), zr = c(0.4, 0.5, 0.6)))
+                                bound = c(1, 1.5), ndt = c(0.2, 0.3, 0.25), zr = c(0.4, 0.5, 0.6)),
+                     fixed = list(log = TRUE))
   expect_elementwise(dddm, list(rt = 0.6, response = 1, drift = c(1, 2, 3), bound = 1, ndt = 0.2),
                      fixed = list(log = FALSE))
   expect_elementwise(dddm, list(rt = c(0.6, 0.7, 0.8, 0.65), response = c("upper", "upper", "lower"),
-                                drift = 1, bound = c(1, 1.5), ndt = 0.2))
-  expect_elementwise(dddm, list(rt = 0.6, response = c(1, 0), drift = 1, bound = 1, ndt = 0.2))
+                                drift = 1, bound = c(1, 1.5), ndt = 0.2),
+                     fixed = list(log = TRUE))
+  expect_elementwise(dddm, list(rt = 0.6, response = c(1, 0), drift = 1, bound = 1, ndt = 0.2),
+                     fixed = list(log = TRUE))
   expect_elementwise(dddm, list(rt = c(0.6, 0.7, 0.8, 0.9), response = c("upper", "lower"),
-                                drift = c(1, 2), bound = 1, ndt = 0.2))
+                                drift = c(1, 2), bound = 1, ndt = 0.2),
+                     fixed = list(log = TRUE))
 })
 
 test_that("rddm() returns n draws, draw i from the i-th parameter elements", {
@@ -263,12 +266,14 @@ test_that("the rddm() deprecation warning shows long typed code as typed", {
                  fixed = TRUE)
 })
 
-# --- cswald (tests only while #406 is open; multiples of each other) ----------
+# --- cswald -------------------------------------------------------------------
 
 test_that("dcswald() recycles the observations and the parameters to the longest argument", {
-  expect_elementwise(dcswald, list(rt = 0.6, response = 1, drift = c(1, 2, 3), bound = c(1.5, 1, 2), ndt = 0.2))
-  expect_elementwise(dcswald, list(rt = c(0.6, 0.7, 0.8), response = c(0, 1, 1), drift = c(1, 2, 3),
-                                   bound = 1.5, ndt = c(0.2, 0.3, 0.1), zr = c(0.4, 0.5, 0.6), s = c(1, 1.2, 0.9)),
+  args <- list(rt = c(0.6, 0.7), response = c(1, 1, 0), drift = c(1, 2, 3, 1.5), bound = c(1, 1.5),
+               ndt = c(0.2, 0.3, 0.25), s = c(1, 1.2, 0.9), sndt = c(0, 0.2, 0.1))
+  # zr is not a parameter of version "simple" and does not count towards the length
+  expect_elementwise(dcswald, args, fixed = list(zr = numeric(0), log = TRUE))
+  expect_elementwise(dcswald, c(args, list(zr = c(0.4, 0.5, 0.6))),
                      fixed = list(version = "crisk", log = FALSE))
 })
 
@@ -279,24 +284,40 @@ test_that("rcswald() returns n draws, draw i from the i-th parameter elements", 
   ndt <- c(0.2, 0.3, 0.4)
   zr <- c(0.3, 0.5, 0.7)
   s <- c(1, 1.5, 0.8)
+  sndt <- c(0.4, 0.2, 0)
   n <- 6000
   g <- group_of(n, 3)
-  out <- rcswald(n, drift, bound, ndt, zr, s)
+  out <- rcswald(n, drift, bound, ndt, zr, s, sndt)
   expect_equal(nrow(out), n)
   for (k in 1:3) {
     z <- zr[k] * bound[k]
     p_up <- wiener_p_upper(drift[k], bound[k], z, s[k])
     rows <- out[g == k, ]
     expect_mean_near(rows$response, p_up, se_prop(p_up, nrow(rows)))
-    expect_mean_near(rows$rt, ndt[k] + wiener_mean_dt(drift[k], bound[k], z, s[k]), sd(rows$rt) / sqrt(nrow(rows)))
+    # ndt is the start of the uniform non-decision time, so its mean is ndt + sndt / 2
+    expect_mean_near(rows$rt, ndt[k] + sndt[k] / 2 + wiener_mean_dt(drift[k], bound[k], z, s[k]),
+                     sd(rows$rt) / sqrt(nrow(rows)))
   }
+  expect_equal(nrow(rcswald(2, drift = c(1, 2, 3), bound = 1, ndt = 0.2)), 2)
+  # n not a multiple of the parameter lengths: draw i takes element i. A strong
+  # drift decides the boundary within a second, so the rest of rt is the
+  # non-decision time, far above ndt only where sndt is large
+  ndt <- c(0.1, 3, 6, 9)
+  sndt <- c(0, 50, 0, 0, 0)
+  out <- NULL
+  expect_no_warning(out <- rcswald(7, drift = c(4, 4, -4), bound = c(2, 1.8), ndt = ndt, zr = c(0.5, 0.45, 0.55),
+                                   sndt = sndt))
+  expect_equal(out$response, rep_len(c(1, 1, 0), 7))
+  expect_equal(out$rt - rep_len(ndt, 7) > 1, rep_len(sndt, 7) > 0)
+  expect_true(all(out$rt > rep_len(ndt, 7)))
 })
 
 # --- ezdm ---------------------------------------------------------------------
 
 test_that("dezdm() recycles the summary statistics and the parameters to the longest argument", {
   expect_elementwise(dezdm, list(mean_rt = c(0.5, 0.55), var_rt = c(0.02, 0.025), n_upper = c(80, 75),
-                                 n_trials = 100, drift = c(2, 1.5, 1, 1.8), bound = 1.5, ndt = c(0.3, 0.25)))
+                                 n_trials = 100, drift = c(2, 1.5, 1, 1.8), bound = 1.5, ndt = c(0.3, 0.25)),
+                     fixed = list(log = TRUE))
   expect_elementwise(dezdm, list(mean_rt = 0.5, var_rt = 0.02, n_upper = 80, n_trials = 100, drift = 2,
                                  bound = c(1, 1.5, 2), ndt = 0.3, s = c(1, 1.2, 0.9)),
                      fixed = list(log = FALSE))
@@ -304,28 +325,29 @@ test_that("dezdm() recycles the summary statistics and the parameters to the lon
   var_rt <- rbind(c(0.018, 0.025), c(0.02, 0.03))
   expect_elementwise(dezdm, list(mean_rt = mean_rt, var_rt = var_rt, n_upper = c(80, 60, 70, 75), n_trials = 100,
                                  drift = c(2, 1.5, 1), bound = 1.5, ndt = 0.3, zr = c(0.55, 0.45)),
-                     fixed = list(version = "4par"))
+                     fixed = list(version = "4par", log = TRUE))
 })
 
 test_that("dezdm() recycles parameters of non-multiple lengths to a longer set of observations", {
   # the counts are checked after recycling, so non-multiple lengths raise no warning
   expect_elementwise(dezdm, list(mean_rt = 0.6, var_rt = 0.04, n_upper = c(20, 22, 18, 21), n_trials = c(40, 42, 45),
-                                 drift = c(0.8, 1, 1.2), bound = 1.4, ndt = c(0.25, 0.3)))
+                                 drift = c(0.8, 1, 1.2), bound = 1.4, ndt = c(0.25, 0.3)),
+                     fixed = list(log = TRUE))
   # zr is not a parameter of version "3par" and does not count towards the length
   expect_elementwise(dezdm, list(mean_rt = c(0.6, 0.65), var_rt = 0.04, n_upper = 20, n_trials = 40, drift = 0.8,
                                  bound = 1.4, ndt = 0.25),
-                     fixed = list(zr = numeric(0)))
+                     fixed = list(zr = numeric(0), log = TRUE))
   expect_elementwise(dezdm, list(mean_rt = rbind(c(0.55, 0.62)), var_rt = rbind(c(0.03, 0.05)),
                                  n_upper = c(20, 22, 18, 21), n_trials = c(40, 42, 45), drift = 0.8,
                                  bound = c(1.2, 1.5, 1.8), ndt = 0.25, zr = c(0.4, 0.6, 0.5)),
-                     fixed = list(version = "4par"))
+                     fixed = list(version = "4par", log = TRUE))
   expect_elementwise(dezdm, list(mean_rt = rbind(c(0.55, 0.62)), var_rt = rbind(c(0.03, 0.05)),
                                  n_upper = c(20, 22, 18, 21), n_trials = 40, drift = 0.8, bound = 1.4,
                                  ndt = 0.25, zr = 0.45, s = c(1, 1.3, 0.8)),
-                     fixed = list(version = "4par"))
+                     fixed = list(version = "4par", log = TRUE))
   expect_elementwise(dezdm, list(mean_rt = rbind(c(0.55, 0.62)), var_rt = rbind(c(0.03, 0.05), c(0.06, 0.02)),
                                  n_upper = 20, n_trials = 40, drift = 0.8, bound = 1.4, ndt = 0.25),
-                     fixed = list(version = "4par"))
+                     fixed = list(version = "4par", log = TRUE))
 })
 
 test_that("dezdm() reads a length-2 vector beside a matrix as one 4par observation", {
@@ -334,13 +356,14 @@ test_that("dezdm() reads a length-2 vector beside a matrix as one 4par observati
   var_rt <- rbind(c(0.03, 0.05), c(0.06, 0.02))
   expect_elementwise(dezdm, list(var_rt = var_rt, n_upper = 20, n_trials = 40,
                                  drift = 0.8, bound = 1.4, ndt = 0.25),
-                     fixed = list(mean_rt = pair_mean, version = "4par"))
+                     fixed = list(mean_rt = pair_mean, version = "4par", log = TRUE))
   expect_elementwise(dezdm, list(mean_rt = rbind(c(0.55, 0.62), c(0.5, 0.6)), n_upper = 20, n_trials = 40,
                                  drift = 0.8, bound = 1.4, ndt = 0.25),
-                     fixed = list(var_rt = pair_var, version = "4par"))
+                     fixed = list(var_rt = pair_var, version = "4par", log = TRUE))
   expect_equal(
-    dezdm(pair_mean, var_rt, 20, 40, drift = 0.8, bound = 1.4, ndt = 0.25, version = "4par"),
-    dezdm(rbind(c(0.55, 0.62), c(0.55, 0.62)), var_rt, 20, 40, drift = 0.8, bound = 1.4, ndt = 0.25, version = "4par")
+    dezdm(pair_mean, var_rt, 20, 40, drift = 0.8, bound = 1.4, ndt = 0.25, version = "4par", log = TRUE),
+    dezdm(rbind(c(0.55, 0.62), c(0.55, 0.62)), var_rt, 20, 40, drift = 0.8, bound = 1.4, ndt = 0.25,
+          version = "4par", log = TRUE)
   )
 })
 
@@ -469,25 +492,33 @@ test_that("each per-observation argument alone sets the length of a d*() result"
               c(5, 5, 5, 20, 20, 20, 10, 10, 5))
   rating <- list(counts = c4, stimulus = c(0, 1, 1), d = c(0.5, 1, 1.5),
                  thresholds = rbind(thr, thr + 0.1, thr - 0.1), sdratio = c(1, 1.3, 0.8))
+  cswald_base <- list(rt = 0.6, response = 1, drift = 1, bound = 1, ndt = 0.2, s = 1, sndt = 0.1)
+  cswald_long <- list(rt = c(0.5, 0.6, 0.8), response = c(0, 1, 1), drift = c(0.5, 1, 2), bound = c(1, 1.2, 1.5),
+                      ndt = c(0.2, 0.25, 0.3), s = c(1, 1.1, 0.9), sndt = c(0, 0.1, 0.2))
   case <- function(f, base, long, fixed = list()) list(f = f, base = base, long = long, fixed = fixed)
   cases <- list(
     dsdm = case(dsdm, list(x = 0.3, mu = 0, c = 3, kappa = 3),
                 list(x = c(0.1, 0.3, -0.5), mu = c(0, 0.5, 1), c = c(2, 3, 4), kappa = c(1, 3, 8))),
     dddm = case(dddm, list(rt = 0.6, response = 1, drift = 1, bound = 1, ndt = 0.2, zr = 0.5),
                 list(rt = c(0.5, 0.6, 0.8), response = c(0, 1, 1), drift = c(0.5, 1, 2), bound = c(1, 1.2, 1.5),
-                     ndt = c(0.2, 0.25, 0.3), zr = c(0.4, 0.5, 0.6))),
+                     ndt = c(0.2, 0.25, 0.3), zr = c(0.4, 0.5, 0.6)),
+                list(log = TRUE)),
+    dcswald = case(dcswald, cswald_base, cswald_long, list(log = TRUE)),
+    dcswald_crisk = case(dcswald, c(cswald_base, list(zr = 0.5)), c(cswald_long, list(zr = c(0.4, 0.5, 0.6))),
+                         list(version = "crisk", log = TRUE)),
     dezdm3 = case(dezdm, list(mean_rt = 0.5, var_rt = 0.02, n_upper = 80, n_trials = 100, drift = 2, bound = 1.5,
                               ndt = 0.3, s = 1),
                   list(mean_rt = c(0.45, 0.5, 0.55), var_rt = c(0.02, 0.025, 0.03), n_upper = c(70, 80, 75),
                        n_trials = c(100, 110, 120), drift = c(1.5, 2, 2.5), bound = c(1.2, 1.5, 1.8),
-                       ndt = c(0.25, 0.3, 0.35), s = c(1, 1.1, 0.9))),
+                       ndt = c(0.25, 0.3, 0.35), s = c(1, 1.1, 0.9)),
+                  list(log = TRUE)),
     dezdm4 = case(dezdm, list(mean_rt = rbind(c(0.45, 0.55)), var_rt = rbind(c(0.02, 0.03)), n_upper = 80,
                               n_trials = 100, drift = 1, bound = 1.5, ndt = 0.3, zr = 0.5, s = 1),
                   list(mean_rt = rbind(c(0.45, 0.55), c(0.5, 0.6), c(0.48, 0.52)),
                        var_rt = rbind(c(0.02, 0.03), c(0.025, 0.035), c(0.03, 0.02)), n_upper = c(70, 80, 75),
                        n_trials = c(100, 110, 120), drift = c(0.5, 1, 1.5), bound = c(1.2, 1.5, 1.8),
                        ndt = c(0.25, 0.3, 0.35), zr = c(0.4, 0.5, 0.6), s = c(1, 1.1, 0.9)),
-                  list(version = "4par")),
+                  list(version = "4par", log = TRUE)),
     dsdt_yn = case(dsdt_yn, list(n_old = 50, n_trials = 100, stimulus = 1, d = 1, criterion = 0.5, sdratio = 1),
                    list(n_old = c(40, 50, 60), n_trials = c(100, 90, 80), stimulus = c(0, 1, 1), d = c(0.5, 1, 1.5),
                         criterion = c(0.2, 0.5, 0.8), sdratio = c(1, 1.3, 0.8))),
@@ -522,7 +553,7 @@ test_that("each per-observation argument alone sets the length of a d*() result"
                               width = c(0.5, 1, 2), guess = c(0, 0.1, 0.3), lapse = c(0, 0.05, 0.1),
                               n_trials = c(10, 12, 9)))
   )
-  # two expectations over all 76 cases rather than expect_elementwise() for
+  # two expectations over all 91 cases rather than expect_elementwise() for
   # each, whose per-expectation overhead tripled the time of this test
   vec <- each <- list()
   expect_no_warning(for (nm in names(cases)) {
@@ -533,8 +564,8 @@ test_that("each per-observation argument alone sets the length of a d*() result"
       each[[paste(nm, a)]] <- vapply(1:3, function(i) do.call(cs$f, c(lapply(args, pick, i = i), cs$fixed)), 0)
     }
   })
-  expect_identical(lengths(vec), setNames(rep(3L, 76), names(vec)))
-  expect_equal(unlist(vec) / unlist(each), rep(1, 3 * 76), ignore_attr = TRUE)
+  expect_identical(lengths(vec), setNames(rep(3L, 91), names(vec)))
+  expect_equal(unlist(vec) / unlist(each), rep(1, 3 * 91), ignore_attr = TRUE)
 })
 
 test_that("a matrix in a one-number-per-observation argument gives one value per element", {
@@ -549,24 +580,32 @@ test_that("a matrix in a one-number-per-observation argument gives one value per
   stim <- c(1, 0, 1, 1)
   sdr <- c(1, 1.3, 0.8, 1.1)
   dee <- c(0.5, 1, 1.5, 0.8)
+  cswald_base <- list(rt = 0.6, response = 1, drift = 1, bound = 1, ndt = 0.2, s = 1, sndt = 0.1)
+  cswald_mats <- list(rt = c(0.5, 0.6, 0.8, 0.7), response = stim, drift = dee, bound = c(1, 1.2, 1.5, 0.9),
+                      ndt = c(0.2, 0.25, 0.3, 0.15), s = c(1, 1.1, 0.9, 1.05), sndt = c(0, 0.1, 0.2, 0.05))
   cases <- list(
     dsdm = case(dsdm, list(x = 0.3, mu = 0, c = 3, kappa = 3),
                 list(x = c(0.1, 0.3, -0.5, 0.8), mu = c(0, 0.5, -0.4, 1), c = c(2, 3, 4, 2.5),
                      kappa = c(1, 3, 8, 2))),
     dddm = case(dddm, list(rt = 0.6, response = 1, drift = 1, bound = 1, ndt = 0.2, zr = 0.5),
                 list(rt = c(0.5, 0.6, 0.8, 0.7), response = stim, drift = dee, bound = c(1, 1.2, 1.5, 0.9),
-                     ndt = c(0.2, 0.25, 0.3, 0.15), zr = c(0.4, 0.5, 0.6, 0.45))),
+                     ndt = c(0.2, 0.25, 0.3, 0.15), zr = c(0.4, 0.5, 0.6, 0.45)),
+                list(log = TRUE)),
+    dcswald = case(dcswald, cswald_base, cswald_mats, list(log = TRUE)),
+    dcswald_crisk = case(dcswald, c(cswald_base, list(zr = 0.5)), c(cswald_mats, list(zr = c(0.4, 0.5, 0.6, 0.45))),
+                         list(version = "crisk", log = TRUE)),
     dezdm3 = case(dezdm, list(mean_rt = 0.5, var_rt = 0.02, n_upper = 80, n_trials = 100, drift = 2,
                               bound = 1.5, ndt = 0.3, s = 1),
                   list(mean_rt = c(0.45, 0.5, 0.55, 0.48), var_rt = c(0.02, 0.025, 0.03, 0.022),
                        n_upper = c(70, 80, 75, 85), n_trials = c(100, 110, 120, 95), drift = c(1.5, 2, 2.5, 1.8),
-                       bound = c(1.2, 1.5, 1.8, 1.4), ndt = c(0.25, 0.3, 0.35, 0.28), s = c(1, 1.1, 0.9, 1.05))),
+                       bound = c(1.2, 1.5, 1.8, 1.4), ndt = c(0.25, 0.3, 0.35, 0.28), s = c(1, 1.1, 0.9, 1.05)),
+                  list(log = TRUE)),
     dezdm4 = case(dezdm, list(mean_rt = c(0.45, 0.55), var_rt = c(0.02, 0.03), n_upper = 80, n_trials = 100,
                               drift = 1, bound = 1.5, ndt = 0.3, zr = 0.5, s = 1),
                   list(n_upper = c(70, 80, 75, 85), n_trials = c(100, 110, 120, 95), drift = dee,
                        bound = c(1.2, 1.5, 1.8, 1.4), ndt = c(0.25, 0.3, 0.35, 0.28), zr = c(0.4, 0.5, 0.6, 0.45),
                        s = c(1, 1.1, 0.9, 1.05)),
-                  list(version = "4par")),
+                  list(version = "4par", log = TRUE)),
     dsdt_yn = case(dsdt_yn, list(n_old = 50, n_trials = 100, stimulus = 1, d = 1, criterion = 0.5, sdratio = 1),
                    list(n_old = c(40, 50, 60, 45), n_trials = c(100, 90, 80, 95), stimulus = stim, d = dee,
                         criterion = c(0.2, 0.5, 0.8, 0.3), sdratio = sdr)),
@@ -610,9 +649,9 @@ test_that("a matrix in a one-number-per-observation argument gives one value per
       each[[paste(nm, a)]] <- vapply(value, function(v) do.call(cs$f, c(replace(cs$base, a, v), cs$fixed)), 0)
     }
   }
-  expect_identical(lengths(vec), setNames(rep(4L, 65), names(vec)))
+  expect_identical(lengths(vec), setNames(rep(4L, 80), names(vec)))
   expect(all(is.finite(unlist(each)) & unlist(each) != 0), "a reference value is zero or not finite")
-  expect_equal(unlist(vec) / unlist(each), rep(1, 4 * 65), ignore_attr = TRUE)
+  expect_equal(unlist(vec) / unlist(each), rep(1, 4 * 80), ignore_attr = TRUE)
 })
 
 test_that("dsdm() and dsdt_yn() keep the dim, names and class they returned before bmm 1.5.0", {
@@ -1378,6 +1417,10 @@ test_that("the d*() functions return an empty result for no observations", {
   thr <- c(0.2, 0.7, 1.2)
   expect_identical(dsdm(numeric(0), mu = c(0, 1)), numeric(0))
   expect_identical(dddm(numeric(0), numeric(0), drift = 1:2, bound = 1, ndt = 0.2), numeric(0))
+  for (version in c("simple", "crisk")) {
+    expect_identical(dcswald(numeric(0), numeric(0), drift = 1:2, bound = 1, ndt = 0.2, sndt = 0.1,
+                             version = version, log = TRUE), numeric(0))
+  }
   expect_identical(dezdm(numeric(0), numeric(0), numeric(0), 100, drift = 1:2, bound = 1, ndt = 0.3), numeric(0))
   expect_identical(dezdm(matrix(0, 0, 2), matrix(0, 0, 2), numeric(0), 100, drift = 1, bound = 1, ndt = 0.3,
                          zr = 0.5, version = "4par"), numeric(0))
@@ -1397,10 +1440,14 @@ test_that("a NULL per-observation argument is empty, as a misspelt data column",
   # the 4par pairs are one observation as a vector and stop when empty
   thr <- c(0.2, 0.7, 1.2)
   case <- function(f, base, args) list(f = f, base = base, args = args)
+  cswald_base <- list(rt = 0.6, response = 1, drift = 1, bound = 1, ndt = 0.2, s = 1, sndt = 0.1, log = TRUE)
+  cswald_args <- setdiff(names(cswald_base), "log")
   cases <- list(
     dsdm = case(dsdm, list(x = 0.3, mu = 0, c = 3, kappa = 3), c("x", "mu", "c", "kappa")),
     dddm = case(dddm, list(rt = 0.6, response = 1, drift = 1, bound = 1, ndt = 0.2, zr = 0.5),
                 c("rt", "response", "drift", "bound", "ndt", "zr")),
+    dcswald = case(dcswald, cswald_base, cswald_args),
+    dcswald_crisk = case(dcswald, c(cswald_base, list(zr = 0.5, version = "crisk")), c(cswald_args, "zr")),
     dezdm3 = case(dezdm, list(mean_rt = 0.5, var_rt = 0.02, n_upper = 80, n_trials = 100, drift = 1, bound = 1,
                               ndt = 0.3, s = 1),
                   c("mean_rt", "var_rt", "n_upper", "n_trials", "drift", "bound", "ndt", "s")),
@@ -1435,7 +1482,7 @@ test_that("a NULL per-observation argument is empty, as a misspelt data column",
     cs <- cases[[nm]]
     for (a in cs$args) out[[paste(nm, a)]] <- do.call(cs$f, replace(cs$base, a, list(NULL)))
   }
-  expect_identical(out, setNames(rep(list(numeric(0)), 62), names(out)))
+  expect_identical(out, setNames(rep(list(numeric(0)), 77), names(out)))
 })
 
 test_that("NULL in an optional argument means it is not given", {
@@ -1446,8 +1493,8 @@ test_that("NULL in an optional argument means it is not given", {
   counts <- rbind(c(10, 20, 30, 10, 15, 5, 5, 3, 2), c(5, 10, 20, 30, 10, 5, 5, 3, 2))
   expect_length(dsdt_cdp(counts, 1, dfam = 0.8, drec = 1, thresholds = thr5, rcrit = 0.5, kcrit = NULL,
                          n_new = 3), 2)
-  expect_identical(dezdm(0.5, 0.02, c(80, 70), 100, drift = 1, bound = 1, ndt = 0.3, zr = NULL),
-                   dezdm(0.5, 0.02, c(80, 70), 100, drift = 1, bound = 1, ndt = 0.3))
+  expect_identical(dezdm(0.5, 0.02, c(80, 70), 100, drift = 1, bound = 1, ndt = 0.3, zr = NULL, log = TRUE),
+                   dezdm(0.5, 0.02, c(80, 70), 100, drift = 1, bound = 1, ndt = 0.3, log = TRUE))
   # rsdt_yn() gave NA draws for a NULL d before bmm 1.5.0, as rnorm() does for an empty mean
   expect_warning(draws <- rsdt_yn(3, 10, 1, d = NULL, criterion = 0), "NAs produced")
   expect_identical(draws, rep(NA_integer_, 3))
@@ -1501,17 +1548,17 @@ test_that("dezdm(version = '4par') refuses an empty mean_rt or var_rt vector", {
 
 test_that("dezdm(version = '4par') reads the pair shapes that bmm 1.4 read", {
   # reference values from bmm 1.4 (develop c13dd2c5)
-  expect_equal(dezdm(c(0.5, 0.6), matrix(c(0.02, 0.03), 2, 1), 60, 100, 1, 1, 0.2, version = "4par"),
+  expect_equal(dezdm(c(0.5, 0.6), matrix(c(0.02, 0.03), 2, 1), 60, 100, 1, 1, 0.2, version = "4par", log = TRUE),
                -41.8388675903824, tolerance = 1e-10)
   expect_equal(dezdm(matrix(c(0.5, 0.55, 0.6, 0.62), 2), data.frame(u = c(0.02, 0.025), l = c(0.03, 0.035)),
-                     c(60, 55), 100, 1, 1, 0.2, version = "4par"),
+                     c(60, 55), 100, 1, 1, 0.2, version = "4par", log = TRUE),
                c(-41.8388675903824, -69.1887379676426), tolerance = 1e-10)
   # a data-frame mean_rt is read as the same matrix; bmm 1.4 stopped
   expect_equal(dezdm(data.frame(u = c(0.5, 0.55), l = c(0.6, 0.62)), matrix(c(0.02, 0.025, 0.03, 0.035), 2),
-                     c(60, 55), 100, 1, 1, 0.2, version = "4par"),
+                     c(60, 55), 100, 1, 1, 0.2, version = "4par", log = TRUE),
                c(-41.8388675903824, -69.1887379676426), tolerance = 1e-10)
   # s != 1 scales the drift in the logit of the accuracy pair by s^2
-  expect_equal(dezdm(c(0.5, 0.6), c(0.02, 0.03), 60, 100, 1, 1, 0.2, zr = 0.4, s = 1.3, version = "4par"),
+  expect_equal(dezdm(c(0.5, 0.6), c(0.02, 0.03), 60, 100, 1, 1, 0.2, zr = 0.4, s = 1.3, version = "4par", log = TRUE),
                -244.004534245268, tolerance = 1e-10)
 })
 

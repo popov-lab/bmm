@@ -6,7 +6,7 @@
 \alias{rddm}
 \title{Distribution function for the Diffusion Decision Model (\code{ddm})}
 \usage{
-dddm(rt, response, drift, bound, ndt, zr = 0.5, log = TRUE)
+dddm(rt, response, drift, bound, ndt, zr = 0.5, log = FALSE)
 
 rddm(n, drift, bound, ndt, zr = 0.5)
 }
@@ -23,10 +23,8 @@ rddm(n, drift, bound, ndt, zr = 0.5)
 
 \item{zr}{relative starting point of the ddm}
 
-\item{log}{Logical; if \code{TRUE} (default until bmm 1.6.0), log-densities are
-returned. From bmm 1.6.0 on the default is \code{FALSE}, as in base R
-and the other density functions of bmm. Pass \code{log} to get the same
-result in every version.}
+\item{log}{Logical; if \code{TRUE}, log-densities are returned. The default is
+\code{FALSE}; before bmm 1.6.0 it was \code{TRUE}.}
 
 \item{n}{Number of random samples to generate. Until bmm 1.6.0 at the
 earliest, \code{n = 1} with parameter vectors still gives one draw per

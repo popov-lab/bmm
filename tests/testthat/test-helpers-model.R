@@ -6,17 +6,6 @@ test_that("bmm_models() returns the model names as a character vector", {
   expect_true("imm" %in% models)
 })
 
-test_that("supported_models() is deprecated and returns bmm_models() or the plain names", {
-  deprecation <- paste(
-    "`supported_models()` is deprecated since bmm 1.4.0 and will be removed in bmm 1.6.0 at the earliest.",
-    "Use `bmm_models()` instead."
-  )
-  expect_identical(collect_warnings(out <- supported_models())$warnings, deprecation)
-  expect_identical(out, bmm_models())
-  expect_identical(collect_warnings(out <- supported_models(print_call = FALSE))$warnings, deprecation)
-  expect_identical(out, model_names())
-})
-
 test_that("model_registry() lists each model once per task it names, in the order of the tasks", {
   registry <- model_registry()
   expect_setequal(registry$model, model_names())

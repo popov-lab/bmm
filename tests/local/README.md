@@ -59,9 +59,12 @@ Files:
   restrictions, the probit link, a random intercept, a non-linear parameter
   formula, a single tree, an EQN import), `test-mpt-likelihood.R` (the
   `log_lik()`, `lp__` and `posterior_epred()` of an `mpt()` fit with an
-  impossible category against `dmpt()` at the same draws) and
+  impossible category against `dmpt()` at the same draws),
   `test-ppp-fits.R` (`ppp()` on well-specified, misspecified and
-  impossible-category `mpt()` fits). `test-golden-stancode.R` fits nothing:
+  impossible-category `mpt()` fits) and `test-stanli-fits.R` (the step size and
+  control of `bmm()` and `update()` on the experimental stanli backend; it and
+  the stanli case of `test-add_chains-fits.R` skip where stanli is not
+  installed). `test-golden-stancode.R` fits nothing:
   it fails when `golden_brms` in `tests/testthat/test-model_mpt-stancode.R`
   differs from the installed brms, since the golden Stan code snapshots skip
   there and would otherwise go unchecked after a brms release. Keep each fit
@@ -82,8 +85,9 @@ Files:
   reference mean and its SD within 0.7 to 1.4 times the reference SD. After an
   intended change to a model's likelihood, priors or case, regenerate that
   model's entry (`Rscript tests/local/make-references.R sdm`) or all of them
-  (`Rscript tests/local/make-references.R`); a new model needs a case in
-  `helper-reference-fits.R` and an entry.
+  (`Rscript tests/local/make-references.R`). A new model needs a case in
+  `helper-reference-fits.R` and an entry: `test-references.R` fails, naming
+  the model, when a model in `model_names()` lacks either.
 
 A test that only compiles a Stan program (parity or gradient checks) belongs in
 `tests/testthat` behind `skip_unless_stan_tests()`, registered under rule R1

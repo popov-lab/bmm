@@ -6,7 +6,7 @@
 \alias{rmpt}
 \title{Distribution functions for Multinomial Processing Tree (MPT) models}
 \usage{
-dmpt(x, pars, mpt_model, tree = NULL, log = TRUE, covariates = NULL, ...)
+dmpt(x, pars, mpt_model, tree = NULL, log = FALSE, covariates = NULL, ...)
 
 rmpt(
   n,
@@ -43,10 +43,8 @@ model that densities or random samples should be generated for.}
 \item{tree}{Character. For models with multiple trees, the name of the tree
 to compute probabilities for. Can be omitted for single-tree models.}
 
-\item{log}{Logical; if \code{TRUE} (default until bmm 1.6.0), densities are returned
-on the log scale. From bmm 1.6.0 on the default is \code{FALSE}, as in base R
-and the other density functions of bmm. Pass \code{log} to get the same
-result in every version.}
+\item{log}{Logical; if \code{TRUE}, densities are returned on the log scale. The
+default is \code{FALSE}; before bmm 1.6.0 it was \code{TRUE}.}
 
 \item{covariates}{A named vector or list with the values of all covariates
 declared in the model that appear in the branch expressions of the
@@ -71,12 +69,6 @@ and \code{rmpt} generates random response counts for the response categories.
 Density and random generation functions for multinomial
 processing tree models specified with \code{\link[=mpt]{mpt()}}. Please note that these
 functions are currently not vectorized.
-}
-\note{
-Unlike the densities of the circular models in this package (\code{dsdm()},
-\code{dmixture2p()}, \code{dmixture3p()}, \code{dimm()}) and unlike \code{\link[stats:dmultinom]{stats::dmultinom()}},
-\code{dmpt()} returns the log density by default, as \code{\link[=dm3]{dm3()}} does. The default
-becomes \code{FALSE} in bmm 1.6.0, which matches them.
 }
 \examples{
 tree_target <- mpt_tree("target", list(

@@ -1151,6 +1151,7 @@ test_that("the samplers read n as rnorm() does", {
   thr <- c(-0.5, 0.3, 1)
   calls <- list(
     rddm = function(n) rddm(n, drift = 1, bound = 1, ndt = 0.2),
+    rcswald = function(n) rcswald(n, drift = 1, bound = 1, ndt = 0.2, sndt = 0.1),
     rezdm_3par = function(n) rezdm(n, n_trials = 100, drift = 1, bound = 1, ndt = 0.2),
     rezdm_4par = function(n) rezdm(n, n_trials = 100, drift = 1, bound = 1, ndt = 0.2, zr = 0.4,
                                    version = "4par"),
@@ -1841,7 +1842,7 @@ test_that(".gwald switches branches where the zero-drift limit becomes the bette
 test_that("dcswald with sndt stays finite and monotone in the far tail", {
   rt <- seq(5, 40, by = 5)
   for (resp in c(0, 1)) {
-    ll <- dcswald(rt, resp, drift = 3.5, bound = 1.2, ndt = 0.3, sndt = 0.2)
+    ll <- dcswald(rt, resp, drift = 3.5, bound = 1.2, ndt = 0.3, sndt = 0.2, log = TRUE)
     expect_true(all(is.finite(ll)))
     expect_true(all(diff(ll) < 0))
   }
@@ -1849,7 +1850,7 @@ test_that("dcswald with sndt stays finite and monotone in the far tail", {
   # whose survivor difference cancels in the deep tail (midpoint fallback)
   for (resp in c(0, 1)) {
     ll <- dcswald(rt, resp,
-      drift = 0.5, bound = 1.6, ndt = 0.3, sndt = 0.2, version = "crisk"
+      drift = 0.5, bound = 1.6, ndt = 0.3, sndt = 0.2, version = "crisk", log = TRUE
     )
     expect_true(all(is.finite(ll)))
     expect_true(all(diff(ll) < 0))
@@ -1866,7 +1867,7 @@ test_that(".dcswald returns -Inf for negative sndt without erroring", {
 
 test_that("dcswald errors when rt < ndt regardless of sndt", {
   expect_error(
-    dcswald(0.2, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0.2),
+    dcswald(0.2, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0.2, log = TRUE),
     "smaller than the non-decision time"
   )
 })
@@ -1874,11 +1875,11 @@ test_that("dcswald errors when rt < ndt regardless of sndt", {
 test_that("dcswald with sndt handles draws-vector parameters mixing 0 and 0.2", {
   sndt <- c(0, 0.2, 0, 0.2)
   drift <- c(2, 2, 3, 3)
-  ll <- dcswald(0.8, 1, drift, bound = 1, ndt = 0.3, sndt = sndt)
+  ll <- dcswald(0.8, 1, drift, bound = 1, ndt = 0.3, sndt = sndt, log = TRUE)
   expect_length(ll, 4)
-  expect_equal(ll[1], dcswald(0.8, 1, 2, 1, 0.3))
-  expect_equal(ll[2], dcswald(0.8, 1, 2, 1, 0.3, sndt = 0.2))
-  expect_equal(ll[4], dcswald(0.8, 1, 3, 1, 0.3, sndt = 0.2))
+  expect_equal(ll[1], dcswald(0.8, 1, 2, 1, 0.3, log = TRUE))
+  expect_equal(ll[2], dcswald(0.8, 1, 2, 1, 0.3, sndt = 0.2, log = TRUE))
+  expect_equal(ll[4], dcswald(0.8, 1, 3, 1, 0.3, sndt = 0.2, log = TRUE))
 })
 
 test_that("rcswald with sndt generates valid output", {
@@ -1894,7 +1895,7 @@ test_that("dcswald with sndt stays finite deep in the strip (rt just above ndt)"
   # log(1 - S) underflows here, but the true log density ~ -bound^2 / (2 s^2 t1)
   # is representable and must be reached through the log-CDF
   t1 <- c(1e-3, 5e-4, 1e-4, 1e-5)
-  ll <- dcswald(0.3 + t1, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0.15)
+  ll <- dcswald(0.3 + t1, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0.15, log = TRUE)
   expect_true(all(is.finite(ll)))
   expect_true(all(diff(ll) < 0))
   leading_order <- -1 / (2 * t1) - log(0.15)
@@ -1914,8 +1915,8 @@ test_that("dcswald with sndt is the derivative of pcswald in the strip and beyon
 test_that("dcswald with sndt is continuous across the strip boundary", {
   eps <- 1e-9
   expect_equal(
-    dcswald(0.45 - eps, 1, 2, 1, 0.3, sndt = 0.15),
-    dcswald(0.45 + eps, 1, 2, 1, 0.3, sndt = 0.15),
+    dcswald(0.45 - eps, 1, 2, 1, 0.3, sndt = 0.15, log = TRUE),
+    dcswald(0.45 + eps, 1, 2, 1, 0.3, sndt = 0.15, log = TRUE),
     tolerance = 1e-6
   )
 })
@@ -1937,7 +1938,7 @@ test_that("dcswald with sndt stays accurate just above the strip", {
     )$value / sndt)
   }, numeric(1))
   expect_equal(
-    dcswald(rt, 1, drift, bound, ndt, sndt = sndt), ref,
+    dcswald(rt, 1, drift, bound, ndt, sndt = sndt, log = TRUE), ref,
     tolerance = 1e-6
   )
 })
@@ -1999,7 +2000,7 @@ test_that("pcswald and qcswald are inverses with sndt", {
 test_that("cswald parameter validation works for sndt", {
   withr::local_seed(445)
   expect_error(
-    dcswald(0.8, 1, drift = 2, bound = 1, ndt = 0.3, sndt = -0.1),
+    dcswald(0.8, 1, drift = 2, bound = 1, ndt = 0.3, sndt = -0.1, log = TRUE),
     "must be non-negative"
   )
   expect_error(
@@ -2014,7 +2015,7 @@ test_that("cswald parameter validation works for sndt", {
     qcswald(0.5, 1, drift = 2, bound = 1, ndt = 0.3, sndt = -0.1),
     "must be non-negative"
   )
-  expect_silent(dcswald(0.8, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0))
+  expect_silent(dcswald(0.8, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0, log = TRUE))
 })
 
 test_that("dcswald with sndt = 0 matches an independent inverse-Gaussian density", {
@@ -2029,7 +2030,7 @@ test_that("dcswald with sndt = 0 matches an independent inverse-Gaussian density
   rt <- ndt + c(0.05, 0.2, 0.5, 1, 3)
 
   expect_equal(
-    dcswald(rt, 1, drift, bound, ndt, s = s, version = "simple"),
+    dcswald(rt, 1, drift, bound, ndt, s = s, version = "simple", log = TRUE),
     statmod::dinvgauss(rt - ndt,
       mean = bound / drift, shape = (bound / s)^2, log = TRUE
     )
@@ -2038,13 +2039,13 @@ test_that("dcswald with sndt = 0 matches an independent inverse-Gaussian density
 
 test_that("the sndt convolution is continuous across the point-mass cutoff", {
   # below .sndt_min the plain Wald forms take over; the two branches must meet
-  args <- list(0.7, 1, drift = 2, bound = 1, ndt = 0.3, version = "simple")
+  args <- list(0.7, 1, drift = 2, bound = 1, ndt = 0.3, version = "simple", log = TRUE)
   expect_equal(
     do.call(dcswald, c(args, sndt = 1e-9)),
     do.call(dcswald, c(args, sndt = 1e-7)),
     tolerance = 1e-6
   )
-  args0 <- list(0.7, 0, drift = 2, bound = 1, ndt = 0.3, version = "simple")
+  args0 <- list(0.7, 0, drift = 2, bound = 1, ndt = 0.3, version = "simple", log = TRUE)
   expect_equal(
     do.call(dcswald, c(args0, sndt = 1e-9)),
     do.call(dcswald, c(args0, sndt = 1e-7)),
@@ -2729,13 +2730,13 @@ test_that("dezdm 3par is vectorized over observations", {
 
 test_that("dezdm 3par reads a matrix of summaries element by element and returns a plain vector", {
   dat <- data.frame(mean_rt = c(0.5, 0.55), var_rt = c(0.02, 0.025))
-  ll_vec <- dezdm(dat$mean_rt, dat$var_rt, 80, 100, drift = 2, bound = 1.5, ndt = 0.3)
-  expect_identical(dezdm(as.matrix(dat["mean_rt"]), dat$var_rt, 80, 100, drift = 2, bound = 1.5, ndt = 0.3),
+  ll_vec <- dezdm(dat$mean_rt, dat$var_rt, 80, 100, drift = 2, bound = 1.5, ndt = 0.3, log = TRUE)
+  expect_identical(dezdm(as.matrix(dat["mean_rt"]), dat$var_rt, 80, 100, drift = 2, bound = 1.5, ndt = 0.3, log = TRUE),
                    ll_vec)
   expect_identical(dezdm(as.matrix(dat["mean_rt"]), as.matrix(dat["var_rt"]), 80, 100,
-                         drift = 2, bound = 1.5, ndt = 0.3), ll_vec)
-  expect_identical(dezdm(as.matrix(dat), 0.02, 80, 100, drift = 2, bound = 1.5, ndt = 0.3),
-                   dezdm(c(0.5, 0.55, 0.02, 0.025), 0.02, 80, 100, drift = 2, bound = 1.5, ndt = 0.3))
+                         drift = 2, bound = 1.5, ndt = 0.3, log = TRUE), ll_vec)
+  expect_identical(dezdm(as.matrix(dat), 0.02, 80, 100, drift = 2, bound = 1.5, ndt = 0.3, log = TRUE),
+                   dezdm(c(0.5, 0.55, 0.02, 0.025), 0.02, 80, 100, drift = 2, bound = 1.5, ndt = 0.3, log = TRUE))
 })
 
 test_that("dezdm 3par recycles parameters correctly", {
@@ -3470,9 +3471,7 @@ test_that("dmpt and rmpt ignore parameters the selected tree does not use", {
   )
 })
 
-# The `log` default of five densities changes from TRUE to FALSE in bmm 1.6.0
-# (#553). These tests pin the 1.5.0 behaviour, so the flip has to edit them.
-
+# one call without `log` per exported density (#553)
 log_default_calls <- function() {
   m3_model <- m3(
     resp_cats = c("corr", "other", "npl"),
@@ -3513,41 +3512,27 @@ log_default_calls <- function() {
       counts = c(40, 20, 10, 15, 25, 35, 5, 20, 80), stimulus = 1,
       dfam = 0.8, drec = 1, rcrit = 0.5, n_new = 3,
       thresholds = .cdp_make_thresholds(0, -0.3, 3, 3, "parsimonious")
+    )),
+    dpsychometric_function = quote(dpsychometric_function(
+      7, 0.5,
+      midpoint = 0.3, width = 0.8, guess = 0.1, lapse = 0.05, n_trials = 10
     ))
   )
 }
 
-with_log <- function(call, log) {
-  call$log <- log
-  call
-}
-
-test_that("exactly five exported densities default to log = TRUE", {
-  densities <- sort(grep("^d", getNamespaceExports("bmm"), value = TRUE))
-  log_true <- Filter(
-    function(name) identical(formals(getExportedValue("bmm", name))$log, TRUE),
-    densities
-  )
-
-  expect_identical(sort(log_true), c("dcswald", "dddm", "dezdm", "dm3", "dmpt"))
-})
-
-test_that("the five densities with log = TRUE by default return the log density when log is not given", {
-  calls <- log_default_calls()[c("dm3", "dmpt", "dddm", "dcswald", "dezdm")]
+test_that("every exported density returns the density when log is not given", {
+  calls <- log_default_calls()
+  # an exported function with a `log` argument needs a call above
+  expect_setequal(names(calls), Filter(
+    function(name) "log" %in% names(formals(getExportedValue("bmm", name))),
+    getNamespaceExports("bmm")
+  ))
 
   for (name in names(calls)) {
+    log_call <- calls[[name]]
+    log_call$log <- TRUE
     expect_no_warning(default <- eval(calls[[name]]))
-    expect_equal(default, eval(with_log(calls[[name]], TRUE)), info = name)
-    expect_equal(exp(default), eval(with_log(calls[[name]], FALSE)), info = name)
-  }
-})
-
-test_that("the other exported densities return the density when log is not given", {
-  calls <- log_default_calls()[-(1:5)]
-
-  for (name in names(calls)) {
-    expect_no_warning(default <- eval(calls[[name]]))
-    expect_equal(default, eval(with_log(calls[[name]], FALSE)), info = name)
-    expect_equal(exp(eval(with_log(calls[[name]], TRUE))), default, info = name)
+    # as a ratio: expect_equal() compares values below its tolerance absolutely
+    expect_equal(default / exp(eval(log_call)), 1, info = name)
   }
 })

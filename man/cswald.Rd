@@ -163,6 +163,8 @@ natural scale, and \code{sndt} uses the log link only once it is estimated. A
 negative fixed value is an error. \code{update()} carries a non-zero \code{sndt}
 forward: a formula that omits it leaves the stored value in place, so
 pass \code{sndt = 0} explicitly to return to the model without variability.
+\code{\link[=simulate_data]{simulate_data()}} takes \code{sndt} in seconds on either \code{scale}, because the
+model object holds it fixed; compare an estimate with its log.
 
 Without \code{sndt}, the fastest responses cap the \code{ndt} estimate (the
 likelihood requires \code{ndt < min(rt)}), which biases \code{ndt}, \code{drift}, and

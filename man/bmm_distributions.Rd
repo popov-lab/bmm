@@ -5,7 +5,7 @@
 \title{Vector arguments of the distribution functions}
 \description{
 The density (\verb{d*()}) and random generation (\verb{r*()}) functions
-of the sdm, ddm and ezdm models, of the circular mixture models
+of the sdm, ddm, cswald and ezdm models, of the circular mixture models
 (\code{mixture2p}, \code{mixture3p} and \code{imm}), of the signal detection models
 (\code{sdt_yn}, \code{sdt_mafc}, \code{sdt_rating}, \code{sdt_dpsdt}, \code{sdt_metad},
 \code{sdt_ranking} and \code{sdt_cdp}) and of the psychometric function take their
@@ -15,8 +15,7 @@ do. This page states the rules; the help page of each of these
 distributions repeats them under "Vector arguments".
 
 The other distribution functions do not follow these rules yet:
-\code{\link[=dcswald]{dcswald()}} and \code{\link[=rcswald]{rcswald()}}, \code{\link[=dm3]{dm3()}} and \code{\link[=rm3]{rm3()}}, and \code{\link[=dmpt]{dmpt()}} and
-\code{\link[=rmpt]{rmpt()}}.
+\code{\link[=dm3]{dm3()}} and \code{\link[=rm3]{rm3()}}, and \code{\link[=dmpt]{dmpt()}} and \code{\link[=rmpt]{rmpt()}}.
 }
 \section{Vector arguments}{
 

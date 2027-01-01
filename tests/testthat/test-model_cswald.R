@@ -1104,6 +1104,54 @@ test_that("cswald crisk version runs with mock backend", {
   )
 })
 
+test_that("cswald simple is refused on stanli, however the backend is chosen", {
+  local_mocked_bindings(brm = function(...) stop("brms was reached"), .package = "brms")
+  fit_on <- function(...) {
+    bmm(bmf(drift ~ 1, bound ~ 1, ndt ~ 1), toy_rt_data(), cswald("rt", "response"), ...)
+  }
+  refusal <- "cswald(version = \"simple\") cannot be fitted with the stanli backend"
+
+  err <- expect_error(fit_on(backend = "stanli"), refusal, fixed = TRUE)
+  expect_match(conditionMessage(err), "https://github.com/seantalts/stanli/issues/1010", fixed = TRUE)
+  expect_match(conditionMessage(err), '"cmdstanr" or backend = "rstan"', fixed = TRUE)
+  # brms::brm() completes the name
+  expect_error(fit_on(backend = "stan"), refusal, fixed = TRUE)
+  withr::local_options(brms.backend = "stanli")
+  expect_error(fit_on(), refusal, fixed = TRUE)
+})
+
+test_that("update() refuses cswald simple on stanli", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  fit <- suppressWarnings(bmm(
+    bmf(drift ~ 1, bound ~ 1, ndt ~ 1), toy_rt_data(), cswald("rt", "response"),
+    backend = "mock", mock_fit = 1, rename = FALSE
+  ))
+  refusal <- "cswald(version = \"simple\") cannot be fitted with the stanli backend"
+  expect_error(suppressWarnings(update(fit, backend = "stanli")), refusal, fixed = TRUE)
+  fit$backend <- "stanli"
+  expect_error(suppressWarnings(update(fit)), refusal, fixed = TRUE)
+})
+
+test_that("cswald crisk is not refused on stanli", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  real_brm <- brms::brm
+  received <- NULL
+  # brms refuses the backend where stanli is not installed
+  local_mocked_bindings(
+    brm = function(..., backend) {
+      received <<- backend
+      real_brm(..., backend = "mock", mock_fit = 1)
+    },
+    .package = "brms"
+  )
+  fit <- bmm(
+    bmf(drift ~ 1, bound ~ 1, ndt ~ 1), toy_rt_data(), cswald("rt", "response", version = "crisk"),
+    backend = "stanli", rename = FALSE
+  )
+  expect_s3_class(fit, "bmmfit")
+  expect_equal(received, "stanli")
+})
+
 test_that("cswald simple version with predictors runs with mock backend", {
   skip_on_cran()
   withr::local_seed(445)

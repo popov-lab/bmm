@@ -117,6 +117,14 @@ test_that("posterior_predict for cswald mirrors pp_simulate with sndt estimated"
   }
 })
 
+# brms keeps a dpar fixed in the formula as one number, not one per draw
+test_that("posterior_predict for cswald gives one response time per draw when drift is a single number", {
+  prep <- fake_prep(25L, 1L, dpars = list(drift = 2, bound = rep(0.8, 25), ndt = rep(0.2, 25), zr = rep(0.5, 25),
+                                          s = 1, sndt = 0.1))
+  expect_length(posterior_predict_cswald_simple(1L, prep), 25)
+  expect_length(posterior_predict_cswald_crisk(1L, prep), 25)
+})
+
 test_that("cswald simple doubles the bound of the two-boundary generator", {
   simple <- withr::with_seed(1, pp_simulate(
     cswald(rt = "rt", response = "r"),

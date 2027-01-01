@@ -202,6 +202,8 @@
 #'   negative fixed value is an error. `update()` carries a non-zero `sndt`
 #'   forward: a formula that omits it leaves the stored value in place, so
 #'   pass `sndt = 0` explicitly to return to the model without variability.
+#'   [simulate_data()] takes `sndt` in seconds on either `scale`, because the
+#'   model object holds it fixed; compare an estimate with its log.
 #'
 #'   Without `sndt`, the fastest responses cap the `ndt` estimate (the
 #'   likelihood requires `ndt < min(rt)`), which biases `ndt`, `drift`, and
@@ -408,7 +410,7 @@ posterior_predict_cswald_simple <- function(i, prep, ...) {
 
   # convert single-boundary bound to total separation for the full DDM generator
   out <- .rcswald(
-    n = length(drift),
+    n = prep$ndraws,
     drift = drift,
     bound = bound * 2,
     ndt = ndt,
@@ -508,9 +510,9 @@ simulate_data.cswald <- function(model, pars, design = NULL, scale = c("link", "
   sim <- .simulate_pars(model, pars, design, scale)
   p <- sim$native
   out <- if (model$version == "simple") {
-    rcswald(nrow(design), p$drift, 2 * p$bound, p$ndt, zr = 0.5, s = p$s)
+    rcswald(nrow(design), p$drift, 2 * p$bound, p$ndt, zr = 0.5, s = p$s, sndt = p$sndt)
   } else {
-    rcswald(nrow(design), p$drift, p$bound, p$ndt, zr = p$zr, s = p$s)
+    rcswald(nrow(design), p$drift, p$bound, p$ndt, zr = p$zr, s = p$s, sndt = p$sndt)
   }
   .simulate_result(design, .rt_response(model, out), sim)
 }
@@ -550,7 +552,7 @@ posterior_predict_cswald_crisk <- function(i, prep, ...) {
   # rtdists shares one non-decision-time draw between the accumulators, the
   # crisk likelihood does not; see the sndt section of ?cswald
   out <- .rcswald(
-    n = length(drift),
+    n = prep$ndraws,
     drift = drift,
     bound = bound,
     ndt = ndt,
