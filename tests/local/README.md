@@ -14,9 +14,10 @@ Run them from the package root with CmdStan installed
 Rscript tests/local/run.R
 ```
 
-`run.R` loads the package and turns the parallel workers off (the package
-sets `Config/testthat/parallel` for `tests/testthat`). The weekly `local-tests`
-workflow runs the same script on Ubuntu; it is not a required check.
+`run.R` loads the package, turns the parallel workers off (the package
+sets `Config/testthat/parallel` for `tests/testthat`) and lifts testthat's limit
+of 10 failures per run. The weekly `local-tests` workflow runs the same script
+on Ubuntu, with the newest stanli installed; it is not a required check.
 
 Files:
 
@@ -62,9 +63,11 @@ Files:
   impossible category against `dmpt()` at the same draws),
   `test-ppp-fits.R` (`ppp()` on well-specified, misspecified and
   impossible-category `mpt()` fits) and `test-stanli-fits.R` (the step size and
-  control of `bmm()` and `update()` on the experimental stanli backend; it and
-  the stanli case of `test-add_chains-fits.R` skip where stanli is not
-  installed). `test-golden-stancode.R` fits nothing:
+  control of `bmm()` and `update()` on the experimental stanli backend, and one
+  short fit there of every `simulate` case of the model-cases registry except
+  the simple `cswald()`, which `bmm()` refuses on stanli; it and the stanli case
+  of `test-add_chains-fits.R` skip where stanli is not installed).
+  `test-golden-stancode.R` fits nothing:
   it fails when `golden_brms` in `tests/testthat/test-model_mpt-stancode.R`
   differs from the installed brms, since the golden Stan code snapshots skip
   there and would otherwise go unchecked after a brms release. Keep each fit

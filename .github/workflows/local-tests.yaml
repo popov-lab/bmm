@@ -48,6 +48,28 @@ jobs:
             ggplot2
             emmeans
 
+      # stanli is the experimental backend of brms. bmm does not depend on it and
+      # no other job installs it; this one takes the newest release, so that a
+      # release that breaks a model shows here. A step of its own, because the
+      # action above would also look for the packages it lists in stanli's
+      # repository. Without a binary for the runner's Ubuntu release and R
+      # version this address returns the source package, which takes more than
+      # ten minutes to build.
+      - name: Install stanli
+        run: |
+          os_release <- readLines("/etc/os-release")
+          ubuntu <- sub("VERSION_CODENAME=", "", grep("^VERSION_CODENAME=", os_release, value = TRUE))
+          install.packages("stanli", repos = c(
+            sprintf("https://seantalts.r-universe.dev/bin/linux/%s-%s/%s",
+                    ubuntu, R.version$arch, getRversion()[, 1:2]),
+            getOption("repos")
+          ))
+          # the stanli tests skip where the package cannot be loaded, which
+          # would leave the job green; packageVersion() alone loads nothing
+          loadNamespace("stanli")
+          cat("stanli", format(packageVersion("stanli")), "\n")
+        shell: Rscript {0}
+
       - name: Get latest CmdStan release
         id: cmdstan-version
         shell: bash
