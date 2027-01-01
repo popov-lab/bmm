@@ -51,6 +51,8 @@ article](https://venpopov.com/bmm/articles/bmm_vwm_crt.html).
   Three-Parameter Mixture Model
 - [`sdm()`](https://venpopov.com/bmm/reference/sdm.html): Signal
   Discrimination Model (SDM)
+- [`tcc()`](https://venpopov.com/bmm/reference/tcc.html): Target
+  Confusability Competition (TCC) model
 
 **Categorical recall and n-AFC decisions.** Participants choose one
 response from a set of categories (n-alternative forced choice), for
