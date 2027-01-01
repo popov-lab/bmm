@@ -2,7 +2,9 @@
 # written independently of R/distributions-lba.R's .lba_*_lpdf()/.lba_*_lsurv()
 # twins so that a bug shared by both (e.g. in the derivation itself) is not
 # hidden by comparing a function against itself. .ref_lba_simple_loglik()
-# below is the production reference (.dlba_single()/.plba_single()).
+# below is the production reference (.dlba_single()/.plba_single()). The
+# survivor's branch for v / s below -30 is not transcribed: the grid here does
+# not reach it, and test-model_lba-stan.R compares it with the R kernel.
 
 .stan_lba_log_clip <- function(x) {
   log(max(x, 1e-300))

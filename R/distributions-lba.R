@@ -232,8 +232,9 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # The floor log(1e-300) is a last resort for a numerator that has rounded to
 # zero or below. On the verification grid (t - ndt down to 1 ms, |z| to 40, A
 # from 1e-8 to 2, gap from 1e-3 to 1.5) no branch reaches it; it is left for
-# parameter values beyond that range (v / s below -37, or a decision time so
-# long that the truncated survivor falls under 1e-300).
+# parameter values beyond that range (a decision time so long that the
+# truncated survivor falls under 1e-300). For a mean drift more than 30 SDs
+# below zero the survivor leaves it to .lba_normal_tail_lsurv().
 #
 # Every kernel takes equal-length vectors (one call per observation over all
 # posterior draws, the brms log_lik contract), selects its branches by mask,
@@ -377,7 +378,40 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   if (any(i)) {
     num[i] <- exp(log_denom[i]) - (h(z_hi[i]) - h(z_lo[i])) / delta[i]
   }
-  log(pmax(num, 1e-300)) - log_denom
+  out <- log(pmax(num, 1e-300)) - log_denom
+  i <- which(num < 1e-300 & v / s < -30)
+  out[i] <- .lba_normal_tail_lsurv((-v / s)[i], ((b - A) / (t * s))[i], delta[i])
+  out
+}
+
+# The log survivor where the mean drift is so far below zero that Phi(v / s),
+# the probability the truncation divides by, nears or passes the smallest
+# double: the clip at 1e-300 then lies above the numerator, and the quotient
+# above the true survivor. Everything is scaled by phi(-v / s) instead. With
+# a = -v / s and e = (b - A) / (t s), the accumulator has not finished if its
+# drift lies less than e to e + delta SDs above zero, so
+#   S = 1 - (1/delta) int_{a + e}^{a + e + delta} Phi(-z) dz / Phi(-a).
+# 1 - z Phi(-z) / phi(z), the gap of Mills' ratio from 1 / z, gives both
+# Phi(-a) and the integral; its series has a relative error below 2e-11 at
+# a = 30. A narrow interval takes the midpoint rule with its second-order term,
+# where the closed form would lose the digits of S.
+.lba_normal_tail_lsurv <- function(a, e, delta) {
+  mills_gap <- function(z) {
+    q <- 1 / z^2
+    q * (1 - q * (3 - q * (15 - q * (105 - 945 * q))))
+  }
+  mid <- e + 0.5 * delta
+  hi <- e + delta
+  z_m <- a + mid
+  gap_m <- mills_gap(z_m)
+  log_ratio <- log1p(-gap_m) - log1p(-mills_gap(a)) - log1p(mid / a) - mid * (a + 0.5 * mid)
+  surv <- ifelse(
+    delta * z_m < 1e-2,
+    -expm1(log_ratio) - exp(log_ratio) * (delta * z_m)^2 / (24 * (1 - gap_m)),
+    1 - a * (exp(-e * (a + 0.5 * e)) * mills_gap(a + e) - exp(-hi * (a + 0.5 * hi)) * mills_gap(a + hi)) /
+      (delta * (1 - mills_gap(a)))
+  )
+  log(pmax(surv, 1e-300))
 }
 
 

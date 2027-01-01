@@ -580,6 +580,26 @@ test_that("rlba() follows dlba() and plba() when the mean drifts are far below z
                     4 * sqrt(cdf * (1 - cdf) / n)))
 })
 
+# Phi(v / s) nears the smallest double at 37 SDs below zero. The reference is the
+# mean over the start point k of P(d < (b - k) / t | d > 0), from log tails
+test_that("plba() follows its definition when the mean drift is 30 to 60 SDs below zero", {
+  survivor <- function(t, v, gap, sp, s) {
+    stats::integrate(function(k) {
+      -expm1(stats::pnorm(((gap + sp - k) / t - v) / s, lower.tail = FALSE, log.p = TRUE) -
+               stats::pnorm(v / s, log.p = TRUE))
+    }, 0, sp, rel.tol = 1e-10)$value / sp
+  }
+  cases <- expand.grid(t = c(30, 300), v = c(-15.5, -18.45, -20, -30), sp = c(1e-3, 0.4))
+  for (i in seq_len(nrow(cases))) {
+    x <- cases[i, ]
+    expect_equal(
+      plba(x$t, drift = x$v, gap = 0.01, sp = x$sp, ndt = 0, s = 0.5, lower.tail = FALSE),
+      survivor(x$t, x$v, gap = 0.01, sp = x$sp, s = 0.5),
+      tolerance = 1e-8, info = paste(x, collapse = " ")
+    )
+  }
+})
+
 test_that("rlba() draws the drift rates with the SD s", {
   withr::local_seed(349)
   n <- 20000

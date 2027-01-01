@@ -65,13 +65,23 @@
   }))
 }
 
+# mean drifts where Phi(v / s) nears the smallest double or is 0, with a wide and
+# a narrow start range
+.lba_kernel_far_below <- function() {
+  g <- data.frame(
+    t = c(0.5, 30, 300, 30, 300), v = c(-40, -36.9, -40, -60, -40),
+    A = c(0.4, 0.4, 0.4, 1e-3, 1e-8), gap = c(0.5, 0.01, 0.01, 0.01, 0.01)
+  )
+  transform(g, b = gap + A, s = 1, dist = "normal")
+}
+
 # One fixed_param sample of the whole grid, cached: the grid and R twins never
 # change within a test run, so every test_that below reuses this single call.
 .lba_kernel_results <- local({
   res <- NULL
   function() {
     if (is.null(res)) {
-      G <- .lba_kernel_grid()
+      G <- rbind(.lba_kernel_grid(), .lba_kernel_far_below())
       mod <- .lba_kernel_stan_model()
       dat <- list(N = nrow(G), t = G$t, v = G$v, b = G$b, A = G$A, s = G$s)
       fit <- mod$sample(data = dat, fixed_param = TRUE, iter_sampling = 1,
@@ -161,8 +171,11 @@ test_that("Stan normal LBA lpdf matches an independent start-point quadrature", 
 # once bmm's namespace is loaded): autodiff versus finite differences of the
 # drift partial at points where the Phi difference and the truncation
 # denominator, both once taken from std_normal_lcdf (whose Stan gradient is a
-# piecewise approximation), were off by 17 %, 7 %, 2.2 % and 0.17 %.
-test_that("Stan normal LBA lpdf drift gradient matches finite differences", {
+# piecewise approximation), were off by 17 %, 7 %, 2.2 % and 0.17 %. The log
+# survivor is checked where the mean drift is so far below zero that
+# Phi(v / s) underflows, against the slope of the R kernel: a wrong constant in
+# place of the survivor has finite differences that agree with its gradient.
+test_that("Stan normal LBA drift gradients match finite differences", {
   skip_unless_stan_tests()
   skip_on_cran()
 
@@ -170,9 +183,11 @@ test_that("Stan normal LBA lpdf drift gradient matches finite differences", {
   rl <- function(f) paste(readLines(file.path(sc_dir, paste0(f, ".stan"))), collapse = "\n")
   prog <- paste0(
     "functions {\n", rl("lba_shared_functions"), "\n", rl("lba_normal_functions"), "\n}\n",
-    "data { real t; real b; real A; real s; }\n",
+    "data { real t; real b; real A; real s; int surv; }\n",
     "parameters { real v; }\n",
-    "model { target += lba_normal_single_lpdf(t | v, b, A, s); }\n"
+    "model {\n",
+    "  target += surv ? lba_normal_single_lccdf(t | v, b, A, s) : lba_normal_single_lpdf(t | v, b, A, s);\n",
+    "}\n"
   )
   mod <- cmdstanr::cmdstan_model(
     cmdstanr::write_stan_file(prog, dir = tempdir()),
@@ -180,19 +195,26 @@ test_that("Stan normal LBA lpdf drift gradient matches finite differences", {
   )
 
   pts <- data.frame(
-    t = c(4.6415888, 10, 4.6415888, 0.4641589),
-    v = c(-2, -2, 3, 8),
-    b = 0.3, A = 0.25,
-    s = c(0.3, 0.3, 1, 2.5)
+    t = c(4.6415888, 10, 4.6415888, 0.4641589, 30, 300, 300),
+    v = c(-2, -2, 3, 8, -40, -40, -60),
+    b = c(rep(0.3, 4), 0.41, 0.41, 0.01 + 1e-8),
+    A = c(rep(0.25, 4), 0.4, 0.4, 1e-8),
+    s = c(0.3, 0.3, 1, 2.5, 1, 1, 1),
+    surv = rep(0:1, c(4, 3))
   )
   for (i in seq_len(nrow(pts))) {
     # error = 1 keeps cmdstan from aborting at its own 1e-6 threshold so the
     # expectation below sees the numbers
     invisible(utils::capture.output(diag <- mod$diagnose(
-      data = as.list(pts[i, c("t", "b", "A", "s")]),
+      data = as.list(pts[i, c("t", "b", "A", "s", "surv")]),
       init = list(list(v = pts$v[i])), error = 1
     )))
     g <- diag$gradients()
-    expect_lt(abs(g$error), 1e-4 * max(abs(g$finite_diff), 1e-3))
+    slope <- g$finite_diff
+    if (pts$surv[i] == 1) {
+      v <- pts$v[i] + c(-1e-4, 1e-4)
+      slope <- diff(.lba_lsurv_single(pts$t[i], v, pts$b[i], pts$A[i], pts$s[i], "normal")) / 2e-4
+    }
+    expect_lt(abs(g$model - slope), 1e-4 * max(abs(slope), 1e-3))
   }
 })
