@@ -82,6 +82,23 @@ test_that("real-backend fits in tests/testthat are the registered ones (R1)", {
   )
 })
 
+test_that("the stanli backend is named only at the registered sites (R1)", {
+  # none of these sites samples: brms::brm() or the probes of bmm_setup() are
+  # mocked, bmm() or update() refuses the model first, or the line is an
+  # expected value or message text. Fits on stanli live in
+  # tests/local/test-stanli-fits.R. Abbreviations count, because bmm()
+  # completes "s" and every longer one to stanli.
+  expect_pattern_counts(
+    "backend\\s*=\\s*[\"']s(t(a(n(l(i)?)?)?)?)?[\"']",
+    c(
+      "test-bmm.R" = 5L,
+      "test-bmm_setup.R" = 9L,
+      "test-model_cswald.R" = 5L
+    ),
+    rule = "R1: lines with backend = \"stanli\" or an abbreviation (any spacing or quotes) per file"
+  )
+})
+
 test_that("compiled Stan programs are sampled only at the registered sites (R1)", {
   # a compiled model can sample without bmm() and its backend argument, so
   # $sample() is counted on its own. test-model_rdm.R (#502) is registered

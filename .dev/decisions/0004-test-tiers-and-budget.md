@@ -116,12 +116,19 @@ the rest of R5 are checked in review.
   `$sample()` appear in `tests/testthat` only at the registered sites, each
   opening with `skip_unless_stan_tests()` (new sites now, the existing ones
   in #422); nothing in `tests/testthat` samples (that belongs in
-  `tests/local`). Checker: three counts per file, of `cmdstan_model(`, of
-  `backend = "cmdstanr"` in any spacing and either quote, and of
-  `$sample(`. A `bmm()` call that samples with the default backend passes
-  the checker; only the budget catches it, through its time. So do
-  `backend = c("cmdstanr")`, an argument split over two lines, and
-  `$sample (` with a space; review catches those.
+  `tests/local`). `backend = "stanli"`, which samples without a compiled
+  Stan program, also appears only at registered sites; none of them may
+  reach the sampler (brms or the machine probes are mocked, bmm refuses
+  the model first, or the line is an expected value or message text), so
+  they open with no gate. Checker: four counts per file, of
+  `cmdstan_model(`, of `backend = "cmdstanr"` in any spacing and either
+  quote, of `$sample(`, and of `backend = "stanli"` in any spacing and
+  either quote, abbreviations included. A `bmm()` call that samples with
+  the default backend passes the checker; only the budget catches it,
+  through its time. So do `backend = c("cmdstanr")`, an argument split
+  over two lines, `$sample (` with a space, and a backend held in a
+  variable or set by assignment (`fit$backend <- "stanli"`); review
+  catches those.
 - **R2 Gates are named.** `skip_unless_stan_tests()` and
   `skip_unless_fixtures()` are the tier gates, `skip_on_cran()` is the CRAN
   gate; `skip_on_ci()` is not a gate.
@@ -394,3 +401,13 @@ last.
   runner; on a fast runner the whole suite can now slow by about two thirds
   before the cap sees it. The step's timeout rises from 30 to 40 minutes,
   so a breach is reported with its timings rather than cut off.
+- 2027-01-01, #776. R1 gains a fourth count per file, of
+  `backend = "stanli"` in any spacing and either quote, abbreviations
+  included, because `bmm()` completes them; the three earlier counts stay
+  (the body of R1 is updated to match). Since #777 bmm fits with brms's
+  experimental stanli backend, which samples without a compiled Stan
+  program, so a fit with it would pass the three counts. The counts are
+  registered in `test-conventions.R` (`test-bmm.R` 5, `test-bmm_setup.R` 9,
+  `test-model_cswald.R` 5); none of these lines reaches the sampler, so
+  none opens with `skip_unless_stan_tests()`. The fits on stanli are in
+  `tests/local/test-stanli-fits.R`.
