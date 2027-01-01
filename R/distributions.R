@@ -4764,8 +4764,9 @@ dlikert_cumulative <- function(x, activation, thresholds,
   stopif(anyNA(x) || any(x %% 1 != 0 | x < 1 | x > K), "x must be whole numbers from 1 to {K}")
   n <- .obs_length(x, activation, rows = list(thr))
   if (n == 0L) return(numeric(0))
-  log_probs <- .ordinal_category_log_probs(.recycle_obs(thr, n), rep_len(activation, n), 1, dist)
-  out <- log_probs[cbind(seq_len(n), rep_len(x, n))]
+  out <- .ordinal_category_log_probs(.recycle_obs(thr, n), rep_len(activation, n), 1, dist)[
+    cbind(seq_len(n), rep_len(x, n))
+  ]
   if (log) out else exp(out)
 }
 

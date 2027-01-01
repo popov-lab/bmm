@@ -86,7 +86,8 @@
 
   out <- structure(
     list(
-      resp_vars = nlist(response, item, keying),
+      # a NULL entry would stand for a response variable without a column
+      resp_vars = c(nlist(response, item), if (!is.null(keying)) nlist(keying)),
       other_vars = nlist(n_categories, dist, threshold_type, response_levels),
       domain = "Personality and individual differences",
       task = "Questionnaire and rating-scale responses",

@@ -78,6 +78,12 @@ test_that("the printed name follows the noise distribution", {
   expect_no_message(likert_cumulative("y", "item", dist = "logistic"))
 })
 
+test_that("the printed model lists keying only when it was given", {
+  printed <- function(...) paste(capture.output(print(likert_cumulative("y", "item", ...))), collapse = "\n")
+  expect_no_match(printed(), "keying", fixed = TRUE)
+  expect_match(printed(keying = "key"), "\n +keying = key")
+})
+
 
 ############################################################################# !
 # CHECK_MODEL, CHECK_DATA, CHECK_FORMULA                                 ####
