@@ -191,8 +191,8 @@
 #'   at that of guessing uniformly, so under a flat prior on `log(d)` the
 #'   posterior cannot be normalised, and a cell with little information
 #'   drifts towards `d = 0` without end. The default prior is proper. This
-#'   holds for either noise; the rest of this section applies to normal noise
-#'   only.
+#'   holds for either noise. The table and its limits, which the rest of this
+#'   section describes, exist with normal noise only.
 #'
 #'   With normal noise, the identity link (`links = list(d = "identity")`) is
 #'   not a supported route for `tcc()`: it lets `d` fall below the lower end of

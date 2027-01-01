@@ -184,8 +184,8 @@ Keep those priors proper: as \code{d} approaches 0 the likelihood levels off
 at that of guessing uniformly, so under a flat prior on \code{log(d)} the
 posterior cannot be normalised, and a cell with little information
 drifts towards \code{d = 0} without end. The default prior is proper. This
-holds for either noise; the rest of this section applies to normal noise
-only.
+holds for either noise. The table and its limits, which the rest of this
+section describes, exist with normal noise only.
 
 With normal noise, the identity link (\code{links = list(d = "identity")}) is
 not a supported route for \code{tcc()}: it lets \code{d} fall below the lower end of
