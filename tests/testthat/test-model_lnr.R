@@ -86,21 +86,6 @@ test_that("lnr custom accepts accumulators", {
   expect_equal(model$other_vars$accumulators, c(target = 1, lure = 3))
 })
 
-test_that("lnr deprecates n_alternatives and num_alternatives", {
-  expect_warning(
-    model <- lnr(rt = "rt", response = "response", n_alternatives = 2),
-    "n_alternatives.*deprecated.*n_choices"
-  )
-  expect_equal(model$other_vars$n_choices, 2L)
-
-  expect_warning(
-    model <- lnr(rt = "rt", response = "resp", version = "custom",
-                 num_alternatives = c(target = 1, lure = 3)),
-    "num_alternatives.*deprecated.*accumulators"
-  )
-  expect_equal(model$other_vars$accumulators, c(target = 1, lure = 3))
-})
-
 test_that("lnr errors on version-specific alternative arguments", {
   expect_error(
     lnr(rt = "rt", response = "response", n_choices = 2,
@@ -1245,4 +1230,18 @@ test_that("the initial ndt of lnr is drawn from 0.4 to 0.6 times the fastest res
       expect_gt(max(ndt), bounds[2] - 0.05 * diff(bounds), label = label)
     }
   }
+})
+
+test_that("simulate_data() draws a single lnr trial", {
+  withr::local_seed(501)
+  simple <- simulate_data(lnr("rt", "response", n_choices = 3),
+                          list(correct = -0.5, error = 0, ndt = -1.5, s = 0), n_trials = 1)
+  custom <- simulate_data(
+    lnr("rt", "label", version = "custom", accumulators = c(a = "n_a", b = "n_b")),
+    list(a = -0.5, b = 0, ndt = -1.5, s = 0), design = data.frame(n_a = 1, n_b = 2),
+    formula = bmf(a ~ 1, b ~ 1, ndt ~ 1, s ~ 1)
+  )
+  expect_true(simple$response %in% 1:3)
+  expect_true(custom$label %in% c("a", "b"))
+  expect_gt(min(simple$rt, custom$rt), exp(-1.5))
 })

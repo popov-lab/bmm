@@ -17,7 +17,7 @@ dezdm(
   zr = 0.5,
   s = 1,
   version = c("3par", "4par"),
-  log = TRUE
+  log = FALSE
 )
 
 rezdm(
@@ -65,16 +65,14 @@ for below-chance performance).}
 
 \item{version}{Character; either "3par" (default) or "4par"}
 
-\item{log}{Logical; if \code{TRUE} (default until bmm 1.6.0), values are returned on
-the log scale. From bmm 1.6.0 on the default is \code{FALSE}, as in base R
-and the other density functions of bmm. Pass \code{log} to get the same
-result in every version.}
+\item{log}{Logical; if \code{TRUE}, values are returned on the log scale. The
+default is \code{FALSE}; before bmm 1.6.0 it was \code{TRUE}.}
 
 \item{n}{Number of samples to generate}
 }
 \value{
-\code{dezdm} gives the log-density of the observed summary statistics
-under the EZDM, and \code{rezdm} generates random summary statistics from the
+\code{dezdm} gives the density of the observed summary statistics under
+the EZDM, and \code{rezdm} generates random summary statistics from the
 implied sampling distributions.
 }
 \description{

@@ -36,6 +36,9 @@
 #'     [sdt_rating()] or the `judgment` and `confidence` columns of
 #'     [sdt_cdp()]. The model frame stored in the fit is always the
 #'     source; `source` is ignored.
+#'   \item `get_modelmatrix()` returns the design matrix of the `conditional`
+#'     formula: one row per row of `get_data()`, with a column for the
+#'     intercept and the columns of all population-level predictors.
 #'   \item `find_parameters()` returns the names of the posterior draws in one
 #'     element per model parameter (`<parameter>` for the population-level
 #'     coefficients, `<parameter>_random` for the group-level ones), without
@@ -164,6 +167,17 @@ get_data.bmmfit <- function(x, effects = "all", component = "all",
     fixed = data[setdiff(names(data), setdiff(groups, insight::find_predictors(x, flatten = TRUE)))],
     data
   )
+}
+
+
+# the method for brms fits looks for the non-linear parameters of a non-linear
+# brms formula in the conditional formula, where find_formula() puts the
+# predictors, and returns no matrix for the models bmm writes as such a
+# formula, such as m3(), mpt() and sdt_rating()
+#' @rdname easystats-bmmfit
+#' @exportS3Method insight::get_modelmatrix
+get_modelmatrix.bmmfit <- function(x, ...) {
+  stats::model.matrix(find_formula.bmmfit(x)$conditional[-2], get_data.bmmfit(x))
 }
 
 

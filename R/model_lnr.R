@@ -264,16 +264,7 @@ lnr <- function(rt, response, n_choices = NULL,
                 version = c("simple", "custom"),
                 accumulators = NULL, links = NULL, ...) {
   call <- match.call()
-  .check_constructor_dots(list(...), deprecated = c("n_alternatives", "num_alternatives"))
-  dots <- list(...)
-  if ("n_alternatives" %in% names(dots)) {
-    n_choices <- dots$n_alternatives
-    warning2("The argument 'n_alternatives' is deprecated. Please use 'n_choices' instead.")
-  }
-  if ("num_alternatives" %in% names(dots)) {
-    accumulators <- dots$num_alternatives
-    warning2("The argument 'num_alternatives' is deprecated. Please use 'accumulators' instead.")
-  }
+  .check_constructor_dots(list(...))
   stop_missing_args()
   version <- match.arg(version)
   if (version == "simple") {
@@ -720,7 +711,7 @@ simulate_data.lnr <- function(model, pars, design = NULL, scale = c("link", "nat
     matrix(acc[cats] %||% 1L, n, length(cats), byrow = TRUE)
   }
   race <- lnr_race(
-    m = vapply(sim$native[cats], identity, numeric(n)),
+    m = do.call(cbind, sim$native[cats]),
     s = matrix(sim$native$s, n, length(cats)),
     counts = counts
   )

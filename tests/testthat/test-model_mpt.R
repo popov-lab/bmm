@@ -2274,7 +2274,7 @@ test_that("the Stan log density of an mpt model with an impossible category equa
   r_lp <- apply(points, 1, function(b) {
     pars <- c(Pm = stats::plogis(b[1]), Pb = stats::plogis(b[2]))
     sum(vapply(seq_len(nrow(dat)), function(n) {
-      dmpt(counts[n, ], pars, model, tree = dat$tree[n])
+      dmpt(counts[n, ], pars, model, tree = dat$tree[n], log = TRUE)
     }, numeric(1))) + sum(stats::dlogis(b, log = TRUE))
   })
   expect_length(stan_lp, nrow(points))

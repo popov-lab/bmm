@@ -1,9 +1,9 @@
 test_that("warn_deprecated() uses one fixed template", {
   expect_identical(
-    collect_warnings(warn_deprecated("fit_model()", "bmm()", since = "1.5.0"))$warnings,
+    collect_warnings(warn_deprecated("f()", "g()", since = "1.5.0"))$warnings,
     paste(
-      "`fit_model()` is deprecated since bmm 1.5.0 and will be removed in bmm",
-      "1.6.0 at the earliest. Use `bmm()` instead."
+      "`f()` is deprecated since bmm 1.5.0 and will be removed in bmm",
+      "1.6.0 at the earliest. Use `g()` instead."
     )
   )
 })
