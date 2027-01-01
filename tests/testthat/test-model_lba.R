@@ -409,6 +409,8 @@ test_that("lba simple with predictor runs with mock backend", {
 })
 
 
+# the stored frame keeps the winning category as a code, so the response is
+# rebuilt after the predictors
 test_that("prior_info() omits the technical mu of the LBA family", {
   dat <- rlba(n = 60, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2)
   model <- lba(rt = "rt", response = "response", n_choices = 2)
@@ -577,6 +579,16 @@ test_that("rlba() follows dlba() and plba() when the mean drifts are far below z
 
   q <- c(2, 4, 10)
   cdf <- plba(q, drift = drift, gap = gap, sp = sp, ndt = ndt)
+  expect_true(all(abs(vapply(q, function(x) mean(dat$rt <= x), numeric(1)) - cdf) <
+                    4 * sqrt(cdf * (1 - cdf) / n)))
+})
+
+test_that("rlba() draws the drift rates with the SD s", {
+  withr::local_seed(349)
+  n <- 20000
+  dat <- rlba(n, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2, s = 2)
+  q <- c(0.35, 0.5, 0.8)
+  cdf <- plba(q, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2, s = 2)
   expect_true(all(abs(vapply(q, function(x) mean(dat$rt <= x), numeric(1)) - cdf) <
                     4 * sqrt(cdf * (1 - cdf) / n)))
 })
@@ -937,10 +949,8 @@ test_that("a custom link set on an lba model reaches the brms family", {
 })
 
 # Every Stan parameter of an LBA model gets a finite start inside the model's
-# init_ranges on the sampling scale, for both versions and all four drift
-# distributions (develop's init_stan_param() replaced the loop the branch
-# edited, so the four distribution specs are checked against it here). ndt
-# starts from the data, not from init_ranges; its own test is below
+# init_ranges on the sampling scale, for both versions. ndt starts from the
+# data, not from init_ranges; its own test is below
 test_that("initfun starts every LBA parameter inside its init range", {
   withr::local_seed(349)
   lba_inits <- function(model, dat, ff) {
@@ -1150,6 +1160,17 @@ test_that("simulate_data() of lba draws each row from that row's parameters", {
   expect_gt(mean(data$rt[!near] > 0.49), 0.95)
   expect_gt(mean(data$response[near] == 1), 0.9)
   expect_lt(mean(data$response[!near] == 1), 0.1)
+})
+
+test_that("simulate_data() of lba races n_choices accumulators in the simple version", {
+  withr::local_seed(500)
+  n <- 4000
+  data <- simulate_data(lba("rt", "response", n_choices = 3),
+                        list(driftc = 2, drifte = 2, gap = 0.5, sp = 0.3, ndt = 0.2),
+                        n_trials = n, scale = "native")
+  # equal drifts give every accumulator a third of the trials, with a binomial
+  # sd of 0.0075
+  expect_true(all(abs(tabulate(data$response, 3) / n - 1 / 3) < 0.03))
 })
 
 # With equal drifts every accumulator is as likely to win, so a category wins

@@ -731,7 +731,7 @@ simulate_data.lba <- function(model, pars, design = NULL, scale = c("link", "nat
   custom <- model$version == "custom"
   stopif(
     custom && is.null(formula),
-    "The custom version of lba() has parameters only in its formula: pass it as \
+    "The custom version of lba() has parameters only in its formula: pass it as \\
     `formula =`. See ?simulate_data."
   )
   accumulators <- model$other_vars$accumulators
