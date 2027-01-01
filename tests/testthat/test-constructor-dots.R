@@ -11,6 +11,7 @@ constructor_calls <- function() {
     ddm = quote(ddm("rt", "resp")),
     ezdm = quote(ezdm("m", "v", "u", "n")),
     imm = quote(imm("y", "nt", "d", 2)),
+    lnr = quote(lnr("rt", "resp", n_choices = 2)),
     m3 = quote(m3(c("a", "b"), c(1, 2), version = "ss")),
     mixture2p = quote(mixture2p("y")),
     mixture3p = quote(mixture3p("y", nt_features = "x", set_size = 2)),

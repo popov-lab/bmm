@@ -60,6 +60,19 @@ reference_cases <- function() {
       formula = bmf(c ~ 0 + set_size, a ~ 1, s ~ 1, kappa ~ 1),
       data = ol17, seed = 104
     ),
+    # three options, so an error trial has two error accumulators in the race
+    lnr = withr::with_seed(117, {
+      dat <- rbind(
+        cbind(rlnr(150, m = c(-1, 0, 0), s = 0.5, ndt = 0.3), cond = "A"),
+        cbind(rlnr(150, m = c(-0.5, 0, 0), s = 0.5, ndt = 0.3), cond = "B")
+      )
+      dat$cond <- two_conds(dat$cond)
+      list(
+        model = lnr(rt = "rt", response = "response", n_choices = 3),
+        formula = bmf(correct ~ cond, error ~ 1, ndt ~ 1, s ~ 1),
+        data = dat, seed = 117
+      )
+    }),
     m3 = list(
       model = m3(resp_cats = c("corr", "other", "npl"),
                  num_options = c("n_corr", "n_other", "n_npl"), version = "ss"),

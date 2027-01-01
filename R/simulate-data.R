@@ -34,8 +34,9 @@
 #'   the fit, so `thetat = 0.6` with `thetant = 0.2` gives a probability of
 #'   recall of 0.75 there.
 #' @param ... `n_trials`, the number of observations when `design` is `NULL`;
-#'   `formula`, the [bmmformula()] with the activation functions, for the
-#'   custom version of [m3()], whose parameters exist only in that formula.
+#'   `formula`, the [bmmformula()] with the activation functions for the
+#'   custom version of [m3()], or with the response categories for the custom
+#'   version of [lnr()], whose parameters exist only in that formula.
 #'
 #' @details
 #' The values are converted from the link scale with the inverse of each
@@ -73,6 +74,7 @@
 #' | Model | Columns |
 #' |:--|:--|
 #' | [sdm()], [ddm()], [cswald()] | none |
+#' | [lnr()] | for the custom version, the columns `accumulators` names, if it names any; none for `"simple"` |
 #' | [mixture2p()] | `set_size` (if it names a column) for the versions `"slot"` and `"slot_averaging"`; none for `"simple"` |
 #' | [mixture3p()] | `set_size` (if it names a column), `nt_features`, of which a row's first `set_size - 1` are read |
 #' | [imm()] | as [mixture3p()], plus `nt_distances` for the versions `"full"` and `"bsc"` |

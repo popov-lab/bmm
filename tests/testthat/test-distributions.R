@@ -3065,6 +3065,7 @@ log_default_calls <- function() {
     dmpt = bquote(dmpt(x = c(35, 15), pars = c(D = 0.7, g = 0.5), mpt_model = .(mpt_model), tree = "target")),
     dddm = quote(dddm(0.5, 1, drift = 2, bound = 1.5, ndt = 0.3)),
     dcswald = quote(dcswald(0.8, 1, drift = 2, bound = 1.5, ndt = 0.3)),
+    dlnr = quote(dlnr(0.8, 1, m = c(-1, 0), s = 0.5, ndt = 0.3)),
     dezdm = quote(dezdm(
       mean_rt = 0.5, var_rt = 0.02, n_upper = 80, n_trials = 100,
       drift = 2, bound = 1.5, ndt = 0.3
