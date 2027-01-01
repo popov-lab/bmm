@@ -22,6 +22,8 @@ circular_mean_cos <- function(density) {
 # P(upper boundary) of a Wiener process with drift v, boundary separation a,
 # relative start point z and diffusion constant 1
 p_upper <- function(v, a, z) (1 - exp(-2 * v * a * z)) / (1 - exp(-2 * v * a))
+# its mean first-passage time over both boundaries, after a non-decision time
+mean_rt <- function(v, a, z, ndt) ndt + a * (p_upper(v, a, z) - z) / v
 
 n_sim <- 1e5
 
@@ -357,10 +359,17 @@ test_that("simulated decisions of the RT models match the closed forms", {
   data <- simulate_data(cswald("rt", "response", version = "simple"),
                         list(drift = 0, bound = -0.2876821, ndt = -1.2), n_trials = n_sim)
   expect_within_mc(data$response, p_upper(v = 1, a = 1.5, z = 0.5), "cswald simple")
+  # sndt, which the model holds fixed, is given in seconds and adds sndt / 2 to the mean
+  data <- simulate_data(cswald("rt", "response", version = "simple"),
+                        list(drift = 0, bound = -0.2876821, ndt = -1.2, sndt = 0.4), n_trials = n_sim)
+  expect_within_mc(data$rt, mean_rt(v = 1, a = 1.5, z = 0.5, ndt = 0.3011942 + 0.4 / 2), "cswald simple sndt")
 
   data <- simulate_data(cswald("rt", "response", version = "crisk"),
                         list(drift = 0.8, bound = 0, ndt = -1.2, zr = 0.3), n_trials = n_sim)
   expect_within_mc(data$response, p_upper(v = 0.8, a = 1, z = 0.5744425), "cswald crisk")
+  data <- simulate_data(cswald("rt", "response", version = "crisk"),
+                        list(drift = 0.8, bound = 0, ndt = -1.2, zr = 0.3, sndt = 0.4), n_trials = n_sim)
+  expect_within_mc(data$rt, mean_rt(v = 0.8, a = 1, z = 0.5744425, ndt = 0.3011942 + 0.4 / 2), "cswald crisk sndt")
 
   design <- data.frame(n_trials = rep(100, n_sim))
   data <- simulate_data(ezdm("mean_rt", "var_rt", "n_upper", "n_trials"),

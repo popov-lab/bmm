@@ -16,11 +16,12 @@ dcswald(
   ndt,
   zr = 0.5,
   s = 1,
+  sndt = 0,
   version = c("simple", "crisk"),
   log = FALSE
 )
 
-rcswald(n, drift, bound, ndt, zr = 0.5, s = 1)
+rcswald(n, drift, bound, ndt, zr = 0.5, s = 1, sndt = 0)
 
 pcswald(
   q,
@@ -30,6 +31,7 @@ pcswald(
   ndt,
   zr = 0.5,
   s = 1,
+  sndt = 0,
   version = "simple",
   lower.tail = TRUE,
   log.p = FALSE
@@ -43,6 +45,7 @@ qcswald(
   ndt,
   zr = 0.5,
   s = 1,
+  sndt = 0,
   version = "simple",
   lower.tail = TRUE,
   log.p = FALSE
@@ -66,6 +69,15 @@ Default is \code{0.5} (unbiased). Values must be between 0 and 1.}
 
 \item{s}{The diffusion constant - the standard deviation of the noise in the
 evidence accumulation process. Default is \code{s = 1}}
+
+\item{sndt}{The range of the trial-to-trial variability in the non-decision
+time. The non-decision time is uniformly distributed on
+\verb{[ndt, ndt + sndt]}, so \code{ndt} is the \emph{minimum} non-decision time and the
+mean non-decision time is \code{ndt + sndt/2}. Default is \code{sndt = 0} (no
+variability), which reproduces the standard censored shifted Wald model.
+Corresponds to the \code{st0} parameter of \code{\link[rtdists:rdiffusion]{rtdists::rdiffusion()}}. (fast-dm
+uses the same name for a uniform of the same width but centers it on \code{t0},
+so its \code{t0} is the mean rather than the minimum non-decision time.)}
 
 \item{version}{A character string specifying the version of the \code{cswald} for
 which the likelihood should be returned. Available versions are "simple"
@@ -104,6 +116,17 @@ The random generation (\code{rcswald}) and distribution functions (\code{pcswald
 theoretically consistent since the censored shifted Wald model is an
 approximation to the Wiener diffusion model for tasks with high accuracy
 (few errors).
+
+The \code{"crisk"} version of \code{dcswald()} is the density of a race between two
+accumulators. \code{rcswald()}, and \code{pcswald()} and \code{qcswald()} in that version,
+use the diffusion process that the race approximates, so they do not match
+\code{dcswald()} exactly at any \code{zr} or \code{sndt}. With \code{sndt > 0} the density also
+gives each accumulator its own non-decision time, whereas these functions
+share one per trial; see the section on \code{sndt} in \code{\link[=cswald]{cswald()}}.
+
+With \code{sndt > 0}, \code{dcswald()} is approximate far in the tail: where the log
+density, or the log survival probability of a censored response, is below
+about -18, it can be off by several units on the log scale.
 }
 \details{
 \strong{Cumulative Distribution Function (\code{pcswald})}
@@ -126,10 +149,70 @@ P(RT <= q) = p. Similar to the CDF, for the \code{"simple"} version this is only
 defined for \code{response = 1}. For the \code{"crisk"} version, this uses
 \code{\link[rtdists:qdiffusion]{rtdists::qdiffusion()}} internally.
 }
+\section{Vector arguments}{
+
+\itemize{
+\item \verb{r*(n, ...)} returns exactly \code{n} draws: a vector, or a data frame or matrix
+with \code{n} rows. Every per-observation argument (a parameter, a stimulus, a
+number of trials) is recycled to length \code{n} with \code{\link[=rep_len]{rep_len()}}, as in
+\code{\link[stats:rnorm]{stats::rnorm()}}: draw \code{i} uses element \code{i}, and a matrix is read element
+by element; only a set of values per draw, such as \code{thresholds}, takes
+row \code{i} of a matrix (see below). A shorter vector is
+repeated, also when \code{n} is not a multiple of its length. Until bmm 1.6.0
+at the earliest, \code{\link[=rddm]{rddm()}} with \code{n = 1} and parameter vectors still
+returns one draw per element, with a deprecation warning.
+\item \code{n} is a single number of at least 0. A fraction is truncated, as in
+\code{\link[stats:rnorm]{stats::rnorm()}}, and \code{n = 0} gives an empty vector, or a matrix or data
+frame with zero rows and the usual columns. Unlike \code{\link[stats:rnorm]{stats::rnorm()}},
+which takes the length of a vector \code{n}, these functions stop on one;
+\code{\link[=rddm]{rddm()}} still takes its length, with a deprecation warning.
+\item \verb{d*(x, ...)} returns one value per observation: as many as the longest of
+\code{x} (its rows, when the observations are rows of counts) and the
+per-observation arguments, the others recycled to that length. Value \code{i}
+is what the call on the \code{i}-th elements alone returns. A matrix in an
+argument that takes one number per observation, such as \code{x} or \code{d}, holds
+one observation per element, as in \code{\link[stats:dnorm]{stats::dnorm()}}. When \code{x} or any
+per-observation argument is empty, the result is empty, as in
+\code{\link[stats:dnorm]{stats::dnorm()}}. A \code{NULL} argument, such as a misspelt column of a data
+frame, counts as empty, except where the default is \code{NULL}, as for
+\code{criterion} or \code{kcrit}: there it means that the argument is not given.
+Where an observation is a vector of counts
+(\code{dsdt_rating()}, \code{dsdt_dpsdt()}, \code{dsdt_metad()}, \code{dsdt_ranking()} and
+\code{dsdt_cdp()}), or the pair of \code{mean_rt} or \code{var_rt} values of
+\code{dezdm(version = "4par")}, a vector is always one observation: pass a
+matrix with zero rows for none, as an empty vector stops. An empty
+\code{kcrit} of \code{dsdt_cdp()} and \code{rsdt_cdp()} stops as well; \code{kcrit = NULL}
+gives the R/K model. Counts in a data frame, a tibble included, are read
+as the matrix of its rows, and so are \code{mean_rt} and \code{var_rt} of
+\code{dezdm(version = "4par")}. \code{\link[=dsdm]{dsdm()}} with a data frame \code{x} is the
+exception: it returns a data frame of the same shape, one density per
+cell, and cuts longer parameters to the number of cells.
+\item A set of values that describes one observation, such as the \code{thresholds}
+of the rating models or the item locations \code{mu} (and \code{dist}) of
+\code{\link[=dmixture3p]{dmixture3p()}} and \code{\link[=dimm]{dimm()}}, is a vector when every observation shares it
+and a matrix with one row per observation otherwise: row \code{i} belongs to
+observation \code{i}, or to draw \code{i}. Item locations are padded with \code{NA} past
+each row's set size, and a data frame of them is read as the matrix of its
+rows. As for counts, an empty vector of them stops: pass a matrix with
+zero rows for no observations.
+\item Configuration arguments such as \code{version}, \code{dist} of the ranking models,
+\code{log}, \code{parametrization} and \code{n_new} are single values and are never
+recycled.
+An argument that a version does not use, such as \code{zr} of
+\code{dezdm(version = "3par")}, is ignored.
+}
+}
+
 \examples{
 dat <- rcswald(n = 1000, drift = 2, bound = 1, ndt = 0.3)
 head(dat)
 hist(dat$rt)
+
+# with uniform trial-to-trial variability in the non-decision time: ndt is
+# then the minimum, so the fastest responses no longer pin it
+dat_var <- rcswald(n = 1000, drift = 2, bound = 1, ndt = 0.3, sndt = 0.15)
+min(dat_var$rt) - min(dat$rt)
+dcswald(0.5, 1, drift = 2, bound = 1, ndt = 0.3, sndt = 0.15)
 }
 \seealso{
 \code{\link[rtdists:rdiffusion]{rtdists::rdiffusion()}}, \code{\link[rtdists:pdiffusion]{rtdists::pdiffusion()}},
