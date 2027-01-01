@@ -179,7 +179,9 @@ settable_links.lnr <- function(model) {
 #'       correct accumulator (response = 1) and `error` for all error
 #'       accumulators, plus one sdlog `s` shared by all of them. This covers
 #'       the common case where interest is in the speed of correct vs. error
-#'       processing.
+#'       processing. With more than two options, the data stored in the fit and
+#'       `insight::get_data()` give every error response as 2, whichever option
+#'       was chosen, because the model pools the errors.
 #'     \item `"custom"`: Per-category meanlog parameters. Response categories
 #'       are defined by the formula LHS names (e.g., `correct ~ 1, other ~ 1,
 #'       npl ~ 1`). The response column must contain character labels matching
@@ -700,7 +702,10 @@ simulate_data.lnr <- function(model, pars, design = NULL, scale = c("link", "nat
   }
   cats <- if (custom) model$other_vars$resp_cats else c("correct", "error")
   acc <- model$other_vars$accumulators
-  design <- .design_or_n(model, design, if (is.character(acc)) unname(acc), ...)
+  # sorted names, so that a name given twice is refused as in bmm()
+  stopif(!is.null(acc) && !identical(sort(names(acc)), sort(cats)),
+         "accumulators must have exactly the formula categories: {collapse_comma(cats)}")
+  design <- .design_or_n(model, design, ..., counts = if (is.character(acc)) unname(acc))
   sim <- .simulate_pars(model, pars, design, scale, formula)
   n <- nrow(design)
   counts <- if (!custom) {
@@ -708,8 +713,12 @@ simulate_data.lnr <- function(model, pars, design = NULL, scale = c("link", "nat
   } else if (is.character(acc)) {
     as.matrix(design[acc[cats]])
   } else {
-    matrix(acc[cats] %||% 1L, n, length(cats), byrow = TRUE)
+    do.call(cbind, race_constant_counts(acc[cats] %||% rep(1L, length(cats)), n))
   }
+  empty <- which(rowSums(counts) == 0)
+  stopif(length(empty) > 0,
+         "Row(s) {paste(utils::head(empty, 5), collapse = ', ')} of the design give no category \\
+         an accumulator, so nothing can finish the race there.")
   race <- lnr_race(
     m = do.call(cbind, sim$native[cats]),
     s = matrix(sim$native$s, n, length(cats)),

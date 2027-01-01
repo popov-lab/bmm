@@ -39,7 +39,9 @@ to use. Options are:
 correct accumulator (response = 1) and \code{error} for all error
 accumulators, plus one sdlog \code{s} shared by all of them. This covers
 the common case where interest is in the speed of correct vs. error
-processing.
+processing. With more than two options, the data stored in the fit and
+\code{insight::get_data()} give every error response as 2, whichever option
+was chosen, because the model pools the errors.
 \item \code{"custom"}: Per-category meanlog parameters. Response categories
 are defined by the formula LHS names (e.g., \verb{correct ~ 1, other ~ 1, npl ~ 1}). The response column must contain character labels matching
 these names. Category names must not be \code{"mu"}, \code{"ndt"}, \code{"s"},

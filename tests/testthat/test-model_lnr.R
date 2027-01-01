@@ -1235,13 +1235,79 @@ test_that("the initial ndt of lnr is drawn from 0.4 to 0.6 times the fastest res
 test_that("simulate_data() draws a single lnr trial", {
   withr::local_seed(501)
   simple <- simulate_data(lnr("rt", "response", n_choices = 3),
-                          list(correct = -0.5, error = 0, ndt = -1.5, s = 0), n_trials = 1)
+                          list(correct = -0.5, error = 0, ndt = 2, s = 0), n_trials = 1)
   custom <- simulate_data(
     lnr("rt", "label", version = "custom", accumulators = c(a = "n_a", b = "n_b")),
-    list(a = -0.5, b = 0, ndt = -1.5, s = 0), design = data.frame(n_a = 1, n_b = 2),
+    list(a = -0.5, b = 0, ndt = 2, s = 0), design = data.frame(n_a = 1, n_b = 2),
     formula = bmf(a ~ 1, b ~ 1, ndt ~ 1, s ~ 1)
   )
   expect_true(simple$response %in% 1:3)
   expect_true(custom$label %in% c("a", "b"))
-  expect_gt(min(simple$rt, custom$rt), exp(-1.5))
+  expect_gt(min(simple$rt, custom$rt), exp(2))
+})
+
+# x is one TRUE or FALSE per independent race, so its mean is a binomial share
+expect_race_share <- function(x, p, label) {
+  expect_lt(abs(mean(x) - p), 4 * sqrt(p * (1 - p) / length(x)), label = label)
+}
+
+# Two parameter sets on random rows, so a row that takes the other set's values
+# misses the shares of its own. plnr() and qlnr() do not use the sampler.
+test_that("simulate_data() of lnr draws each row from that row's race", {
+  withr::local_seed(501)
+  easy <- sample(rep(c(TRUE, FALSE), 2000))
+  sets <- list(
+    easy = list(correct = -0.5, error = 0.2, ndt = 0.8, s = 0.4),
+    hard = list(correct = 0.3, error = 0, ndt = 0.2, s = 0.7)
+  )
+  pars <- Map(function(a, b) ifelse(easy, a, b), sets$easy, sets$hard)
+  data <- simulate_data(lnr("rt", "response", n_choices = 3), pars,
+                        design = data.frame(easy), scale = "native")
+
+  for (set in names(sets)) {
+    p <- sets[[set]]
+    m <- c(p$correct, p$error, p$error)
+    p_correct <- plnr(1e6, response = 1, m = m, s = p$s, ndt = p$ndt)
+    rows <- data[data$easy == (set == "easy"), ]
+    expect_race_share(rows$response == 1, p_correct, paste(set, "correct"))
+    expect_race_share(rows$response == 2, (1 - p_correct) / 2, paste(set, "first error"))
+    expect_race_share(rows$rt <= qlnr(0.5, m = m, s = p$s, ndt = p$ndt), 0.5, paste(set, "median"))
+  }
+})
+
+# with equal meanlogs every accumulator is as likely to win, so a category wins
+# with its share of the accumulators
+test_that("simulate_data() of lnr races the accumulators of each category", {
+  withr::local_seed(501)
+  formula <- bmf(a ~ 1, b ~ 1, ndt ~ 1, s ~ 1)
+  pars <- list(a = 0, b = 0, ndt = 0, s = 0)
+  constant <- simulate_data(lnr("rt", "label", version = "custom", accumulators = c(b = 3, a = 1)),
+                            pars, n_trials = 2000, formula = formula)
+  expect_race_share(constant$label == "a", 1 / 4, "constant counts")
+
+  counts <- data.frame(n_a = c(3, 1, 0), n_b = c(1, 3, 2))
+  design <- counts[sample(rep(1:3, 2000)), ]
+  varying <- simulate_data(lnr("rt", "label", version = "custom", accumulators = c(a = "n_a", b = "n_b")),
+                           pars, design = design, formula = formula)
+  expect_race_share(varying$label[design$n_a == 3] == "a", 3 / 4, "three against one")
+  expect_race_share(varying$label[design$n_a == 1] == "a", 1 / 4, "one against three")
+  expect_false("a" %in% varying$label[design$n_a == 0])
+})
+
+test_that("simulate_data() of lnr refuses accumulator counts that cannot race", {
+  simulate <- function(accumulators, ...) {
+    simulate_data(lnr("rt", "label", version = "custom", accumulators = accumulators),
+                  list(a = 0, b = 0, ndt = 0, s = 0), ..., formula = bmf(a ~ 1, b ~ 1, ndt ~ 1, s ~ 1))
+  }
+  columns <- c(a = "n_a", b = "n_b")
+  expect_error(simulate(columns, design = data.frame(n_a = c(1.5, -1), n_b = 1)),
+               "column(s) 'n_a' hold counts: they must be whole numbers of 0 or more", fixed = TRUE)
+  expect_error(simulate(columns, design = data.frame(n_a = c(1, 0), n_b = c(1, 0))),
+               "Row(s) 2 of the design give no category an accumulator", fixed = TRUE)
+  expect_error(simulate(c(a = 0, b = 1.5), n_trials = 2),
+               "positive integer for each formula category. Invalid value(s): 'a = 0', 'b = 1.5'", fixed = TRUE)
+  for (accumulators in list(c(a = 1), c(a = 1, a = 2, b = 1), c(a = "n_a", z = "n_b"))) {
+    expect_error(simulate(accumulators, design = data.frame(n_a = 1, n_b = 1)),
+                 "accumulators must have exactly the formula categories: 'a', 'b'", fixed = TRUE)
+  }
 })
