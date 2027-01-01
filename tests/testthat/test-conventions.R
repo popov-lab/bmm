@@ -232,10 +232,8 @@ test_that("every model constructor with ... reports arguments it does not use (#
     expect_identical(sort(strings(check$known) %||% character()), sort(expected), label = name,
                      info = paste0("known = must list the ", as.character(internal_call[[1]]),
                                    "() formals that ", name, "() leaves to `...`"))
-    for (arg in c("known", "deprecated")) {
-      expect_true(is.null(check[[arg]]) || is.character(strings(check[[arg]])),
-                  label = paste0(name, ": ", arg, " is a character literal"))
-    }
+    expect_true(is.null(check$known) || is.character(strings(check$known)),
+                label = paste0(name, ": known is a character literal"))
   }
 })
 

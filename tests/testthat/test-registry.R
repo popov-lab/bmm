@@ -106,6 +106,32 @@ test_that("a registered model fits on the mock backend and the fit records its p
   )
 })
 
+test_that("model_spec() names the package of a registered model, and NA for an unknown one", {
+  fit <- local({
+    local_regtest()
+    spec <- model_spec(regtest("y"))
+    expect_identical(spec$model, "regtest")
+    expect_identical(spec$package, "bmmregtest")
+    bmm(bmf(mu ~ x, sigma ~ 1), regtest_data(), regtest("y"),
+        backend = "mock", mock_fit = 1, rename = FALSE)
+  })
+  # from here on the model is not registered, as in a session without its package
+  expect_identical(model_spec(regtest("y"))$model, NA_character_)
+  expect_identical(model_spec(regtest("y"))$package, NA_character_)
+  expect_identical(model_spec(fit)$package, "bmmregtest")
+})
+
+test_that("model_spec() takes a registered constructor without a version field or argument", {
+  local_regtest()
+  no_version <- function(y = NULL, links = NULL, call = NULL) {
+    model <- .model_regtest(y = y, links = links, call = call)
+    model$version <- NULL
+    model
+  }
+  register_bmm_model("regtest", no_version, regtest, package = "bmmregtest", version = "0.1.0")
+  expect_identical(model_spec(no_version("y"))$version, NA_character_)
+})
+
 test_that("a fit of a built-in model records bmm as its package and no other version", {
   fit <- stored_frame_fit(model_cases_mixture2p()$stored_frame$mixture2p)
   expect_identical(fit$bmm$package, "bmm")
@@ -173,6 +199,16 @@ test_that("register_bmm_model() checks that the constructor builds the named mod
   expect_error(
     register_bmm_model("regtest2", function() list(), regtest, package = "othpkg", version = "1.0"),
     "must return a `bmmodel`"
+  )
+  # printing bmm_models() would fail for every user of a session with this model
+  nameless <- function() {
+    model <- .model_regtest()
+    model$name <- NULL
+    model
+  }
+  expect_error(
+    register_bmm_model("regtest", nameless, regtest, package = "othpkg", version = "1.0"),
+    "needs a `name`"
   )
   expect_error(
     register_bmm_model("regtest", .model_regtest, regtest, package = "othpkg", version = "x.y"),

@@ -1,10 +1,28 @@
 # Refits of the reference cases against tests/local/references.rds (ADR 0004,
 # issue #123); regenerate with tests/local/make-references.R
 
+references <- if (file.exists("references.rds")) readRDS("references.rds") else list()
+
+# The loops here and in test-conditional_effects-models.R run over the cases
+# that exist, so a model without one is never fitted and fails nothing (#781).
+# Above the CmdStan skips because it samples nothing.
+test_that("every model has a reference case and an entry in references.rds", {
+  no_case <- setdiff(bmm_builtin_models(), names(reference_cases()))
+  expect(
+    length(no_case) == 0,
+    paste0("No reference case for ", paste(no_case, collapse = ", "),
+           ": add one to reference_cases() in tests/local/helper-reference-fits.R")
+  )
+  no_entry <- setdiff(bmm_builtin_models(), names(references))
+  expect(
+    length(no_entry) == 0,
+    paste0("references.rds has no entry for ", paste(no_entry, collapse = ", "),
+           ": run Rscript tests/local/make-references.R ", paste(no_entry, collapse = " "))
+  )
+})
+
 skip_if_not_installed("cmdstanr")
 skip_if(is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE)), "CmdStan is not installed")
-
-references <- if (file.exists("references.rds")) readRDS("references.rds") else list()
 
 # The circular mixtures were referenced on 1.4, whose brms::mixture() family
 # made mu1 the location and carried the constant components mu2 and kappa2. Since

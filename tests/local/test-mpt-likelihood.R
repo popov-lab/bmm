@@ -21,7 +21,7 @@ test_that("an mpt fit's likelihood and expected counts equal dmpt() at the same 
   rows <- seq_len(nrow(dat))
   r_loglik <- t(vapply(ids, function(i) {
     pars <- c(Pm = native("Pm", i), Pb = native("Pb", i))
-    vapply(rows, function(n) dmpt(counts[n, ], pars, model, tree = dat$tree[n]), numeric(1))
+    vapply(rows, function(n) dmpt(counts[n, ], pars, model, tree = dat$tree[n], log = TRUE), numeric(1))
   }, numeric(nrow(dat))))
   expect_lt(max(abs(brms::log_lik(fit, draw_ids = ids) - r_loglik)), 1e-8)
 
@@ -39,7 +39,7 @@ test_that("an mpt fit's likelihood and expected counts equal dmpt() at the same 
   r_epred <- aperm(vapply(ids, function(i) {
     pars <- c(Pm = native("Pm", i), Pb = native("Pb", i))
     t(vapply(rows, function(n) {
-      rowSums(counts)[n] * exp(apply(unit, 1, dmpt, pars = pars, mpt_model = model, tree = dat$tree[n]))
+      rowSums(counts)[n] * apply(unit, 1, dmpt, pars = pars, mpt_model = model, tree = dat$tree[n], log = FALSE)
     }, numeric(3)))
   }, matrix(0, nrow(dat), 3)), c(3, 1, 2))
   epred <- brms::posterior_epred(fit, draw_ids = ids)

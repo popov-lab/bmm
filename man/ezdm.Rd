@@ -125,9 +125,10 @@ predictors and no intercept (\code{drift ~ 0 + condition + session}), call
 \code{default_prior()} with your formula, data and model, and give each row
 of \code{drift} and \code{bound} that shows the new prior the earlier one, as in
 \code{brms::set_prior("cauchy(0,1)", class = "b", coef = "conditionA", dpar = "drift")}.
-A fit made with an earlier version keeps its priors, also when it is
-passed to \code{update()} or when its \code{fit$bmm$model} is reused in a new call
-to \code{bmm()}.
+A fit made with an earlier version keeps these \code{main} priors, also when
+it is passed to \code{update()} or when its \code{fit$bmm$model} is reused in a new
+call to \code{bmm()}; which coefficients take them follows the installed
+version, see \code{\link[=default_prior]{default_prior()}}.
 
 In version "4par", a boundary reached fewer than twice, or without RT
 summaries (\code{NA}), enters the model through the response counts only.

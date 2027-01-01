@@ -20,8 +20,8 @@ the model object must end in \code{name}, or in \code{name} followed by \verb{_}
 model's version.}
 
 \item{constructor}{The internal constructor, by convention \verb{.model_<name>()}.
-It must run without arguments and return a \code{bmmodel} object; \code{bmm} calls
-it that way to list the model.}
+It must run without arguments and return a \code{bmmodel} object with a \code{name};
+\code{bmm} calls it that way to list the model.}
 
 \item{alias}{The user-facing constructor, e.g. \code{mymodel()}.}
 

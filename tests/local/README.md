@@ -34,9 +34,9 @@ Files:
   and `expect_known_values()` (a population estimate within four posterior SDs
   of its true value, as a ratio to that value, from a posterior no wider than
   5% of it).
-- `helper-reference-fits.R`: `reference_cases()`, one small case per model in
-  `model_names()` (model, formula, data, seed; every formula gives a parameter
-  a two-level predictor), and `reference_fit(name)`, which fits a case (two
+- `helper-reference-fits.R`: `reference_cases()`, one small case per model bmm
+  defines (model, formula, data, seed; every formula gives a parameter a
+  two-level predictor), and `reference_fit(name)`, which fits a case (two
   chains, 500 warmup and 500 sampling iterations) once per R session, so the
   test files share the fits.
 - `test-*.R`: the tests, among them `test-kfold-update.R` (refits through
@@ -59,9 +59,12 @@ Files:
   restrictions, the probit link, a random intercept, a non-linear parameter
   formula, a single tree, an EQN import), `test-mpt-likelihood.R` (the
   `log_lik()`, `lp__` and `posterior_epred()` of an `mpt()` fit with an
-  impossible category against `dmpt()` at the same draws) and
+  impossible category against `dmpt()` at the same draws),
   `test-ppp-fits.R` (`ppp()` on well-specified, misspecified and
-  impossible-category `mpt()` fits). `test-golden-stancode.R` fits nothing:
+  impossible-category `mpt()` fits) and `test-stanli-fits.R` (the step size and
+  control of `bmm()` and `update()` on the experimental stanli backend; it and
+  the stanli case of `test-add_chains-fits.R` skip where stanli is not
+  installed). `test-golden-stancode.R` fits nothing:
   it fails when `golden_brms` in `tests/testthat/test-model_mpt-stancode.R`
   differs from the installed brms, since the golden Stan code snapshots skip
   there and would otherwise go unchecked after a brms release. Keep each fit
@@ -82,8 +85,15 @@ Files:
   reference mean and its SD within 0.7 to 1.4 times the reference SD. After an
   intended change to a model's likelihood, priors or case, regenerate that
   model's entry (`Rscript tests/local/make-references.R sdm`) or all of them
-  (`Rscript tests/local/make-references.R`); a new model needs a case in
-  `helper-reference-fits.R` and an entry.
+  (`Rscript tests/local/make-references.R`). A new model needs a case in
+  `helper-reference-fits.R` and an entry: `test-references.R` fails, naming
+  the model, when a model bmm defines lacks either.
+- `check-extension.R` and `bmmspike/`: a throwaway package that defines a model
+  and registers it with `register_bmm_model()`, and the script that fits it and
+  compares the posterior with `brms::shifted_lognormal()`. `run.R` does not run
+  it, because its model would stay registered for the other tests. Run it on
+  its own (`Rscript tests/local/check-extension.R`) after a change to the
+  registry, to `check_model()` or to what a fit stores about its model.
 
 A test that only compiles a Stan program (parity or gradient checks) belongs in
 `tests/testthat` behind `skip_unless_stan_tests()`, registered under rule R1

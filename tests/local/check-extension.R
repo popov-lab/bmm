@@ -43,6 +43,19 @@ test_that("loading the extension registers its model under its package", {
                 capture.output(print(bmm_models())))
 })
 
+test_that("model_spec() describes the extension's model as it describes bmm's own", {
+  spec <- model_spec(slnorm("rt"))
+  expect_identical(spec$model, "slnorm")
+  expect_identical(spec$package, "bmmspike")
+  expect_identical(spec$functions, list(density = "dslnorm", generator = "rslnorm"))
+  expect_true(spec$trial_level)
+})
+
+test_that("the extension's constructor stops on an argument it does not use", {
+  expect_error(slnorm("rt", lnks = list(mu = "identity")),
+               "`lnks` is not an argument of slnorm(). Did you mean `links`?", fixed = TRUE)
+})
+
 test_that("the extractors accept the extension's model", {
   code <- stancode(formula, data, slnorm("rt"))
   expect_match(code, paste0(" and bmmspike ", utils::packageVersion("bmmspike"), "\n"), fixed = TRUE)

@@ -28,8 +28,8 @@ read_lines2 <- function(con) paste(readLines(con, warn = FALSE), collapse = "\n"
     list(
       resp_vars = nlist(rt),
       other_vars = list(),
-      domain = "Decision Making / Response times",
-      task = "Response times",
+      domain = "Decision making",
+      task = "Choices and response times",
       name = "Shifted log-normal response-time model (throwaway spike)",
       # placeholder, not a real reference; formatted so bmm's citation test passes
       citation = "Spike Author (2026). Throwaway shifted log-normal model for the bmm extension spike.",
@@ -39,7 +39,9 @@ read_lines2 <- function(con) paste(readLines(con, warn = FALSE), collapse = "\n"
       links = .slnorm_defaults$links,
       fixed_parameters = .slnorm_defaults$fixed_parameters,
       default_priors = .slnorm_defaults$priors,
-      init_ranges = .slnorm_defaults$init_ranges
+      init_ranges = .slnorm_defaults$init_ranges,
+      functions = list(density = "dslnorm", generator = "rslnorm"),
+      trial_level = TRUE
     ),
     class = c("bmmodel", "slnorm"),
     call = call
@@ -54,6 +56,7 @@ read_lines2 <- function(con) paste(readLines(con, warn = FALSE), collapse = "\n"
 #' @export
 slnorm <- function(rt, links = NULL, ...) {
   call <- match.call()
+  bmm:::.check_constructor_dots(list(...))   # bmm::: stops on an argument slnorm() does not use
   bmm:::stop_missing_args()   # bmm::: stop_missing_args() checks required formals
   .model_slnorm(rt = rt, links = links, call = call, ...)
 }

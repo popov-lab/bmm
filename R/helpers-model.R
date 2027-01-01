@@ -130,15 +130,14 @@ check_model.bmmodel <- function(model, data = NULL, formula = NULL) {
 # `...` drops whatever matches none of its formals. `known` are the internal's
 # formals the constructor leaves to `...`; R matches them there by unique
 # prefix among those no exact name took, so `link =` reaches `links` and is not
-# reported. `deprecated` names are read with %in%, so only exactly. Unnamed
-# extras are reported because they land in whichever internal formal is next
-# by position.
-.check_constructor_dots <- function(dots, known = character(), deprecated = character()) {
+# reported. Unnamed extras are reported because they land in whichever internal
+# formal is next by position.
+.check_constructor_dots <- function(dots, known = character()) {
   dot_names <- names(dots) %||% rep("", length(dots))
   named <- nzchar(dot_names)
   free <- setdiff(known, dot_names)
   prefix <- pmatch(dot_names, free, duplicates.ok = TRUE)
-  unknown <- unique(dot_names[named & !dot_names %in% c(deprecated, known) & is.na(prefix)])
+  unknown <- unique(dot_names[named & !dot_names %in% known & is.na(prefix)])
   if (length(unknown) == 0 && all(named)) {
     return(invisible())
   }
@@ -161,18 +160,15 @@ check_model.bmmodel <- function(model, data = NULL, formula = NULL) {
   }, character(1))
   n_unnamed <- sum(!named)
   msg <- c(
-    glue("`{unknown}` is not an argument of {constructor} and is ignored.{suggestions}"),
+    glue("`{unknown}` is not an argument of {constructor}.{suggestions}"),
     if (n_unnamed > 0) glue(
       "{if (is_named_head) constructor else 'This model constructor'} takes further ",
       "arguments by name only; it was given ",
       "{n_unnamed} unnamed argument{if (n_unnamed > 1) 's' else ''}."
     ),
-    paste0(
-      if (is_named_head) paste0("See ?", help_topic, " for its arguments. "),
-      "From bmm 1.6.0 on this is an error."
-    )
+    if (is_named_head) paste0("See ?", help_topic, " for its arguments.")
   )
-  warning2("{paste(msg, collapse = '\n')}")
+  stop2("{paste(msg, collapse = '\n')}")
 }
 
 # check if the user has provided a regular expression for any model variables and
@@ -953,13 +949,15 @@ registry_entry <- function(name) {
   if (!is.na(name)) get0(name, envir = .bmm_registry, inherits = FALSE)
 }
 
-# the package that defines a model: "bmm" for bmm's own models
+# the package that defines a model: "bmm" for bmm's own models, NA for a name
+# model_name() could not find, whose package is unknown
 model_package <- function(name) {
-  registry_entry(name)$package %||% "bmm"
+  if (is.na(name)) NA_character_ else registry_entry(name)$package %||% "bmm"
 }
 
-# the name under which a model object is listed in bmm_models(); the most
-# specific class wins, so a versioned class such as "imm_full" never shadows it
+# the name under which a model object is listed in bmm_models(), NA when it is
+# not listed; the most specific class wins, so a versioned class such as
+# "imm_full" never shadows it
 model_name <- function(model) {
   intersect(rev(class(model)), model_names())[1]
 }
@@ -980,8 +978,8 @@ model_name <- function(model) {
 #'   the model object must end in `name`, or in `name` followed by `_` and the
 #'   model's version.
 #' @param constructor The internal constructor, by convention `.model_<name>()`.
-#'   It must run without arguments and return a `bmmodel` object; `bmm` calls
-#'   it that way to list the model.
+#'   It must run without arguments and return a `bmmodel` object with a `name`;
+#'   `bmm` calls it that way to list the model.
 #' @param alias The user-facing constructor, e.g. `mymodel()`.
 #' @param package The name of the package that defines the model.
 #' @param version The version recorded on every fit of the model. Defaults to
@@ -1028,6 +1026,11 @@ register_bmm_model <- function(name, constructor, alias, package,
     "`constructor()` must return a `bmmodel` whose class vector ends in '{name}' \\
     (or '{name}_<version>'); it ends in '{last_class}'."
   )
+  stopif(
+    !is.character(spec$name) || length(spec$name) != 1,
+    "The model returned by `constructor()` needs a `name`, a single string that \\
+    bmm_models() prints next to '{name}()'."
+  )
   registered_by <- registry_entry(name)$package
   stopif(
     isTRUE(registered_by != package) && !isTRUE(overwrite),
@@ -1037,32 +1040,6 @@ register_bmm_model <- function(name, constructor, alias, package,
   assign(name, nlist(constructor, alias, package, version, url), envir = .bmm_registry)
   invisible(name)
 }
-
-#' Deprecated: use `bmm_models()`
-#'
-#' @description `supported_models()` is deprecated as of bmm 1.4.0 and will be
-#'   removed in bmm 1.6.0. It shares its name with `insight::supported_models()`,
-#'   which the **parameters** package re-exports, so whichever package is
-#'   attached last decides what `supported_models()` returns. Replace both
-#'   `supported_models()` and `supported_models(print_call = FALSE)` with
-#'   [bmm_models()]; wrap it in `as.character()` if you need a plain
-#'   character vector.
-#'
-#' @param print_call Logical. If `TRUE` (default), returns the output of
-#'   [bmm_models()], which prints the models grouped by task. If `FALSE`,
-#'   returns the model names as a plain character vector.
-#' @return The output of [bmm_models()], or the model names as a plain
-#'   character vector if `print_call = FALSE`. Before bmm 1.4.0 the default
-#'   returned the printed list as one string; use
-#'   `capture.output(print(bmm_models()))` for the printed list as text,
-#'   one line per element.
-#' @keywords internal
-#' @export
-supported_models <- function(print_call = TRUE) {
-  warn_deprecated("supported_models()", "bmm_models()", since = "1.4.0", removed_in = "1.6.0")
-  if (print_call) bmm_models() else model_names()
-}
-
 
 #' @title Generate a markdown list of the measurement models available in `bmm`
 #' @description Used internally to populate the README and the "Get started"
@@ -1165,17 +1142,6 @@ model_docs.bmmodel <- function(model, components = "all") {
 }
 
 
-
-# The old forms of a mixture3p() or imm() call: the IMM*() wrappers and the
-# `setsize` argument, both deprecated in bmm 0.5.0. One warning names all of
-# them, as CONTRIBUTING.md asks one warning per user call
-.warn_old_circmix_forms <- function(dots, constructor = NULL, replacement = NULL) {
-  setsize <- "setsize" %in% names(dots)
-  warn_deprecated(
-    c(constructor, if (setsize) "setsize"), c(replacement, if (setsize) "set_size"),
-    since = "0.5.0", removed_in = "1.6.0"
-  )
-}
 
 # left to check_data(), a fractional set_size surfaced as a wrong count of
 # nt_features columns (#722); whole up to rounding error and returned rounded,
