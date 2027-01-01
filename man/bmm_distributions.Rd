@@ -5,7 +5,7 @@
 \title{Vector arguments of the distribution functions}
 \description{
 The density (\verb{d*()}) and random generation (\verb{r*()}) functions
-of the sdm, ddm and ezdm models, of the circular mixture models
+of the sdm, ddm, ezdm and lba models, of the circular mixture models
 (\code{mixture2p}, \code{mixture3p} and \code{imm}), of the signal detection models
 (\code{sdt_yn}, \code{sdt_mafc}, \code{sdt_rating}, \code{sdt_dpsdt}, \code{sdt_metad},
 \code{sdt_ranking} and \code{sdt_cdp}) and of the psychometric function take their
@@ -13,6 +13,11 @@ per-observation arguments as vectors, or as matrices with one row per
 observation, and recycle them as \code{\link[stats:dnorm]{stats::dnorm()}} and \code{\link[stats:rnorm]{stats::rnorm()}}
 do. This page states the rules; the help page of each of these
 distributions repeats them under "Vector arguments".
+
+The \code{drift} of \code{\link[=dlba]{dlba()}} and \code{\link[=rlba]{rlba()}} holds one value per accumulator, a
+set of values that describes one observation: a vector is one race, which
+every observation shares, and does not set their number; a matrix has one
+race per row.
 
 The other distribution functions do not follow these rules yet:
 \code{\link[=dcswald]{dcswald()}} and \code{\link[=rcswald]{rcswald()}}, \code{\link[=dm3]{dm3()}} and \code{\link[=rm3]{rm3()}}, and \code{\link[=dmpt]{dmpt()}} and

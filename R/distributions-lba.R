@@ -5,6 +5,7 @@
 #' @title LBA Distribution
 #' @name lba_dist
 #' @keywords distribution
+#' @inheritSection bmm_distributions Vector arguments
 #'
 #' @description Density, distribution function, quantile function, and random
 #'   generation for the Linear Ballistic Accumulator (LBA) model with multiple
@@ -13,13 +14,14 @@
 #'   distribution of the race's first finishing time, regardless of which
 #'   accumulator wins.
 #'
-#' @param rt Numeric vector of response times in seconds. Recycled with `gap`,
-#'   `sp` and `ndt` to a common length.
+#' @param rt Numeric vector of response times in seconds.
 #' @param n Integer. Number of samples to generate.
 #' @param response Integer vector indicating the winning accumulator
-#'   (1, 2, ..., K). May be recycled to the length of `rt`, and may contain
-#'   `NA`; the corresponding density is `NA`.
-#' @param drift Numeric vector of drift rate parameters (one per accumulator).
+#'   (1, 2, ..., K). May contain `NA`; the corresponding density is `NA`.
+#' @param drift Numeric vector of drift rate parameters, one per accumulator.
+#'   The vector is one race, which every observation (or draw) shares; for a
+#'   race per observation, pass a matrix or data frame with one row per
+#'   observation and one column per accumulator.
 #'   Interpretation depends on `distribution`: the mean before truncation at
 #'   zero for `"normal"`, shape for `"gamma"` and `"frechet"`, meanlog for
 #'   `"lognormal"`. The normal mean and the lognormal meanlog may take any real
@@ -28,18 +30,14 @@
 #'   close to zero; see the section on negative mean drift rates in [lba()].
 #' @param gap Numeric. Threshold gap (> 0). The distance between the maximum
 #'   starting point and the decision threshold. The total threshold is computed
-#'   as `b = gap + sp`, ensuring `b > sp` structurally. Recycled with `rt`,
-#'   `sp` and `ndt` to a common length.
+#'   as `b = gap + sp`, ensuring `b > sp` structurally.
 #' @param sp Numeric. Maximum starting point (`sp > 0`). Starting evidence is
-#'   uniformly distributed on `[0, sp]`. Recycled with `rt`, `gap` and `ndt` to
-#'   a common length.
-#' @param ndt Numeric. Non-decision time in seconds (>= 0). Recycled with
-#'   `rt`, `gap` and `sp` to a common length. `qlba()` requires a single value
-#'   for `ndt`, `gap`, `sp` and `s`.
+#'   uniformly distributed on `[0, sp]`.
+#' @param ndt Numeric. Non-decision time in seconds (>= 0).
 #' @param s Numeric. Scale parameter (> 0, default = 1). Interpretation depends
 #'   on `distribution`: drift SD for `"normal"`, rate for `"gamma"`, scale for
-#'   `"frechet"`, sdlog for `"lognormal"`. Typically fixed to 1 for
-#'   identifiability.
+#'   `"frechet"`, sdlog for `"lognormal"`. Typically fixed to 1; see the
+#'   section on identifiability in [lba()].
 #' @param distribution Character. The drift rate distribution. One of
 #'   `"normal"` (default), `"gamma"`, `"frechet"`, or `"lognormal"`.
 #' @param log Logical. If `TRUE`, return log-densities. Default `FALSE`.
@@ -54,6 +52,9 @@
 #'   - `rlba()` returns a data.frame with columns `rt` and `response`.
 #'   - `plba()` returns a numeric vector of (log-)probabilities.
 #'   - `qlba()` returns a numeric vector of quantiles (response times).
+#'
+#'   `plba()` and `qlba()` recycle `q` or `p`, the parameters and the rows of
+#'   `drift` as `dlba()` does.
 #'
 #' @references Brown, S. D., & Heathcote, A. (2008). The simplest complete
 #'   model of choice response time: Linear ballistic accumulation. *Cognitive
@@ -71,23 +72,17 @@ dlba <- function(rt, response, drift, gap, sp, ndt, s = 1,
                  log = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
+  args <- .recycle_lba_args(drift, gap, sp, ndt, s, obs = list(rt = rt, response = response))
   stopif(
-    !is.numeric(rt) || !is.numeric(response),
+    !is.null(rt) && !is.numeric(rt) || !is.null(response) && !is.numeric(response),
     "rt and response must be numeric vectors."
   )
   stopif(
-    !length(response) %in% c(1L, length(rt)),
-    "response must have length 1 or the length of rt ({length(rt)}), \\
-    not {length(response)}."
+    !all(response[!is.na(response)] %in% seq_len(ncol(args$drift))),
+    "response must index the accumulators, i.e. take values in 1:{ncol(args$drift)}."
   )
-  response <- rep_len(response, length(rt))
-  stopif(
-    !all(response[!is.na(response)] %in% seq_along(drift)),
-    "response must index the accumulators, i.e. take values in 1:{length(drift)}."
-  )
-  b <- gap + sp
-  A <- sp
-  .dlba(rt, response, drift, b, A, ndt, s, distribution, log)
+  if (args$n == 0L) return(numeric(0))
+  .dlba(args$rt, args$response, args$drift, args$gap + args$sp, args$sp, args$ndt, args$s, distribution, log)
 }
 
 #' @rdname lba_dist
@@ -96,9 +91,9 @@ rlba <- function(n, drift, gap, sp, ndt, s = 1,
                  distribution = c("normal", "gamma", "frechet", "lognormal")) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
-  b <- gap + sp
-  A <- sp
-  .rlba(n, drift, b, A, ndt, s, distribution)
+  n <- .n_draws(n)
+  args <- .recycle_lba_args(drift, gap, sp, ndt, s, n = n)
+  .rlba(n, args$drift, args$gap + args$sp, args$sp, args$ndt, args$s, distribution)
 }
 
 #' @rdname lba_dist
@@ -108,14 +103,14 @@ plba <- function(q, drift, gap, sp, ndt, s = 1,
                  lower.tail = TRUE, log.p = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
-  t <- q - ndt
-  b <- gap + sp
-  A <- sp
+  args <- .recycle_lba_args(drift, gap, sp, ndt, s, obs = list(q = q))
+  if (args$n == 0L) return(numeric(0))
+  t <- args$q - args$ndt
   # the gamma and Frechet kernels error on t <= 0; those probabilities are 0 below
   t_kernel <- t
   t_kernel[!is.na(t) & t <= 0] <- NA_real_
-  log_surv <- Reduce(`+`, lapply(drift, function(v) {
-    .lba_lsurv_single(t_kernel, v, b, A, s, distribution)
+  log_surv <- Reduce(`+`, lapply(seq_len(ncol(args$drift)), function(j) {
+    .lba_lsurv_single(t_kernel, args$drift[, j], args$gap + args$sp, args$sp, args$s, distribution)
   }))
   p_total <- -expm1(log_surv)
   p_total[!is.na(t) & t <= 0] <- 0
@@ -132,45 +127,44 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
                  lower.tail = TRUE, log.p = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
+  args <- .recycle_lba_args(drift, gap, sp, ndt, s, obs = list(p = p))
 
+  p <- args$p
   if (log.p) p <- exp(p)
   if (!lower.tail) p <- 1 - p
 
-  vapply(p, function(pi) {
+  vapply(seq_len(args$n), function(i) {
+    ndt <- args$ndt[i]
+    if (is.na(p[i]) || is.na(ndt)) return(NA_real_)
     # a Frechet p(ndt + 1e-6) is already above 0, so the root search would extend
     # into the flat region below ndt and stop anywhere in it
-    if (pi <= 0) {
-      ndt
-    } else {
-      stats::uniroot(
-        function(q) {
-          plba(q, drift = drift, gap = gap, sp = sp, ndt = ndt, s = s,
-               distribution = distribution) - pi
-        },
-        interval = c(ndt + 1e-6, ndt + 20),
-        extendInt = "upX",
-        tol = 1e-8
-      )$root
-    }
+    if (p[i] <= 0) return(ndt)
+    # the search would stop where plba() rounds to 1
+    if (p[i] == 1) return(Inf)
+    stats::uniroot(
+      function(q) {
+        plba(q, drift = args$drift[i, ], gap = args$gap[i], sp = args$sp[i], ndt = ndt, s = args$s[i],
+             distribution = distribution) - p[i]
+      },
+      interval = c(ndt + 1e-6, ndt + 20),
+      extendInt = "upX",
+      tol = 1e-8
+    )$root
   }, numeric(1))
 }
 
 
 .dlba <- function(rt, response, drift, b, A, ndt, s, distribution, log) {
-  n <- length(rt)
-  b <- rep_len(b, n)
-  A <- rep_len(A, n)
-  s <- rep_len(s, n)
-  t <- rt - rep_len(ndt, n)
+  t <- rt - ndt
   # the gamma and Frechet kernels error on t <= 0, so those times never reach them
   masked <- (!is.na(t) & t <= 0) | is.na(response)
   t_kernel <- t
   t_kernel[masked] <- NA_real_
-  out <- .lba_lpdf_single(t_kernel, drift[response], b, A, s, distribution)
+  out <- .lba_lpdf_single(t_kernel, drift[cbind(seq_along(t), response)], b, A, s, distribution)
   out[is.na(response)] <- NA_real_
-  for (j in seq_along(drift)) {
+  for (j in seq_len(ncol(drift))) {
     i <- which(response != j)
-    out[i] <- out[i] + .lba_lsurv_single(t_kernel[i], drift[j], b[i], A[i], s[i], distribution)
+    out[i] <- out[i] + .lba_lsurv_single(t_kernel[i], drift[i, j], b[i], A[i], s[i], distribution)
   }
   out[!is.na(t) & t <= 0] <- -Inf
   if (log) out else exp(out)
@@ -181,31 +175,29 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # its upper tail: a redraw until positive does not end for a mean far below zero
 .rlba_drift <- function(distribution, mean, s) {
   d <- switch(distribution,
-    # the floor keeps the drift positive where mean + s * z rounds to zero,
-    # from a mean some 1e6 SDs below zero
-    normal = pmax(
-      mean + s * stats::qnorm(
-        log(stats::runif(length(mean))) +
-          stats::pnorm(0, mean, s, lower.tail = FALSE, log.p = TRUE),
-        lower.tail = FALSE, log.p = TRUE
-      ),
-      .Machine$double.xmin
+    normal = mean + s * stats::qnorm(
+      log(stats::runif(length(mean))) +
+        stats::pnorm(0, mean, s, lower.tail = FALSE, log.p = TRUE),
+      lower.tail = FALSE, log.p = TRUE
     ),
     gamma = stats::rgamma(length(mean), shape = mean, rate = s),
     frechet = .rfrechet(length(mean), shape = mean, scale = s),
     lognormal = stats::rlnorm(length(mean), meanlog = mean, sdlog = s)
   )
+  # a drift that rounds to zero never finishes and leaves a race without a
+  # winner: a normal mean some 1e6 SDs below zero, a gamma shape below 0.01
+  d <- pmax(d, .Machine$double.xmin)
   if (is.matrix(mean)) dim(d) <- dim(mean)
   d
 }
 
 .rlba <- function(n, drift, b, A, ndt, s, distribution) {
-  K <- length(drift)
+  K <- ncol(drift)
 
   ft <- matrix(NA_real_, nrow = n, ncol = K)
   for (j in seq_len(K)) {
     start <- stats::runif(n, min = 0, max = A)
-    d <- .rlba_drift(distribution, rep_len(drift[j], n), rep_len(s, n))
+    d <- .rlba_drift(distribution, drift[, j], s)
     ft[, j] <- (b - start) / d
   }
 
@@ -662,14 +654,32 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 
 
 .check_lba_args <- function(drift, gap, sp, ndt, s, distribution) {
-  stopif(any(gap <= 0), "gap (threshold gap) must be positive.")
-  stopif(any(sp <= 0), "sp (maximum starting point) must be positive.")
-  stopif(any(ndt < 0), "ndt (non-decision time) must be non-negative.")
-  stopif(any(s <= 0), "s (scale parameter) must be positive.")
+  stopif(any(gap <= 0, na.rm = TRUE), "gap (threshold gap) must be positive.")
+  stopif(any(sp <= 0, na.rm = TRUE), "sp (maximum starting point) must be positive.")
+  stopif(any(ndt < 0, na.rm = TRUE), "ndt (non-decision time) must be non-negative.")
+  stopif(any(s <= 0, na.rm = TRUE), "s (scale parameter) must be positive.")
+  # a matrix without rows is no observation, not a race without accumulators
+  stopif(length(drift) == 0 && !is.matrix(drift), "drift must hold one value per accumulator.")
   # the normal drift is a mean and the lognormal a meanlog, both unrestricted;
   # the gamma and Frechet drifts are shape parameters
   if (distribution %in% c("gamma", "frechet")) {
-    stopif(any(drift <= 0),
+    stopif(any(drift <= 0, na.rm = TRUE),
            "drift must be positive for distribution '{distribution}'.")
   }
+}
+
+# The arguments of an exported LBA function, one element per observation, and
+# drift as a matrix with one race per row: a vector of drifts is one race that
+# every observation shares. An NA in a parameter reaches the kernels as an
+# undefined time, which they return as NA. Without n, the longest argument sets
+# the number of observations (contract in ?bmm_distributions)
+.recycle_lba_args <- function(drift, gap, sp, ndt, s, obs = list(), n = NULL) {
+  drift <- if (is.data.frame(drift)) as.matrix(drift) else rbind(drift)
+  args <- c(obs, list(gap = gap, sp = sp, ndt = ndt, s = s))
+  n <- n %||% do.call(.obs_length, c(args, list(rows = list(drift))))
+  args <- lapply(args, rep_len, length.out = n)
+  args$drift <- unname(.recycle_obs(drift, n))
+  args$ndt[is.na(args$gap + args$sp + args$s + rowSums(args$drift))] <- NA_real_
+  args$n <- n
+  args
 }

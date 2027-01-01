@@ -391,7 +391,8 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
     # the specification, not the model's fields: a custom m3 lists its free
     # parameters only through its links before a fit
     spec_pars <- model_spec(case$model)$parameters
-    free <- intersect(spec_pars$parameter[!spec_pars$fixed], names(case$formula))
+    constant <- is_constant(case$formula)
+    free <- intersect(spec_pars$parameter[!spec_pars$fixed], names(case$formula)[!constant])
     # class = "b" on a formula with coefficients for the first parameter,
     # class = "Intercept" on `~ 1` for the others: brms keeps an intercept as
     # a coefficient in some parameters and apart in others
@@ -410,7 +411,7 @@ test_that("a prior names any model parameter with dpar =, as model_spec() docume
     # other warnings, such as the note on default priors, are not this test's
     expect_no_warning(
       fit <- suppressMessages(withCallingHandlers(
-        bmm(do.call(bmf, unname(formula)), data, case$model, prior = prior,
+        bmm(do.call(bmf, c(unname(formula[!constant]), formula[constant])), data, case$model, prior = prior,
             backend = "mock", mock_fit = 1, rename = FALSE),
         warning = function(w) if (!grepl("deprecated", conditionMessage(w))) invokeRestart("muffleWarning")
       )),

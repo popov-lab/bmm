@@ -36,6 +36,9 @@
 #'     [sdt_rating()] or the `judgment` and `confidence` columns of
 #'     [sdt_cdp()]. The model frame stored in the fit is always the
 #'     source; `source` is ignored.
+#'   \item `get_modelmatrix()` returns the design matrix of the `conditional`
+#'     formula: one row per row of `get_data()`, with a column for the
+#'     intercept and the columns of all population-level predictors.
 #'   \item `find_parameters()` returns the names of the posterior draws in one
 #'     element per model parameter (`<parameter>` for the population-level
 #'     coefficients, `<parameter>_random` for the group-level ones), without
@@ -167,6 +170,17 @@ get_data.bmmfit <- function(x, effects = "all", component = "all",
 }
 
 
+# the method for brms fits looks for the non-linear parameters of a non-linear
+# brms formula in the conditional formula, where find_formula() puts the
+# predictors, and returns no matrix for the models bmm writes as such a
+# formula, such as m3(), mpt() and sdt_rating()
+#' @rdname easystats-bmmfit
+#' @exportS3Method insight::get_modelmatrix
+get_modelmatrix.bmmfit <- function(x, ...) {
+  stats::model.matrix(find_formula.bmmfit(x)$conditional[-2], get_data.bmmfit(x))
+}
+
+
 #' @rdname easystats-bmmfit
 #' @exportS3Method insight::find_parameters
 find_parameters.bmmfit <- function(x, effects = "all", component = "all",
@@ -240,15 +254,15 @@ link_inverse.bmmfit <- function(x, ...) {
 # The model frame, with the trial rows of a multinomial model (sdt_rating(),
 # sdt_ranking(), sdt_cdp()) turned from their one-hot response matrix back
 # into the user's response columns, which lead as the response leads the frame.
+# The rows of a race model (lba(), lnr(), rdm()) are turned back likewise:
+# their frame keeps the winning category as a code, not the user's response.
 # The trial rows of the binomial models keep the user's column in the frame.
 # mpt() trial rows keep their one-hot category columns: its resp_vars name the
 # categories, which find_response() reports, not the user's response column
 .insight_trial_frame <- function(x) {
   model <- x$bmm$model
   response <- all.vars(brms::brmsterms(x$formula)$respform)[1]
-  # lba() keeps no response column in the frame, only the category codes and
-  # counts that check_data() wrote
-  if (!inherits(model, "lba") &&
+  if (!inherits(model, c("lba", "lnr", "rdm")) &&
       (!inherits(model, c("sdt_rating", "sdt_ranking", "sdt_cdp")) ||
          !is_trial_level(model) || !is.matrix(x$data[[response]]))) {
     return(x$data)

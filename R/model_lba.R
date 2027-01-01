@@ -141,11 +141,11 @@
       ),
       version = version,
       requirements = glue(
-        "- Reaction times should be passed in seconds", "\n",
+        "- Response times should be passed in seconds", "\n",
         "- For version 'simple': response variable should be integer-coded ",
         "(1 = correct, 2:K = errors)", "\n",
         "- For version 'custom': response variable should contain character ",
-        "labels matching formula parameter names"
+        "labels matching the response categories named in the formula"
       ),
       parameters = vt[["parameters"]],
       links = vt[["links"]],
@@ -176,28 +176,31 @@ settable_links.lba_custom <- function(model) {
 #' @param rt The name of the variable in the dataset containing the response
 #'   times. Response times should be coded in seconds (not milliseconds).
 #' @param response The name of the variable in the dataset containing the
-#'   response/choice. For the `"simple"` version, responses should be
-#'   integer-coded: 1 = correct response, 2 through K = error responses.
+#'   response. For the `"simple"` version, responses should be
+#'   integer-coded: 1 = correct response, 2 through K = error responses, where
+#'   K is the total number of response categories (`n_choices`).
 #'   Factor and character-digit responses are accepted and converted
 #'   automatically. For the `"custom"` version, responses should be character
-#'   or factor labels matching the accumulator names in the formula.
-#' @param n_choices An integer specifying the total number of response
-#'   alternatives (K >= 2). Required for `version = "simple"`. Not used for
-#'   `version = "custom"` (inferred from the formula).
+#'   or factor labels matching the response categories named in the formula.
+#' @param n_choices An integer specifying K, the total number of response
+#'   categories: the correct one and K - 1 errors (K >= 2). Required for
+#'   `version = "simple"`. Not used for `version = "custom"` (inferred from
+#'   the formula).
 #' @param version A character string specifying which version of the LBA model
 #'   to use. Options are:
 #'   \itemize{
-#'     \item `"simple"` (default): Two drift parameters, one for the correct
-#'       accumulator (response = 1) and one for all error accumulators. Every
-#'       one of the `n_choices - 1` error accumulators runs with the same
-#'       `drifte`, and which error was given is not used by the likelihood (only
-#'       correct vs. error). The
-#'       scale parameter `s` is shared and fixed to 1 by default (`s = 0` on
-#'       the log scale). This covers the common case where interest is in the
-#'       speed of correct vs. error processing.
-#'     \item `"custom"`: Per-category drift parameters. Response categories
-#'       are defined by the formula LHS names (e.g., `left ~ 1, right ~ 1`),
-#'       at least two of them.
+#'     \item `"simple"` (default): Two drift parameters, `driftc` for the
+#'       correct accumulator (response = 1) and `drifte` for all error
+#'       accumulators. Every one of the `n_choices - 1` error accumulators runs
+#'       with the same `drifte`, and which error was given is not used by the
+#'       likelihood (only correct vs. error). The scale parameter `s` is shared
+#'       and fixed to 1 by default (`s = 0` on the log scale). This covers the
+#'       common case where interest is in the speed of correct vs. error
+#'       processing. To estimate a drift parameter for each error category, use
+#'       the `"custom"` version.
+#'     \item `"custom"`: One drift parameter per response category, which has
+#'       the name of the category. The categories are defined by the formula
+#'       LHS names (e.g., `left ~ 1, right ~ 1`), at least two of them.
 #'       The response column must contain character labels matching these names.
 #'       Supports per-category `accumulators`.
 #'   }
@@ -216,7 +219,8 @@ settable_links.lba_custom <- function(model) {
 #'       `driftc`/`drifte` = shape parameter (log link), `s` = scale (fixed=1).
 #'     \item `"lognormal"`: Drift rates drawn from a lognormal distribution.
 #'       `driftc`/`drifte` = meanlog parameter, which may take any real value
-#'       (identity link), `s` = sdlog (fixed=1).
+#'       (identity link), `s` = sdlog (fixed=1). The formula has to fix `gap` or
+#'       `sp` as well; see the section on identifiability.
 #'   }
 #' @param accumulators For `version = "custom"` only. A named vector
 #'   specifying the number of racing accumulators per response category.
@@ -241,6 +245,38 @@ settable_links.lba_custom <- function(model) {
 #'   0.30-0.60 for `driftc`, 0.20-0.50 for `drifte`, and 0.10-0.25 on the log
 #'   scale for `gap`, `sp`, `ndt`): `exponential(1)` puts 36% of its mass
 #'   below 0.45, `exponential(2)` puts 29% below 0.17.
+#'
+#'   For `version = "custom"`, the model does not know which response category
+#'   is correct, so the drift parameter of every category gets the default
+#'   priors of `driftc`, with `normal(3, 1)` on the intercept of a normal
+#'   drift. That can be too high for a category that holds errors or is rarely
+#'   chosen. The defaults of `drifte` differ only in the intercept prior, which
+#'   is `normal(1, 1)` for the normal, `normal(0.5, 0.5)` for the gamma and
+#'   Frechet and `normal(0, 0.5)` for the lognormal drift: pass it for such a
+#'   category, here for one named `lure` with the formula `lure ~ 1` and a
+#'   normal drift:
+#'
+#'   ```r
+#'   bmm(formula, data, model,
+#'       prior = brms::set_prior("normal(1, 1)", class = "Intercept", dpar = "lure"))
+#'   ```
+#' @section Threshold `b`: The model estimates the threshold as its distance
+#'   `gap` from the largest starting point `sp`, so that it lies above every
+#'   starting point: `b = gap + sp`. In the rtdists package, `b` has the same
+#'   name and `sp` is called `A`. With the default links, `summary(fit)` shows
+#'   `gap` and `sp` on the log scale, where their sum is not the threshold. To
+#'   report `b`, add the two on their native scale for each posterior draw:
+#'
+#'   ```r
+#'   np <- native_parameters(fit, pars = c("gap", "sp"), re_formula = NA)
+#'   b <- np$value[np$parameter == "gap"] + np$value[np$parameter == "sp"]
+#'   quantile(b, c(0.025, 0.5, 0.975))
+#'   ```
+#'
+#'   `re_formula = NA` leaves out the group-level effects. If the formula has
+#'   predictors, `np` has one column per predictor and one row per draw for
+#'   every observed combination of their values: summarise `b` within each
+#'   combination.
 #' @section Numerical notes: For `distribution = "gamma"`, the drift's shape
 #'   is `driftc`/`drifte` (internally the likelihood evaluates the gamma CDF
 #'   at shape `driftc`/`drifte` + 1), and `s * b / t` grows without bound as
@@ -272,12 +308,34 @@ settable_links.lba_custom <- function(model) {
 #'   v <- posterior::as_draws_df(fit)$b_drifte_Intercept
 #'   mean(v + dnorm(v) / pnorm(v))
 #'   ```
-#' @section Identifiability of `s`: The evidence scale of the LBA is
-#'   arbitrary: multiplying every drift rate, `gap`, `sp` and `s` by the same
-#'   constant leaves the likelihood unchanged. `s` is therefore fixed to 1 by
-#'   convention (`0` on the log scale) to identify the rest of the
-#'   parameters. `check_model()` warns if a formula frees `s`; free it only
-#'   with another parameter fixed in its place.
+#' @section Identifiability of `s`, `gap` and `sp`: The unit of the evidence is
+#'   arbitrary: multiplying every drift rate, `gap` and `sp` by the same
+#'   constant changes no response time. One parameter has to be fixed to set
+#'   the unit, and which one depends on `distribution`.
+#'
+#'   For `"normal"`, `"gamma"` and `"frechet"` it is `s`, fixed to 1 by
+#'   convention (`0` on the log scale). [bmm()] warns if the formula frees `s`;
+#'   free it only with `gap` or `sp` fixed in its place.
+#'
+#'   For `"lognormal"`, `s` is the sdlog, which does not depend on the unit:
+#'   doubling `gap` and `sp` and adding `log(2)` to every drift parameter leaves
+#'   the likelihood unchanged, although `s` is fixed. [bmm()] therefore stops
+#'   unless the formula fixes `gap` or `sp`:
+#'
+#'   ```r
+#'   bmf(driftc ~ 1, drifte ~ 1, gap = -0.5, sp ~ 1, ndt ~ 1)
+#'   ```
+#'
+#'   A fixed value is on the scale of the parameter's link, as in
+#'   `summary(fit)`. With the default log link, `gap = -0.5` is a threshold gap
+#'   of `exp(-0.5)`, about 0.61. It is the centre of the default prior of
+#'   `gap`, so the default priors of the other parameters fit it; the drift
+#'   parameters and `sp` are estimated relative to it. A formula with
+#'   predictors on `gap` needs `sp` fixed instead, for example at the centre of
+#'   its default prior, `sp = -1`. Where there is a choice, fix `gap`: with `sp`
+#'   fixed at a value below `gap`, as in the default priors, a higher threshold
+#'   and higher drift rates predict almost the same data, so the priors largely
+#'   decide between them.
 #' @section Responses at or below `ndt`: No accumulator can finish before the
 #'   non-decision time has passed, so a response time at or below `ndt` has
 #'   likelihood zero. One such response sets the log likelihood of the whole
@@ -302,15 +360,12 @@ settable_links.lba_custom <- function(model) {
 #'   for 4000 draws of 1000 observations); `posterior_epred(fit, ndraws = )`
 #'   limits the cost. The mean is infinite for a race in which only one
 #'   normal-drift accumulator runs (an `accumulators` column that leaves one
-#'   category with one accumulator on a trial); `posterior_epred()` returns
-#'   `Inf` for it, because that is its mean, and warns once per call with the
-#'   number of observations affected. The median or other quantiles of
-#'   `posterior_predict()` describe such trials instead. The mean is also
-#'   infinite for a gamma drift whose shapes sum to at most 1; for the gamma,
-#'   Frechet and lognormal drifts a race that decays like t^-1.5 or slower is
-#'   integrated up to 1e7 s instead, the returned value is then not meaningful
-#'   (treat it as missing), and `posterior_epred()` warns with the number of
-#'   observations it truncated.
+#'   category with one accumulator on a trial), and for a race of gamma-drift
+#'   accumulators whose shapes sum to at most 1; with Frechet and lognormal
+#'   drifts it is always finite. `posterior_epred()` returns `Inf` for the
+#'   draws concerned, because that is their mean, and warns once per call with
+#'   the number of observations affected. The median or other quantiles of
+#'   `posterior_predict()` describe such trials instead.
 #'
 #'   `pp_check(fit, resp_var = "rt")` checks the response times and
 #'   `pp_check(fit, resp_var = "response")` checks the response category
@@ -326,7 +381,7 @@ settable_links.lba_custom <- function(model) {
 #' @seealso [dlba()], [plba()], [qlba()] and [rlba()] for the density,
 #'   distribution, quantile and random generation functions.
 #' @examplesIf isTRUE(Sys.getenv("BMM_EXAMPLES"))
-#' # simple version with 2 alternatives
+#' # simple version with 2 response categories
 #' dat <- rlba(n = 500, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2)
 #' model <- lba(rt = "rt", response = "response", n_choices = 2)
 #' formula <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
@@ -336,16 +391,7 @@ lba <- function(rt, response, n_choices = NULL,
                 distribution = c("normal", "gamma", "frechet", "lognormal"),
                 accumulators = NULL, links = NULL, ...) {
   call <- match.call()
-  .check_constructor_dots(list(...), deprecated = c("n_alternatives", "num_alternatives"))
-  dots <- list(...)
-  if ("n_alternatives" %in% names(dots)) {
-    n_choices <- dots$n_alternatives
-    warning2("The argument 'n_alternatives' is deprecated. Please use 'n_choices' instead.")
-  }
-  if ("num_alternatives" %in% names(dots)) {
-    accumulators <- dots$num_alternatives
-    warning2("The argument 'num_alternatives' is deprecated. Please use 'accumulators' instead.")
-  }
+  .check_constructor_dots(list(...))
   stop_missing_args()
   version <- match.arg(version)
   distribution <- match.arg(distribution)
@@ -371,19 +417,31 @@ lba <- function(rt, response, n_choices = NULL,
   )
 }
 
-# The evidence scale of the LBA is arbitrary: multiplying every drift rate,
-# gap, sp and s by one constant leaves the likelihood unchanged, so s = 1 is
-# the convention that identifies the rest. Freeing s in the formula removes
-# that constraint silently; the user may constrain another parameter instead,
-# so this is a warning rather than an error.
+# Measuring the evidence in another unit changes no response time, so one
+# parameter has to set that unit. For a normal, gamma or Frechet drift it is s,
+# fixed to 1 by default; the user may fix gap or sp in its place, so freeing s
+# is a warning rather than an error. The s of a lognormal drift is an sdlog,
+# which has no unit: a change of unit moves the meanlogs, gap and sp, and none
+# of them is fixed by default
 #' @export
 check_model.lba <- function(model, data = NULL, formula = NULL) {
+  constants <- names(formula)[is_constant(formula)]
+  lognormal <- model$other_vars$distribution == "lognormal"
+  stopif(
+    lognormal && is_bmmformula(formula) && !any(c("gap", "sp") %in% constants),
+    "With a lognormal drift, `gap` and `sp` cannot both be estimated: \\
+    multiplying them by a constant and adding its logarithm to every drift \\
+    parameter leaves the likelihood unchanged. Fix one of them in the formula, \\
+    on the scale of its link: `gap = -0.5` usually locates the drift \\
+    parameters better, `sp = -1` is for a `gap` with predictors. See ?lba."
+  )
   warnif(
-    !is.null(formula) && "s" %in% names(formula) && !is_constant(formula)[["s"]],
-    "The formula estimates `s`, the scale of the evidence, which the LBA \\
-    likelihood cannot identify: scaling every drift rate, `gap`, `sp` and `s` \\
-    by one constant leaves it unchanged. `s` is fixed to 1 by convention; free \\
-    it only with another parameter fixed in its place. See ?lba."
+    !lognormal && "s" %in% setdiff(names(formula), constants),
+    "The formula estimates `s`, which sets the unit of the evidence. The LBA \\
+    likelihood cannot identify that unit: measuring the evidence in another \\
+    one changes `s`, `gap`, `sp` and the mean of a normal drift, but not the \\
+    likelihood. `s` is fixed to 1 by convention; free it only with `gap` or \\
+    `sp` fixed in its place. See ?lba."
   )
   NextMethod("check_model")
 }
@@ -659,15 +717,22 @@ configure_model.lba_custom <- function(model, data, formula) {
 
   epred <- matrix(NA_real_, nrow = n_draws, ncol = n_obs)
   infinite_obs <- logical(n_obs)
-  truncated_obs <- logical(n_obs)
   for (i in seq_len(n_obs)) {
     n_cat <- race_counts(prep, i, n_cats)
-    # a normal drift truncated at zero has positive density at 0, so a lone
-    # accumulator's survivor decays like 1/t and its mean is infinite in every
-    # draw, however small that density; with k racers it decays like t^-k.
-    # Decided from the counts: a numerical tail test misses high drifts
-    if (dist == "normal" && sum(n_cat) == 1) {
-      infinite_obs[i] <- TRUE
+    drift <- lapply(cat_names, function(p) brms::get_dpar(prep, p, i = i))
+    # slow finishing times come from drifts near 0, and the race's survivor
+    # decays like t^-k: k is the number of racers for a normal drift, whose
+    # truncated density is positive at 0, and the sum of their shapes for a
+    # gamma drift. Lognormal and Frechet drifts decay faster than any power.
+    # The mean is finite only for k > 1, decided from k because a numerical
+    # tail test misses high drifts
+    k <- switch(dist,
+      normal = rep(sum(n_cat), n_draws),
+      gamma = rep_len(Reduce(`+`, Map(`*`, drift, n_cat)), n_draws),
+      rep(Inf, n_draws)
+    )
+    infinite_obs[i] <- any(k <= 1)
+    if (all(k <= 1)) {
       epred[, i] <- Inf
       next
     }
@@ -675,7 +740,6 @@ configure_model.lba_custom <- function(model, data, formula) {
     sp <- brms::get_dpar(prep, "sp", i = i)
     ndt <- brms::get_dpar(prep, "ndt", i = i)
     s <- brms::get_dpar(prep, "s", i = i)
-    drift <- lapply(cat_names, function(p) brms::get_dpar(prep, p, i = i))
     b <- gap + sp
     log_surv <- function(t) {
       t_all <- rep(t, each = n_draws)
@@ -684,31 +748,22 @@ configure_model.lba_custom <- function(model, data, formula) {
       })), nrow = n_draws)
     }
     range <- race_time_range(log_surv)
-    # where the gamma, Frechet and lognormal races should return Inf is open in
-    # this PR (a gamma race decays like t^-k for k the sum of its shapes, so its
-    # mean is finite for k in (1, 1.5)); they keep the truncated mean and warn
-    # where the survivor decays like t^-1.5 or slower between t_max/10 and
-    # t_max. race_time_range() alone marks every two-racer normal race truncated
-    if (dist != "normal" && attr(range, "truncated")) {
-      lsurv <- log_surv(range[2] * c(0.1, 1))
-      truncated_obs[i] <- any((lsurv[, 1] - lsurv[, 2]) / log(10) < 1.5, na.rm = TRUE)
-    }
-    epred[, i] <- rep_len(ndt, n_draws) + race_expected_time(log_surv, range[1], range[2])
+    # beyond the range the survivor is its power t^-k, whose integral is known;
+    # for k close to 1 that tail holds most of the mean
+    epred[, i] <- ifelse(
+      k > 1,
+      rep_len(ndt, n_draws) + race_expected_time(log_surv, range[1], range[2]) +
+        exp(log_surv(range[2])[, 1]) * range[2] / (k - 1),
+      Inf
+    )
   }
   warnif(
     any(infinite_obs),
-    "posterior_epred(): on {sum(infinite_obs)} observation(s) a single \\
-    normal-drift accumulator races, so the mean response time is infinite and \\
-    those observations return Inf. Summarise posterior_predict() by its median \\
-    or other quantiles instead. See ?lba."
-  )
-  warnif(
-    any(truncated_obs),
-    "posterior_epred(): on {sum(truncated_obs)} observation(s) the race of at \\
-    least one draw decays like t^-1.5 or slower, as when the shapes of a gamma \\
-    drift sum to at most 1.5, so its mean response time is infinite or rests \\
-    on times beyond 1e7 s. Their expected value is the mean of the race \\
-    truncated at 1e7 s, which underestimates that mean. See ?lba."
+    "posterior_epred(): on {sum(infinite_obs)} observation(s) the mean response \\
+    time of at least one draw is infinite, because a single normal-drift \\
+    accumulator races or the shapes of the racing gamma drifts sum to at most \\
+    1. Those draws return Inf. Summarise posterior_predict() by its median or \\
+    other quantiles instead. See ?lba."
   )
   epred
 }
@@ -781,7 +836,7 @@ simulate_data.lba <- function(model, pars, design = NULL, scale = c("link", "nat
   custom <- model$version == "custom"
   stopif(
     custom && is.null(formula),
-    "The custom version of lba() has parameters only in its formula: pass it as \
+    "The custom version of lba() has parameters only in its formula: pass it as \\
     `formula =`. See ?simulate_data."
   )
   accumulators <- model$other_vars$accumulators
@@ -812,6 +867,7 @@ simulate_data.lba <- function(model, pars, design = NULL, scale = c("link", "nat
     drift <- do.call(cbind, p[c("driftc", rep("drifte", length(cats) - 1))])
     counts <- matrix(1L, n, length(cats))
   }
+  .check_lba_args(drift, p$gap, p$sp, p$ndt, p$s, model$other_vars$distribution)
   empty <- which(rowSums(counts) == 0)
   stopif(
     length(empty) > 0,

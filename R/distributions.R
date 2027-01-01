@@ -1,7 +1,7 @@
 #' @title Vector arguments of the distribution functions
 #'
 #' @description The density (`d*()`) and random generation (`r*()`) functions
-#'   of the sdm, ddm and ezdm models, of the circular mixture models
+#'   of the sdm, ddm, ezdm and lba models, of the circular mixture models
 #'   (`mixture2p`, `mixture3p` and `imm`), of the signal detection models
 #'   (`sdt_yn`, `sdt_mafc`, `sdt_rating`, `sdt_dpsdt`, `sdt_metad`,
 #'   `sdt_ranking` and `sdt_cdp`) and of the psychometric function take their
@@ -9,6 +9,11 @@
 #'   observation, and recycle them as [stats::dnorm()] and [stats::rnorm()]
 #'   do. This page states the rules; the help page of each of these
 #'   distributions repeats them under "Vector arguments".
+#'
+#'   The `drift` of [dlba()] and [rlba()] holds one value per accumulator, a
+#'   set of values that describes one observation: a vector is one race, which
+#'   every observation shares, and does not set their number; a matrix has one
+#'   race per row.
 #'
 #'   The other distribution functions do not follow these rules yet:
 #'   [dcswald()] and [rcswald()], [dm3()] and [rm3()], and [dmpt()] and
@@ -1513,10 +1518,8 @@ rimm <- function(n, mu = c(0, 2, -1.5), dist = c(0, 0.5, 2),
 #'   will be extracted. The default will attempt to construct the standard
 #'   activation functions for the "ss" and "cs" model version. For a custom m3
 #'   model you need to specify the act_funs argument manually.
-#' @param log Logical; if `TRUE` (default until bmm 1.6.0), values are returned on
-#'   the log scale. From bmm 1.6.0 on the default is `FALSE`, as in base R
-#'   and the other density functions of bmm. Pass `log` to get the same
-#'   result in every version.
+#' @param log Logical; if `TRUE`, values are returned on the log scale. The
+#'   default is `FALSE`; before bmm 1.6.0 it was `TRUE`.
 #' @param unpack Logical; if `TRUE` and `n = 1`, returns a named vector instead of
 #'   a matrix. This allows automatic unpacking of response categories into separate
 #'   columns when used with `dplyr::reframe()`. Default is `FALSE` for backward
@@ -1580,7 +1583,7 @@ rimm <- function(n, mu = c(0, 2, -1.5), dist = c(0, 0.5, 2),
 #' }
 #' @export
 dm3 <- function(x, pars, m3_model, act_funs = NULL,
-                log = TRUE, ...) {
+                log = FALSE, ...) {
   probs <- .compute_m3_probability_vector(pars, m3_model, act_funs, ...)
   dmultinom(x, prob = probs, log = log)
 }
@@ -1747,20 +1750,13 @@ rm3 <- function(n, size, pars, m3_model, act_funs = NULL, unpack = FALSE,
 #' @param covariates A named vector or list with the values of all covariates
 #'   declared in the model that appear in the branch expressions of the
 #'   selected tree.
-#' @param log Logical; if `TRUE` (default until bmm 1.6.0), densities are returned
-#'   on the log scale. From bmm 1.6.0 on the default is `FALSE`, as in base R
-#'   and the other density functions of bmm. Pass `log` to get the same
-#'   result in every version.
+#' @param log Logical; if `TRUE`, densities are returned on the log scale. The
+#'   default is `FALSE`; before bmm 1.6.0 it was `TRUE`.
 #' @param unpack Logical; if `TRUE` and `n = 1`, returns a named vector instead
 #'   of a matrix. This allows automatic unpacking of response categories into
 #'   separate columns when used with `dplyr::reframe()`. Default is `FALSE`.
 #' @param ... can be used to pass additional values used in the branch
 #'   expressions, as an alternative to the `covariates` argument.
-#'
-#' @note Unlike the densities of the circular models in this package (`dsdm()`,
-#'   `dmixture2p()`, `dmixture3p()`, `dimm()`) and unlike [stats::dmultinom()],
-#'   `dmpt()` returns the log density by default, as [dm3()] does. The default
-#'   becomes `FALSE` in bmm 1.6.0, which matches them.
 #'
 #' @keywords distribution
 #'
@@ -1791,7 +1787,7 @@ rm3 <- function(n, size, pars, m3_model, act_funs = NULL, unpack = FALSE,
 #'   mpt_model = model, tree = "lure"
 #' )
 #' @export
-dmpt <- function(x, pars, mpt_model, tree = NULL, log = TRUE,
+dmpt <- function(x, pars, mpt_model, tree = NULL, log = FALSE,
                  covariates = NULL, ...) {
   probs <- .mpt_probability_vector(pars, mpt_model, tree, covariates, ...)
 
@@ -1899,15 +1895,13 @@ rmpt <- function(n, size, pars, mpt_model, tree = NULL, unpack = FALSE,
 #' @param bound Boundary separation of the ddm
 #' @param ndt Non-decision time of the ddm
 #' @param zr relative starting point of the ddm
-#' @param log Logical; if `TRUE` (default until bmm 1.6.0), log-densities are
-#'   returned. From bmm 1.6.0 on the default is `FALSE`, as in base R
-#'   and the other density functions of bmm. Pass `log` to get the same
-#'   result in every version.
+#' @param log Logical; if `TRUE`, log-densities are returned. The default is
+#'   `FALSE`; before bmm 1.6.0 it was `TRUE`.
 #'
 #' @keywords distribution
 #'
 #' @export
-dddm <- function(rt, response, drift, bound, ndt, zr = 0.5, log = TRUE) {
+dddm <- function(rt, response, drift, bound, ndt, zr = 0.5, log = FALSE) {
   stopif(
     any(rt < 0),
     "Negative RTs are not allowed. Please check your rt variable."
@@ -2030,9 +2024,7 @@ rddm <- function(n, drift, bound, ndt, zr = 0.5) {
 #'   which the likelihood should be returned. Available versions are "simple"
 #'   and "crisk", the default is "simple."
 #' @param log A single logical value indicating if log-likelihoods should be
-#'   returned. The default is `TRUE` until bmm 1.6.0 and `FALSE` from then on,
-#'   as in base R and the other density functions of bmm. Pass `log` to get the
-#'   same result in every version.
+#'   returned. The default is `FALSE`; before bmm 1.6.0 it was `TRUE`.
 #'
 #' @return
 #'   - `dcswald()` returns a numeric vector of (log-)likelihoods.
@@ -2052,7 +2044,7 @@ rddm <- function(n, drift, bound, ndt, zr = 0.5) {
 #' hist(dat$rt)
 #' @export
 dcswald <- function(rt, response, drift, bound, ndt, zr = 0.5, s = 1,
-                    version = c("simple", "crisk"), log = TRUE) {
+                    version = c("simple", "crisk"), log = FALSE) {
   .check_cswald_args(drift, bound, ndt, zr, s)
   version <- match.arg(version)
 
@@ -2451,10 +2443,8 @@ times_nonzero <- function(count, log_prob) {
 #' @param s Diffusion constant (standard deviation of noise), default = 1.
 #' @param version Character; either "3par" (default) or "4par"
 #' @param n Number of samples to generate
-#' @param log Logical; if `TRUE` (default until bmm 1.6.0), values are returned on
-#'   the log scale. From bmm 1.6.0 on the default is `FALSE`, as in base R
-#'   and the other density functions of bmm. Pass `log` to get the same
-#'   result in every version.
+#' @param log Logical; if `TRUE`, values are returned on the log scale. The
+#'   default is `FALSE`; before bmm 1.6.0 it was `TRUE`.
 #'
 #' @keywords distribution
 #'
@@ -2519,8 +2509,8 @@ times_nonzero <- function(count, log_prob) {
 #'   only the non-positive mean RTs; drop those rows before fitting. Values
 #'   below `ndt` are valid draws.
 #'
-#' @return `dezdm` gives the log-density of the observed summary statistics
-#'   under the EZDM, and `rezdm` generates random summary statistics from the
+#' @return `dezdm` gives the density of the observed summary statistics under
+#'   the EZDM, and `rezdm` generates random summary statistics from the
 #'   implied sampling distributions.
 #'
 #' @export
@@ -2555,7 +2545,7 @@ times_nonzero <- function(count, log_prob) {
 #'
 dezdm <- function(mean_rt, var_rt, n_upper, n_trials,
                   drift, bound, ndt, zr = 0.5, s = 1,
-                  version = c("3par", "4par"), log = TRUE) {
+                  version = c("3par", "4par"), log = FALSE) {
   version <- match.arg(version)
 
   .check_ezdm_args(bound, ndt, s, zr, n_trials, version)

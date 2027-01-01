@@ -4,7 +4,7 @@
 #'   ones. Use it when a fit needs more draws, for example because its
 #'   effective sample sizes are too small, and the chains it has should be kept.
 #' @param fit A `bmmfit` object sampled with MCMC (`algorithm = "sampling"`) by
-#'   the rstan or cmdstanr backend.
+#'   the rstan, cmdstanr or (experimental) stanli backend.
 #' @param chains The number of chains to add, a positive whole number.
 #' @param seed The seed of the new chains. If `NULL` (the default), a seed is
 #'   drawn from R's random number generator. bmm draws the default initial
@@ -37,6 +37,13 @@
 #'   bmm or brms, the new chains would not sample the same posterior, and
 #'   `add_chains()` stops after sampling them. Refit the model with [bmm()] in
 #'   that case.
+#'
+#'   For a fit sampled with the experimental stanli backend, calls that need the
+#'   log density of the model (`brms::bridge_sampler()`, `loo()` with
+#'   `moment_match = TRUE`, `rstan::log_prob()`) stop on the fit that
+#'   `add_chains()` returns. Run them on `fit`, also after you have added chains.
+#'   The first two work on a `fit` read from disk as well; `rstan::log_prob()`
+#'   works only in the session that sampled `fit`.
 #' @seealso [fit_info()], [update.bmmfit()]
 #' @export
 #' @examplesIf identical(Sys.getenv("BMM_EXAMPLES"), "true")
@@ -55,10 +62,10 @@ add_chains <- function(fit, chains = 1, seed = NULL, ...) {
   stopif(!inherits(fit, "bmmfit"), "'fit' must be a fit returned by bmm().")
   stopif(
     !identical(fit$algorithm, "sampling") ||
-      !isTRUE(fit$backend %in% c("rstan", "cmdstanr")) ||
+      !isTRUE(fit$backend %in% c("rstan", "cmdstanr", "stanli")) ||
       !inherits(fit$fit, "stanfit") || !length(fit$fit@sim$samples),
     "add_chains() needs a fit sampled with MCMC (algorithm = 'sampling') by the \\
-    rstan or cmdstanr backend, with at least one chain."
+    rstan, cmdstanr or stanli backend, with at least one chain."
   )
   stopif(
     !is.numeric(chains) || length(chains) != 1 || !isTRUE(chains >= 1 && chains %% 1 == 0),
