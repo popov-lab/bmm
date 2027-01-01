@@ -408,9 +408,6 @@ test_that("lba simple with predictor runs with mock backend", {
   )
 })
 
-
-# the stored frame keeps the winning category as a code, so the response is
-# rebuilt after the predictors
 test_that("prior_info() omits the technical mu of the LBA family", {
   dat <- rlba(n = 60, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2)
   model <- lba(rt = "rt", response = "response", n_choices = 2)
