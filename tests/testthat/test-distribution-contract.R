@@ -269,7 +269,8 @@ test_that("the rddm() deprecation warning shows long typed code as typed", {
 # --- cswald -------------------------------------------------------------------
 
 test_that("dcswald() recycles the observations and the parameters to the longest argument", {
-  args <- list(rt = c(0.6, 0.7), response = c(1, 1, 0), drift = c(1, 2, 3, 1.5), bound = c(1, 1.5),
+  # 3 does not divide 4: rt - ndt warns unless both are recycled before it
+  args <- list(rt = c(0.6, 0.7, 0.65), response = c(1, 1, 0), drift = c(1, 2, 3, 1.5), bound = c(1, 1.5),
                ndt = c(0.2, 0.3, 0.25), s = c(1, 1.2, 0.9), sndt = c(0, 0.2, 0.1))
   # zr is not a parameter of version "simple" and does not count towards the length
   expect_elementwise(dcswald, args, fixed = list(zr = numeric(0), log = TRUE))

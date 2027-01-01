@@ -2003,10 +2003,16 @@ rddm <- function(n, drift, bound, ndt, zr = 0.5) {
 #'   approximation to the Wiener diffusion model for tasks with high accuracy
 #'   (few errors).
 #'
-#'   With `sndt > 0`, the `"crisk"` density gives the two accumulators
-#'   independent non-decision-time draws, whereas the rtdists-based functions
-#'   share one draw per trial, so `dcswald()` and `rcswald()` are not exact
-#'   inverses for a biased `zr`; see the section on `sndt` in [cswald()].
+#'   The `"crisk"` version of `dcswald()` is the density of a race between two
+#'   accumulators. `rcswald()`, and `pcswald()` and `qcswald()` in that version,
+#'   use the diffusion process that the race approximates, so they do not match
+#'   `dcswald()` exactly at any `zr` or `sndt`. With `sndt > 0` the density also
+#'   gives each accumulator its own non-decision time, whereas these functions
+#'   share one per trial; see the section on `sndt` in [cswald()].
+#'
+#'   With `sndt > 0`, `dcswald()` is approximate far in the tail: where the log
+#'   density, or the log survival probability of a censored response, is below
+#'   about -18, it can be off by several units on the log scale.
 #'
 #' @param rt A vector of response times in seconds for which the likelihood
 #'   should be evaluated
@@ -2497,8 +2503,8 @@ times_nonzero <- function(count, log_prob) {
 
     # mu = bound/drift diverges as drift -> 0 while the Phi-bracket vanishes;
     # switch to the exact drift = 0 limit to avoid the 0 * Inf cancellation
-    tiny <- abs(dp) < .zero_drift_tol * sp^2 / bp
-    if (any(tiny)) {
+    tiny <- which(abs(dp) < .zero_drift_tol * sp^2 / bp)
+    if (length(tiny) > 0) {
       w <- bp[tiny] / (sp[tiny] * sqrt_x[tiny])
       m1[tiny] <- 2 * bp[tiny] * (sqrt_x[tiny] * stats::dnorm(w) / sp[tiny] -
         (bp[tiny] / sp[tiny]^2) * stats::pnorm(-w))
@@ -2514,7 +2520,10 @@ times_nonzero <- function(count, log_prob) {
 # f(x) = [S_W(x - sndt) - S_W(x)] / sndt (Miller et al., 2018, Eq. 6), where
 # x is the onset-shifted time rt - ndt. Entries with sndt below .sndt_min use the
 # plain Wald density (the convolution is continuous at sndt = 0); negative
-# sndt yields -Inf so the brms log_lik path rejects rather than errors.
+# sndt yields -Inf so the brms log_lik path rejects rather than errors. So does
+# a bound at or below 0, where the strip's log-CDF would be finite. An NA or NaN
+# parameter gives one in its own element, as the plain Wald forms do, so that
+# one such draw does not stop log_lik() for the whole fit.
 .dwald_sndt <- function(x, drift, bound, s, sndt) {
   n <- max(length(x), length(drift), length(bound), length(s), length(sndt))
   x <- rep_len(x, n)
@@ -2523,11 +2532,11 @@ times_nonzero <- function(count, log_prob) {
   s <- rep_len(s, n)
   sndt <- rep_len(sndt, n)
 
-  out <- rep(-Inf, n)
-  novar <- sndt >= 0 & sndt < .sndt_min
-  conv <- sndt >= .sndt_min
+  out <- ifelse(is.na(sndt), NA_real_, -Inf)
+  novar <- which(sndt >= 0 & sndt < .sndt_min)
+  conv <- which(sndt >= .sndt_min & (is.na(bound) | bound > 0))
   out[novar] <- .dwald(x[novar], drift[novar], bound[novar], s[novar], log = TRUE)
-  if (any(conv)) {
+  if (length(conv) > 0) {
     xc <- x[conv]
     dc <- drift[conv]
     bc <- bound[conv]
@@ -2552,7 +2561,9 @@ times_nonzero <- function(count, log_prob) {
       ls_lo <- .pwald(xi - ni, di, bi, si, lower.tail = FALSE, log.p = TRUE)
       ls_hi <- .pwald(xi, di, bi, si, lower.tail = FALSE, log.p = TRUE)
 
-      cancels <- (ls_lo - ls_hi) < .cancellation_tol
+      # a NaN difference counts as cancelled and runs on to the quadrature, as in
+      # swald_sndt_lpdf
+      cancels <- !((ls_lo - ls_hi >= .cancellation_tol) %in% TRUE)
       li <- rep(-Inf, length(xi))
       li[!cancels] <- log_diff_exp(ls_lo[!cancels], ls_hi[!cancels]) -
         log(ni[!cancels])
@@ -2576,7 +2587,7 @@ times_nonzero <- function(count, log_prob) {
 .dwald_sndt_cancelled <- function(x, drift, bound, s, sndt) {
   lf_hi <- .pwald(x, drift, bound, s, lower.tail = TRUE, log.p = TRUE)
   lf_lo <- .pwald(x - sndt, drift, bound, s, lower.tail = TRUE, log.p = TRUE)
-  use_cdf <- (lf_hi - lf_lo) >= .cancellation_tol
+  use_cdf <- (lf_hi - lf_lo >= .cancellation_tol) %in% TRUE
 
   out <- rep(-Inf, length(x))
   out[use_cdf] <- log_diff_exp(lf_hi[use_cdf], lf_lo[use_cdf]) -
@@ -2596,9 +2607,12 @@ times_nonzero <- function(count, log_prob) {
 #   S_conv(x) = [G(x) - G(x - sndt)] / sndt      (lower.tail = FALSE)
 #   F_conv(x) = [H(x) - H(x - sndt)] / sndt      (lower.tail = TRUE)
 # Each difference cancels in its own far tail. Once it drops below
-# .cancellation_tol of its terms (a relative guard, as in .dwald_sndt), the same
-# integral is recovered by Simpson quadrature in log space, whose terms are all
-# positive and so cannot cancel.
+# .cancellation_tol of its terms (a relative guard, as in .dwald_sndt), Simpson
+# quadrature in log space takes over, whose terms are all positive and so cannot
+# cancel. It is an approximation: with four intervals its error grows with
+# (drift / s)^2 * sndt / 8. Over 150,000 random parameter sets (|drift| up to 10,
+# s from 0.3, sndt up to 2) it reached 3.5 on the log scale, and it exceeded
+# 1e-3 only at log values below -17.9.
 .pwald_sndt <- function(x, drift, bound, s, sndt, lower.tail = FALSE) {
   n <- max(length(x), length(drift), length(bound), length(s), length(sndt))
   x <- rep_len(x, n)
@@ -2607,13 +2621,15 @@ times_nonzero <- function(count, log_prob) {
   s <- rep_len(s, n)
   sndt <- rep_len(sndt, n)
 
-  out <- rep(-Inf, n)
-  novar <- sndt >= 0 & sndt < .sndt_min
-  conv <- sndt >= .sndt_min
+  out <- ifelse(is.na(sndt), NA_real_, -Inf)
+  novar <- which(sndt >= 0 & sndt < .sndt_min)
+  conv <- which(sndt >= .sndt_min & (is.na(bound) | bound > 0))
   out[novar] <- .pwald(x[novar], drift[novar], bound[novar], s[novar],
     lower.tail = lower.tail, log.p = TRUE
   )
-  if (any(conv)) {
+  # a bound at or below 0 is reached at ndt: survival 1 up to there, 0 after it
+  out[which(sndt >= .sndt_min & bound <= 0 & (x > 0) == lower.tail)] <- 0
+  if (length(conv) > 0) {
     xc <- x[conv]
     dc <- drift[conv]
     bc <- bound[conv]
@@ -2624,7 +2640,7 @@ times_nonzero <- function(count, log_prob) {
     g_lo <- .gwald(xc - snc, dc, bc, sc, lower.tail = lower.tail)
     delta <- g_hi - g_lo
 
-    fallback <- delta <= .cancellation_tol * pmax(abs(g_hi), abs(g_lo))
+    fallback <- (delta <= .cancellation_tol * pmax(abs(g_hi), abs(g_lo))) %in% TRUE
     lp <- rep(-Inf, length(xc))
     lp[!fallback] <- log(delta[!fallback] / snc[!fallback])
     if (any(fallback)) {

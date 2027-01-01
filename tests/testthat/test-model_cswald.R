@@ -1376,28 +1376,37 @@ test_that("the vectorized cswald likelihood matches the scalar and R versions", 
     # (#548). The vectorized overload is what fits compile, so its total needs
     # the check too; the last element keeps a valid bound. The density guards
     # make every element here -Inf already, so the survivor guards are pinned
-    # by the separate data below
-    guard <- list(
-      N = 5, rt = rep(1, 5), dec = c(0L, 1L, 0L, 1L, 1L), mu = rep(0, 5),
-      drift = rep(2, 5), bound = c(0, 0, -0.5, -0.5, 1.5), ndt = rep(0.2, 5),
-      s = rep(1, 5), zr = rep(0.5, 5), sndt = rep(0, 5)
-    )
-    guard_fit <- withr::with_preserve_seed(model$sample(
-      data = guard, chains = 1, iter_sampling = 1, fixed_param = TRUE,
-      refresh = 0, show_messages = FALSE, sig_figs = 18, seed = 1
-    ))
-    lp_guard <- as.numeric(guard_fit$draws("lp_scalar", format = "draws_matrix")[1, ])
-    # silent: without the bound placeholder the Wald terms warn about log(bound)
-    lp_guard_r <- expect_silent(with(guard, .dcswald(rt, dec, drift, bound, ndt, zr, s,
-      version = version, log = TRUE
-    )))
-    expect_identical(lp_guard[1:4], rep(-Inf, 4))
-    expect_identical(lp_guard_r[1:4], rep(-Inf, 4))
-    expect_identical(
-      as.numeric(guard_fit$draws("lp_vector", format = "draws_matrix")[1, 1]),
-      -Inf
-    )
-    expect_equal(lp_guard[5], lp_guard_r[5], tolerance = 1e-10)
+    # by the separate data below. The last five rows lie 0.1 after ndt, inside
+    # the strip of sndt = 0.2, where the log-CDF that gives the density there is
+    # finite at such a bound. sndt = 5e-4 compares the valid rows in the narrow
+    # windows that the random data above leave out
+    valid <- c(5, 10)
+    for (sndt in c(0, 5e-4, 0.2)) {
+      guard <- list(
+        N = 10, rt = rep(c(1, 0.3), each = 5), dec = rep(c(0L, 1L, 0L, 1L, 1L), 2),
+        mu = rep(0, 10), drift = rep(2, 10), bound = rep(c(0, 0, -0.5, -0.5, 1.5), 2),
+        ndt = rep(0.2, 10), s = rep(1, 10), zr = rep(0.5, 10), sndt = rep(sndt, 10)
+      )
+      guard_fit <- withr::with_preserve_seed(model$sample(
+        data = guard, chains = 1, iter_sampling = 1, fixed_param = TRUE,
+        refresh = 0, show_messages = FALSE, sig_figs = 18, seed = 1,
+        output_basename = paste0("bmm_cswald_guard_", version, "_", sndt)
+      ))
+      lp_guard <- as.numeric(guard_fit$draws("lp_scalar", format = "draws_matrix")[1, ])
+      # silent: without the bound placeholder the Wald terms warn about log(bound)
+      lp_guard_r <- expect_silent(with(guard, .dcswald(rt, dec, drift, bound, ndt, zr, s,
+        sndt = sndt, version = version, log = TRUE
+      )))
+      expect_identical(lp_guard[-valid], rep(-Inf, 8))
+      expect_identical(lp_guard_r[-valid], rep(-Inf, 8))
+      expect_equal(lp_guard[valid], lp_guard_r[valid], tolerance = 1e-10)
+      if (sndt == 0) {
+        expect_identical(
+          as.numeric(guard_fit$draws("lp_vector", format = "draws_matrix")[1, 1]),
+          -Inf
+        )
+      }
+    }
 
     # the survivor alone, at a bound of exactly 0 with drift * (rt - ndt) large:
     # there it is finite (about -49.9 for drift 5, rt - ndt 1) unless the guards
@@ -1405,23 +1414,29 @@ test_that("the vectorized cswald likelihood matches the scalar and R versions", 
     # gives -Inf without them. Row 1 reaches the survivor as the censored trial
     # (simple) or as the losing accumulator (crisk, zr = 1 puts the upper bound
     # at 0 while the lower one wins); row 2 is valid, so the vectorized total is
-    # -Inf only through row 1's survivor
-    surv <- list(
-      N = 2, rt = rep(1.2, 2), dec = c(0L, 1L), mu = rep(0, 2),
-      drift = rep(5, 2), bound = c(if (version == "simple") 0 else 1.5, 1.5),
-      ndt = rep(0.2, 2), s = rep(1, 2), zr = c(1, 0.5), sndt = rep(0, 2)
-    )
-    surv_fit <- withr::with_preserve_seed(model$sample(
-      data = surv, chains = 1, iter_sampling = 1, fixed_param = TRUE,
-      refresh = 0, show_messages = FALSE, sig_figs = 18, seed = 1
-    ))
-    lp_surv <- as.numeric(surv_fit$draws("lp_scalar", format = "draws_matrix")[1, ])
-    expect_identical(lp_surv[1], -Inf)
-    expect_true(is.finite(lp_surv[2]))
-    expect_identical(
-      as.numeric(surv_fit$draws("lp_vector", format = "draws_matrix")[1, 1]),
-      -Inf
-    )
+    # -Inf only through row 1's survivor. With sndt = 0.2, rt = 1.2 lies beyond
+    # the strip and rt = 0.3 inside it
+    for (case in list(c(sndt = 0, rt = 1.2), c(sndt = 0.2, rt = 1.2), c(sndt = 0.2, rt = 0.3))) {
+      surv <- list(
+        N = 2, rt = rep(case[["rt"]], 2), dec = c(0L, 1L), mu = rep(0, 2),
+        drift = rep(5, 2), bound = c(if (version == "simple") 0 else 1.5, 1.5),
+        ndt = rep(0.2, 2), s = rep(1, 2), zr = c(1, 0.5), sndt = rep(case[["sndt"]], 2)
+      )
+      surv_fit <- withr::with_preserve_seed(model$sample(
+        data = surv, chains = 1, iter_sampling = 1, fixed_param = TRUE,
+        refresh = 0, show_messages = FALSE, sig_figs = 18, seed = 1,
+        output_basename = paste0("bmm_cswald_surv_", version, "_", paste(case, collapse = "_"))
+      ))
+      lp_surv <- as.numeric(surv_fit$draws("lp_scalar", format = "draws_matrix")[1, ])
+      expect_identical(lp_surv[1], -Inf)
+      expect_true(is.finite(lp_surv[2]))
+      if (case[["sndt"]] == 0) {
+        expect_identical(
+          as.numeric(surv_fit$draws("lp_vector", format = "draws_matrix")[1, 1]),
+          -Inf
+        )
+      }
+    }
   }
 })
 
@@ -1475,6 +1490,30 @@ test_that("the R cswald likelihood is 0 or -Inf where rt <= ndt, not NaN (#453)"
           ll[2:3],
           rep(if (version == "simple" && response == 0) 0 else -Inf, 2)
         )
+      }
+    }
+  }
+})
+
+test_that("log_lik() for cswald keeps a draw without a valid accumulator to itself with sndt", {
+  # draw 2 has no drift, draw 3 no bound, draw 4 no s, and in draw 5 zr has
+  # rounded to 1, which leaves the upper accumulator a distance of 0
+  draws <- list(drift = c(2, NaN, 2, 2, 2, 2), bound = c(1, 1, NaN, 1, 1, 1), ndt = rep(0.3, 6),
+                zr = c(0.5, 0.5, 0.5, 0.5, 1, 0.5), s = c(1, 1, 1, NaN, 1, 1))
+  for (version in c("simple", "crisk")) {
+    for (response in 0:1) {
+      ll <- function(sndt) {
+        prep <- fake_prep(6L, 1L, c(draws, list(sndt = sndt)), data = list(Y = 0.8, dec = response))
+        do.call(paste0("log_lik_cswald_", version), list(1L, prep))
+      }
+      without <- ll(rep(0, 6))
+      # rt lies beyond the strip of sndt = 0.2 and inside that of sndt = 1
+      for (sndt in c(0.2, 1)) {
+        with_sndt <- expect_silent(ll(rep(sndt, 6)))
+        expect_identical(is.na(with_sndt), is.na(without))
+        expect_identical(with_sndt %in% -Inf, without %in% -Inf)
+        expect_identical(with_sndt[6], with_sndt[1])
+        expect_identical(is.na(ll(c(sndt, sndt, sndt, sndt, NaN, sndt)))[c(1, 5, 6)], c(FALSE, TRUE, FALSE))
       }
     }
   }
@@ -1534,7 +1573,7 @@ test_that("the vectorized family is chosen by the value of sndt, not its fixedne
   expect_true(configure(bmf(drift ~ 1, bound ~ 1, ndt ~ 1, sndt ~ 1))$loop)
 })
 
-test_that("the cswald survivor keeps a finite gradient where Phi() nears underflow", {
+test_that("the cswald survivor and the sndt terms keep a finite gradient at their branch switches", {
   skip_unless_stan_tests()
   skip_on_cran()
 
@@ -1542,9 +1581,17 @@ test_that("the cswald survivor keeps a finite gradient where Phi() nears underfl
   file <- file.path(tempdir(), "bmm_cswald_surv_grad.stan")
   writeLines(c(
     "functions {", read_lines2(file.path(sc_path, "cswald_helper_functions.stan")), "}",
-    "data { int N; vector[N] t; vector[N] drift0; vector[N] bound; vector[N] s; }",
-    "parameters { real shift; }",
-    "model { target += sum(swald_log_surv_vec(t, drift0 + shift, bound, s)); }"
+    "data { int N; vector[N] t; vector[N] drift0; vector[N] bound; vector[N] s;",
+    "  int M; vector[M] x; matrix[M, 5] par; array[M] int dens; }",
+    "parameters { real shift; matrix[M, 5] e; }",
+    "model {",
+    "  target += sum(swald_log_surv_vec(t, drift0 + shift, bound, s));",
+    "  for (m in 1:M) {",
+    "    row_vector[5] p = par[m] + e[m];",
+    "    target += dens[m] ? swald_sndt_lpdf(x[m] | p[1], p[2], p[3], p[4], p[5])",
+    "                      : swald_sndt_lccdf(x[m] | p[1], p[2], p[3], p[4], p[5]);",
+    "  }",
+    "}"
   ), file)
   model <- cmdstanr::cmdstan_model(file)
 
@@ -1557,14 +1604,44 @@ test_that("the cswald survivor keeps a finite gradient where Phi() nears underfl
     bound = c(0.44479261357337002, 0.70710678118655002, 1),
     s = c(0.99227269766852, 1, 1)
   )
+  # the sndt terms choose their form by value; one row per form, each with its
+  # own parameters, so that a NaN that one of them leaves behind is seen
+  rows <- data.frame(
+    x = c(0.1, 0.6, 0.021, 2.2, 12, 0.6, 1.7, 0.6, 0.6, 0.5, 0.5, 0.2 + 1e-12, 0.2 + 1e-12),
+    drift = c(2, 2, 2, -3.5, -2, 2, 3, 0.05, 0, 2, 2, 2, 2),
+    bound = c(1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+    ndt = 0,
+    sndt = c(0.2, 0.2, 0.02, 0.3, 0.1, 0.2, 0.1, 0.2, 0.2, 2e-8, 2e-8, 0.2, 0.2),
+    s = c(1, 1, 1, 1, 1, 1, 0.4, 1, 1, 1, 1, 1, 1),
+    # strip, survivor difference, CDF difference (twice), Simpson; integrated
+    # survivors, Simpson, drift near 0 and at it; sndt just above the cut-off and
+    # rt just beyond the strip, for both terms
+    dens = c(1L, 1L, 1L, 1L, 1L, 0L, 0L, 0L, 0L, 1L, 0L, 1L, 0L)
+  )
+  pars <- c("drift", "bound", "ndt", "sndt", "s")
+  sdata <- c(sdata, list(M = nrow(rows), x = rows$x, par = as.matrix(rows[pars]), dens = rows$dens))
   # CmdStan rejects a point with a non-finite gradient, which makes cmdstanr
   # error; the huge `error` threshold keeps finite-difference noise in this deep
-  # tail from failing the run on its own
+  # tail from failing the run on its own, and the small `epsilon` keeps its
+  # finite differences from making the smallest sndt negative
   grad <- model$diagnose(
-    data = sdata, init = list(list(shift = 0)), error = 1e6, seed = 1
-  )$gradients()
+    data = sdata, init = list(list(shift = 0, e = matrix(0, nrow(rows), 5))),
+    epsilon = 1e-10, error = 1e6, seed = 1
+  )$gradients()$model
+  expect_true(all(is.finite(grad)))
 
-  expect_true(all(is.finite(grad$model)))
+  # where a central difference is accurate, the gradient is that of the R twin
+  smooth <- 1:8
+  by_difference <- vapply(pars, function(p) {
+    h <- pmin(1e-5, rows$sndt[smooth] * 1e-4)
+    log_lik <- function(step) {
+      r <- rows[smooth, ]
+      r[[p]] <- r[[p]] + step
+      with(r, ifelse(dens == 1, .dwald_sndt(x - ndt, drift, bound, s, sndt), .pwald_sndt(x - ndt, drift, bound, s, sndt)))
+    }
+    (log_lik(h) - log_lik(-h)) / (2 * h)
+  }, numeric(length(smooth)))
+  expect_lt(max(abs(matrix(grad[-1], nrow(rows))[smooth, ] / by_difference - 1)), 1e-3)
 })
 
 test_that("swald_log_Phi keeps a finite gradient on its own where Phi() nears underflow", {

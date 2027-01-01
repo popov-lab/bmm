@@ -133,7 +133,7 @@ real swald_sndt_lpdf(real rt, real drift, real bound, real ndt, real sndt, real 
   if (sndt < 1e-8) return swald_lpdf(rt | drift, bound, ndt, sigma);
 
   real t1 = rt - ndt;
-  if (t1 <= 0) return negative_infinity();
+  if (t1 <= 0 || bound <= 0) return negative_infinity();
 
   if (t1 <= sndt) return swald_lcdf(rt | drift, bound, ndt, sigma) - log(sndt);
 
@@ -165,6 +165,7 @@ real swald_sndt_lccdf(real rt, real drift, real bound, real ndt, real sndt, real
 
   real x1 = rt - ndt;
   if (x1 <= 0) return 0;
+  if (bound <= 0) return negative_infinity();
 
   real g_hi = swald_gint(x1, drift, bound, sigma);
   real g_lo = swald_gint(x1 - sndt, drift, bound, sigma);

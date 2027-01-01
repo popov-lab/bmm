@@ -117,10 +117,16 @@ theoretically consistent since the censored shifted Wald model is an
 approximation to the Wiener diffusion model for tasks with high accuracy
 (few errors).
 
-With \code{sndt > 0}, the \code{"crisk"} density gives the two accumulators
-independent non-decision-time draws, whereas the rtdists-based functions
-share one draw per trial, so \code{dcswald()} and \code{rcswald()} are not exact
-inverses for a biased \code{zr}; see the section on \code{sndt} in \code{\link[=cswald]{cswald()}}.
+The \code{"crisk"} version of \code{dcswald()} is the density of a race between two
+accumulators. \code{rcswald()}, and \code{pcswald()} and \code{qcswald()} in that version,
+use the diffusion process that the race approximates, so they do not match
+\code{dcswald()} exactly at any \code{zr} or \code{sndt}. With \code{sndt > 0} the density also
+gives each accumulator its own non-decision time, whereas these functions
+share one per trial; see the section on \code{sndt} in \code{\link[=cswald]{cswald()}}.
+
+With \code{sndt > 0}, \code{dcswald()} is approximate far in the tail: where the log
+density, or the log survival probability of a censored response, is below
+about -18, it can be off by several units on the log scale.
 }
 \details{
 \strong{Cumulative Distribution Function (\code{pcswald})}

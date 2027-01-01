@@ -163,28 +163,35 @@ natural scale, and \code{sndt} uses the log link only once it is estimated. A
 negative fixed value is an error. \code{update()} carries a non-zero \code{sndt}
 forward: a formula that omits it leaves the stored value in place, so
 pass \code{sndt = 0} explicitly to return to the model without variability.
-\code{\link[=simulate_data]{simulate_data()}} takes \code{sndt} in seconds on either \code{scale}, because the
-model object holds it fixed; compare an estimate with its log.
+\code{\link[=simulate_data]{simulate_data()}} takes \code{sndt} in seconds on either \code{scale} while the model
+object holds it fixed, as the one \code{cswald()} returns does. The model of a
+fit that estimates \code{sndt} takes its log, unless \code{scale = "native"}.
+Compare an estimate of \code{sndt ~ 1} with the log of the value you simulated.
 
 Without \code{sndt}, the fastest responses cap the \code{ndt} estimate (the
 likelihood requires \code{ndt < min(rt)}), which biases \code{ndt}, \code{drift}, and
 \code{bound} when the true non-decision time varies (Miller et al., 2018,
-Fig. 3). Estimating \code{sndt} removes this bias, but \code{sndt} itself is weakly
+Fig. 3). Estimating \code{sndt} reduces this bias, but \code{sndt} itself is weakly
 identified at typical trial numbers and the prior acts as its regularizer:
 estimate it at the population level only (\code{sndt ~ 1}) and check prior
 sensitivity.
 
 In the \code{"crisk"} version with \code{sndt > 0}, each accumulator draws its own
 non-decision time instead of sharing one draw per trial. Choice
-probabilities agree exactly with the shared-draw model at \code{zr = 0.5}; away
-from it they differ by up to ~1 percentage point at \code{sndt = 0.3} (~4 at
-\code{zr = 0.2}), and densities by up to ~10\%. \code{posterior_predict()} simulates
-through \code{\link[rtdists:rdiffusion]{rtdists::rdiffusion()}}, so for \code{"crisk"} \code{pp_check()} compares
-the data against the diffusion the race approximates rather than against
-the fitted likelihood -- at drift 1, bound 1.6, \code{zr = 0.5} the two differ
-by 7 percentage points in P(upper) (0.832 vs 0.899), at any \code{sndt}. That
-each accumulator draws its own non-decision time adds a smaller
-difference on top.
+probabilities agree exactly with the shared-draw model at \code{zr = 0.5}. At
+\code{sndt = 0.3} and drift rates from 0.5 to 3, they differ by less than 0.6
+percentage points at \code{bound = 1.6} for \code{zr} from 0.2 to 0.8, and by up to
+1.5 over bounds from 0.8 to 2.5 for \code{zr} from 0.4 to 0.6; at \code{zr = 0.2} and
+a bound of 0.8 the difference reaches 4.6. The density of the more frequent
+response differs by less than 10\% around its peak at \code{bound = 1.6}, and by
+more at a smaller bound or for the other response.
+
+\code{posterior_predict()} simulates through \code{\link[rtdists:rdiffusion]{rtdists::rdiffusion()}}, so for
+\code{"crisk"} \code{pp_check()} compares the data against the diffusion the race
+approximates rather than against the fitted likelihood -- at drift 1, bound
+1.6, \code{zr = 0.5} the two differ by 7 percentage points in P(upper) (0.832 vs
+0.899), at any \code{sndt}. That each accumulator draws its own non-decision
+time adds a smaller difference on top.
 }
 
 \section{Estimating \code{sndt} in the "crisk" version at substantial error rates}{
@@ -193,17 +200,21 @@ difference on top.
 The crisk race only approximates a single diffusion process, and the
 approximation degrades as errors become frequent. A free \code{sndt} can absorb
 that approximation error rather than genuine non-decision-time
-variability: on diffusion-generated data with 10-17\% errors (true \code{bound}
-1.6, \code{sndt} 0.2), the crisk fit converged to \code{bound} ~1.2 and \code{sndt} ~0.4
-even with very large samples, while data from its own racing process were
-recovered without bias. A shared-draw formulation gives the same estimates,
-so this is a property of the crisk approximation itself. Options:
+variability. Maximum likelihood estimates from 10,000 trials of a diffusion
+process with 17\% errors (\code{bound} 1.6, \code{sndt} 0.2) had a \code{bound} of 1.1 to
+1.2 and an \code{sndt} of 0.38 to 0.46, and 100,000 trials did not change that;
+with 10\% errors they were 1.2 to 1.3 and 0.31 to 0.35. From data of its own
+racing process the same version gave 1.57 to 1.62 and 0.19 to 0.21. A
+likelihood with one draw per trial gives nearly the same estimates, so this
+is a property of the crisk approximation itself. Options:
 \itemize{
-\item Below roughly 10\% errors, use the \code{"simple"} version, where \code{sndt}
-recovery is unbiased.
+\item Below roughly 10\% errors, use the \code{"simple"} version, for which
+Miller et al. (2018) report that the bias from a variable non-decision
+time can be removed.
 \item At substantial error rates, prefer the \code{ddm} model (exact, but
 currently without non-decision-time variability) or keep \code{sndt} fixed
-at 0, where the crisk estimates stay close to the diffusion values.
+at 0: for the same diffusion data, \code{bound} was then 1.7 to 1.8 and the
+drift rate within 10\% of its true value.
 \item Fix \code{sndt} at a plausible value (e.g. \code{bmf(..., sndt = 0.1)}) to
 bound its influence while letting the mean non-decision time exceed
 the fastest response.

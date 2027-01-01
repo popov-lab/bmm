@@ -1720,16 +1720,18 @@ test_that("dcswald with sndt matches the numerical convolution (simple)", {
   drift <- 3.5
   bound <- 1.2
   ndt <- 0.3
-  sndt <- 0.2
   rt <- c(0.35, 0.45, 0.49, 0.6, 1, 2)
-  f_num <- sapply(rt, function(ti) {
-    stats::integrate(
-      function(th) exp(.dwald(ti - th, drift, bound, s = 1)) / sndt,
-      lower = ndt, upper = ndt + sndt, rel.tol = 1e-12
-    )$value
-  })
-  f_bmm <- dcswald(rt, 1, drift, bound, ndt, sndt = sndt, log = FALSE)
-  expect_equal(f_bmm, f_num, tolerance = 1e-8)
+  # a window of half a millisecond is still a window, not a point mass at ndt
+  for (sndt in c(0.2, 5e-4)) {
+    f_num <- sapply(rt, function(ti) {
+      stats::integrate(
+        function(th) exp(.dwald(ti - th, drift, bound, s = 1)) / sndt,
+        lower = ndt, upper = ndt + sndt, rel.tol = 1e-12
+      )$value
+    })
+    f_bmm <- dcswald(rt, 1, drift, bound, ndt, sndt = sndt, log = FALSE)
+    expect_equal(f_bmm, f_num, tolerance = 1e-8)
+  }
 })
 
 test_that("dcswald censored term with sndt matches the numerical integral", {
@@ -1746,8 +1748,7 @@ test_that("dcswald censored term with sndt matches the numerical integral", {
         lower = ndt, upper = ndt + sndt, rel.tol = 1e-12
       )$value
     })
-    s_bmm <- exp(.pwald_sndt(rt - ndt, drift, bound, s = 1, sndt = sndt))
-    expect_equal(s_bmm, s_num, tolerance = 1e-8)
+    expect_equal(dcswald(rt, 0, drift, bound, ndt, sndt = sndt), s_num, tolerance = 1e-8)
   }
 })
 
@@ -1776,6 +1777,31 @@ test_that("dcswald crisk defective densities with sndt sum to 1", {
   }
 })
 
+test_that("dcswald crisk pairs each accumulator with its own distance at a biased start point", {
+  # away from zr = 0.5 the two distances differ, so a swapped one shows
+  drift <- 1
+  bound <- 1.6
+  ndt <- 0.3
+  zr <- 0.3
+  over_ndt <- function(f, sndt) {
+    if (sndt == 0) return(f(ndt))
+    stats::integrate(f, ndt, ndt + sndt, rel.tol = 1e-12)$value / sndt
+  }
+  race <- function(rt, v_win, b_win, v_lose, b_lose, sndt) {
+    over_ndt(function(th) exp(.dwald(rt - th, v_win, b_win, s = 1)), sndt) *
+      over_ndt(function(th) .pwald(rt - th, v_lose, b_lose, s = 1, lower.tail = FALSE, log.p = FALSE), sndt)
+  }
+  up <- (1 - zr) * bound
+  low <- zr * bound
+  for (sndt in c(0, 0.2)) {
+    for (rt in c(0.45, 0.8, 1.5)) {
+      dens <- dcswald(rt, c(1, 0), drift, bound, ndt, zr = zr, sndt = sndt, version = "crisk")
+      expect_equal(dens, c(race(rt, drift, up, -drift, low, sndt), race(rt, -drift, low, drift, up, sndt)),
+                   tolerance = 1e-8)
+    }
+  }
+})
+
 test_that("dcswald with sndt covers the partial-support strip", {
   drift <- 2
   bound <- 1
@@ -1799,12 +1825,19 @@ test_that("dcswald with sndt covers the partial-support strip", {
     .pwald_sndt(c(-0.05, 0), drift, bound, s = 1, sndt = sndt),
     c(0, 0)
   )
+  # also at a bound of 0, which is reached as soon as ndt has passed
+  expect_identical(.pwald_sndt(c(-0.05, 0, 0.05), drift, 0, s = 1, sndt = sndt), c(0, 0, -Inf))
+  expect_identical(
+    .pwald_sndt(c(-0.05, 0, 0.05), drift, 0, s = 1, sndt = sndt, lower.tail = TRUE),
+    c(-Inf, -Inf, 0)
+  )
 })
 
 test_that(".gwald handles nonpositive x and is continuous around drift = 0", {
   expect_identical(.gwald(c(-0.2, 0), 2, 1, 1), c(-0.2, 0))
-  # continuity of the drift ~= 0 Taylor branch against numerical integration
-  for (drift in c(0, 1e-7, -1e-7, 1e-5, -1e-5)) {
+  # continuity of the drift ~= 0 Taylor branch against numerical integration; at
+  # 1e-12 the general form has an error of 3e-5
+  for (drift in c(0, 1e-12, -1e-12, 1e-7, -1e-7, 1e-5, -1e-5)) {
     g_num <- stats::integrate(
       function(u) {
         .pwald(u, drift, 1.2, s = 1, lower.tail = FALSE, log.p = FALSE)
@@ -1978,6 +2011,21 @@ test_that("pcswald with sndt has no kink where the survivor guard switches", {
   x <- 2.73056 + 0.002 * (-4:4)
   second_diff <- diff(diff(.pwald_sndt(x, 3.5, 1, 1, 0.1)))
   expect_lt(max(abs(second_diff)), 2e-5)
+})
+
+test_that("dcswald with sndt keeps the closed-form survivor until its digits are gone", {
+  # a steep accumulator at log survivors of -12 and -15: the difference of the
+  # integrated survivors still holds there, and four Simpson intervals, which
+  # take over further out, are off by 0.07
+  rt <- c(2.6, 2.9)
+  log_surv <- vapply(rt, function(ti) {
+    c0 <- .pwald(ti - 1.3, 4, 1, s = 1, lower.tail = FALSE)
+    c0 + log(stats::integrate(
+      function(th) exp(.pwald(ti - th, 4, 1, s = 1, lower.tail = FALSE) - c0),
+      lower = 0.3, upper = 1.3, rel.tol = 1e-12
+    )$value)
+  }, numeric(1))
+  expect_equal(dcswald(rt, 0, 4, 1, 0.3, sndt = 1, log = TRUE), log_surv, tolerance = 1e-8)
 })
 
 test_that("log_diff_exp returns -Inf instead of NaN when b >= a", {
