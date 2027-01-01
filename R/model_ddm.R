@@ -197,8 +197,11 @@ configure_model.ddm <- function(model, data, formula) {
       lb = c(NA, NA, 0.1, 0, 0),
       ub = c(NA, NA, NA, NA, 1),
       type = "real",
-      vars = "dec[n]",
-      loop = TRUE,
+      # the likelihood takes all rows at once; brms slices the response under
+      # threading but passes `vars` whole, and start/end exist only where it
+      # really threads (see brms_slices_likelihood)
+      vars = if (brms_slices_likelihood()) "dec[start:end]" else "dec",
+      loop = FALSE,
       log_lik = log_lik_ddm,
       posterior_predict = posterior_predict_ddm,
       posterior_epred = posterior_epred_ddm
