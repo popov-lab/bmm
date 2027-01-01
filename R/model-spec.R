@@ -16,9 +16,12 @@
 #'     \item{`name`}{The model's name, for display.}
 #'     \item{`model`}{The name of the model's constructor, as [bmm_models()]
 #'       lists it, such as `"mixture2p"`. With `package` and `version` it
-#'       identifies the model. `NA` for a model defined by another package.}
+#'       identifies the model. `NA` for a model that no loaded package has
+#'       registered (see [register_bmm_model()]).}
 #'     \item{`package`}{The package that defines the model: `"bmm"` for the
-#'       models bmm ships.}
+#'       models bmm ships, else the package that registered it. A fit keeps
+#'       the package it was made with, also when that package is not loaded.
+#'       `NA` for a model that no loaded package has registered.}
 #'     \item{`version`}{The model's version, such as `"3par"` for [ezdm()], or
 #'       `NA` for a model without versions. This is not the version of bmm.}
 #'     \item{`domain`, `task`}{The research domains and the tasks the model is
@@ -131,12 +134,15 @@ model_spec <- function(x, ...) {
 #' @rdname model_spec
 #' @export
 model_spec.bmmodel <- function(x, ...) {
+  # bmm's constructors state "NA" for a model without versions; a constructor of
+  # another package may leave the field out, and need not take `version`
+  if (all(x$version %in% c("NA", ""))) x$version <- NA_character_
   structure(
     list(
       name = x$name,
-      model = spec_model_name(x),
-      package = "bmm",
-      version = if (x$version %in% c("NA", "")) NA_character_ else x$version,
+      model = model_name(x),
+      package = model_package(model_name(x)),
+      version = x$version,
       domain = x$domain,
       task = x$task,
       citation = as.character(x$citation),
@@ -179,6 +185,8 @@ model_spec.bmmfit <- function(x, ...) {
   # check_model() has settled the parameters of a fit
   model$links <- model$links[intersect(names(model$links), names(model$parameters))]
   spec <- model_spec(model)
+  # fits made before bmm 1.6.0 store no package
+  spec$package <- x$bmm$package %||% spec$package
   spec$bmm_version <- as.character(x$version$bmm)
   spec
 }
@@ -243,16 +251,11 @@ spec_init_ranges <- function(ranges, pars) {
   )
 }
 
-# NA for a model registered by another package
-spec_model_name <- function(model) {
-  intersect(rev(class(model)), model_names())[1]
-}
-
 # constructors store bookkeeping next to their arguments (mpt() its indicators,
-# sdt_cdp() integer codes); only the arguments are contract items. A model of
-# another package has no constructor here, so its entries are kept as stored.
+# sdt_cdp() integer codes); only the arguments are contract items. A model that
+# is not registered has no constructor here, so its entries are kept as stored.
 spec_other_vars <- function(model) {
-  name <- spec_model_name(model)
+  name <- model_name(model)
   if (is.na(name)) {
     model$other_vars
   } else {
@@ -262,7 +265,7 @@ spec_other_vars <- function(model) {
 
 # a model registered by another package has no row in data_column_roles
 spec_data_columns <- function(model) {
-  name <- spec_model_name(model)
+  name <- model_name(model)
   roles <- if (is.na(name)) NULL else column_roles(name, model$version)
   roles <- roles[!is.na(roles)]
   data.frame(

@@ -34,9 +34,9 @@ Files:
   and `expect_known_values()` (a population estimate within four posterior SDs
   of its true value, as a ratio to that value, from a posterior no wider than
   5% of it).
-- `helper-reference-fits.R`: `reference_cases()`, one small case per model in
-  `model_names()` (model, formula, data, seed; every formula gives a parameter
-  a two-level predictor), and `reference_fit(name)`, which fits a case (two
+- `helper-reference-fits.R`: `reference_cases()`, one small case per model bmm
+  defines (model, formula, data, seed; every formula gives a parameter a
+  two-level predictor), and `reference_fit(name)`, which fits a case (two
   chains, 500 warmup and 500 sampling iterations) once per R session, so the
   test files share the fits.
 - `test-*.R`: the tests, among them `test-kfold-update.R` (refits through
@@ -87,7 +87,14 @@ Files:
   model's entry (`Rscript tests/local/make-references.R sdm`) or all of them
   (`Rscript tests/local/make-references.R`). A new model needs a case in
   `helper-reference-fits.R` and an entry: `test-references.R` fails, naming
-  the model, when a model in `model_names()` lacks either.
+  the model, when a model bmm defines lacks either.
+- `check-extension.R` and `bmmspike/`: a throwaway package that defines a model
+  and registers it with `register_bmm_model()`, and the script that fits it and
+  compares the posterior with `brms::shifted_lognormal()`. Neither `run.R` nor
+  the weekly `local-tests` workflow runs it, because its model would stay
+  registered for the other tests. Run it by hand
+  (`Rscript tests/local/check-extension.R`) after a change to the registry, to
+  `check_model()` or to what a fit stores about its model.
 
 A test that only compiles a Stan program (parity or gradient checks) belongs in
 `tests/testthat` behind `skip_unless_stan_tests()`, registered under rule R1

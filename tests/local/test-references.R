@@ -7,13 +7,13 @@ references <- if (file.exists("references.rds")) readRDS("references.rds") else 
 # that exist, so a model without one is never fitted and fails nothing (#781).
 # Above the CmdStan skips because it samples nothing.
 test_that("every model has a reference case and an entry in references.rds", {
-  no_case <- setdiff(model_names(), names(reference_cases()))
+  no_case <- setdiff(bmm_builtin_models(), names(reference_cases()))
   expect(
     length(no_case) == 0,
     paste0("No reference case for ", paste(no_case, collapse = ", "),
            ": add one to reference_cases() in tests/local/helper-reference-fits.R")
   )
-  no_entry <- setdiff(model_names(), names(references))
+  no_entry <- setdiff(bmm_builtin_models(), names(references))
   expect(
     length(no_entry) == 0,
     paste0("references.rds has no entry for ", paste(no_entry, collapse = ", "),

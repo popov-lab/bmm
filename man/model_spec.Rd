@@ -24,9 +24,12 @@ A list of class \code{bmm_model_spec} with these elements, in this order:
 \item{\code{name}}{The model's name, for display.}
 \item{\code{model}}{The name of the model's constructor, as \code{\link[=bmm_models]{bmm_models()}}
 lists it, such as \code{"mixture2p"}. With \code{package} and \code{version} it
-identifies the model. \code{NA} for a model defined by another package.}
+identifies the model. \code{NA} for a model that no loaded package has
+registered (see \code{\link[=register_bmm_model]{register_bmm_model()}}).}
 \item{\code{package}}{The package that defines the model: \code{"bmm"} for the
-models bmm ships.}
+models bmm ships, else the package that registered it. A fit keeps
+the package it was made with, also when that package is not loaded.
+\code{NA} for a model that no loaded package has registered.}
 \item{\code{version}}{The model's version, such as \code{"3par"} for \code{\link[=ezdm]{ezdm()}}, or
 \code{NA} for a model without versions. This is not the version of bmm.}
 \item{\code{domain}, \code{task}}{The research domains and the tasks the model is

@@ -23,6 +23,11 @@ decisions; detection, recognition and confidence judgments; choices and
 response times. A model that fits several tasks, such as \code{mpt()}, is
 listed under each. Type \code{?modelname} (for example \code{?imm}) for the
 arguments of a model.
+
+The list includes the models that other packages have registered in this
+session with \code{\link[=register_bmm_model]{register_bmm_model()}}, each with the name of its package in
+parentheses. A registered model whose task is none of the four above is
+listed under its own task, after them.
 }
 \examples{
 bmm_models()

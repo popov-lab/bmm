@@ -100,8 +100,16 @@ check_model.default <- function(model, data = NULL, formula = NULL) {
   }
 
   stopif(
+    is_bmmodel(model) && !is_supported_bmmodel(model),
+    "The model of class {collapse_comma(class(model))} is not known to bmm. \\
+    Load the package that defines it, e.g. with library(). A package that \\
+    defines a model must register it with `register_bmm_model()` when it loads.
+
+    {models_text()}"
+  )
+  stopif(
     !is_supported_bmmodel(model),
-    "You provided an object of class `{class(model)}` to the model argument.
+    "You provided an object of class {collapse_comma(class(model))} to the model argument.
     The model argument should be a `bmmodel` function.
     You can see the list of supported models by running `bmm_models()`
 
@@ -611,7 +619,9 @@ model_registry <- function(models = model_names(),
   registry <- data.frame(
     model = rep(models, lengths(tasks)),
     name = rep(vapply(specs, `[[`, "", "name"), lengths(tasks)),
-    group = sub("^$", "Other models", unlist(tasks))
+    group = sub("^$", "Other models", unlist(tasks)),
+    package = rep(vapply(models, model_package, "", USE.NAMES = FALSE), lengths(tasks)),
+    url = rep(vapply(models, model_url, "", USE.NAMES = FALSE), lengths(tasks))
   )
   group_levels <- c(model_tasks, setdiff(registry$group, model_tasks))
   registry[order(match(registry$group, group_levels), registry$model), ]
@@ -619,14 +629,25 @@ model_registry <- function(models = model_names(),
 
 reference_url <- "https://venpopov.com/bmm/reference/"
 
+# NA for a registered model without a url, which is then listed without a link
+model_url <- function(name) {
+  entry <- registry_entry(name)
+  if (is.null(entry)) paste0(reference_url, name, ".html") else entry$url %||% NA_character_
+}
+
+model_link <- function(model, url) {
+  ifelse(is.na(url), glue("`{model}()`"), glue("[`{model}()`]({url})"))
+}
+
 format_model_list <- function(registry, style = "text", headers = TRUE) {
   blocks <- lapply(unique(registry$group), function(group) {
     rows <- registry[registry$group == group, ]
     header <- if (!headers) NULL else if (style == "md") glue("**{group}**") else group
+    pkg <- ifelse(rows$package == "bmm", "", paste0(" (", rows$package, ")"))
     items <- if (style == "md") {
-      glue("- [`{rows$model}()`]({reference_url}{rows$model}.html): {rows$name}")
+      glue("- {model_link(rows$model, rows$url)}{pkg}: {rows$name}")
     } else {
-      glue("- {rows$model}(): {rows$name}")
+      glue("- {rows$model}(){pkg}: {rows$name}")
     }
     c(header, if (headers) "", items, "")
   })
@@ -811,7 +832,7 @@ model_overview <- function(group = NULL) {
     specs <- lapply(versions, function(version) {
       if (is.na(version)) get_model(model)() else get_model(model)(version = version)
     })
-    label <- glue("[`{model}()`]({reference_url}{model}.html)")
+    label <- model_link(model, registry$url[i])
     if (length(versions) > 1) {
       label <- glue("{label}, version `{versions}`")
     }
@@ -836,6 +857,11 @@ model_overview <- function(group = NULL) {
 #'   response times. A model that fits several tasks, such as `mpt()`, is
 #'   listed under each. Type `?modelname` (for example `?imm`) for the
 #'   arguments of a model.
+#'
+#'   The list includes the models that other packages have registered in this
+#'   session with [register_bmm_model()], each with the name of its package in
+#'   parentheses. A registered model whose task is none of the four above is
+#'   listed under its own task, after them.
 #' @family model information
 #' @return A character vector of model names with class `bmm_models`, which
 #'   prints as the grouped list. Use it as a character vector in base R or
@@ -905,9 +931,166 @@ models_text <- function(models = model_names()) {
   gsub("`", " ", out)
 }
 
-# the registry behind bmm_models(), as plain names for internal lookups
+# the registry behind bmm_models(), as plain names for internal lookups: the
+# models bmm defines, then those other packages registered
 model_names <- function() {
+  c(bmm_builtin_models(), ls(.bmm_registry))
+}
+
+# bmm's own models are the `.model_*` constructors in its namespace. Code that
+# reads a list kept in bmm's source per model (data_column_roles, the test
+# providers) enumerates these, because a registered model has no entry there
+bmm_builtin_models <- function() {
   sub("^\\.model_", "", lsp("bmm", pattern = "^\\.model_"))
+}
+
+# one entry per model another package registered, filled by
+# register_bmm_model() when that package loads
+.bmm_registry <- new.env(parent = emptyenv())
+
+# NULL for bmm's own models, and for a name model_name() could not find, which
+# update() can pass after sampling, when an error would lose the fit
+registry_entry <- function(name) {
+  if (!is.na(name)) get0(name, envir = .bmm_registry, inherits = FALSE)
+}
+
+# the package that defines a model: "bmm" for bmm's own models, NA for a name
+# model_name() could not find, whose package is unknown
+model_package <- function(name) {
+  if (is.na(name)) NA_character_ else registry_entry(name)$package %||% "bmm"
+}
+
+# the name under which a model object is listed in bmm_models(), NA when it is
+# not listed; the most specific class wins, so a versioned class such as
+# "imm_full" never shadows it
+model_name <- function(model) {
+  intersect(rev(class(model)), model_names())[1]
+}
+
+#' Register a model defined in another package
+#'
+#' @description A package that defines a measurement model for `bmm` calls
+#'   `register_bmm_model()` in its `.onLoad()` function. Once registered, the
+#'   model appears in [bmm_models()], and [bmm()], [default_prior()],
+#'   [stancode()], [standata()] and [bmm_data_check()] accept it. Every fit of
+#'   the model records the package and its version.
+#'
+#'   The model's S3 methods (at least `configure_model()`) are registered in
+#'   the package's own NAMESPACE file, e.g. `S3method(bmm::configure_model,
+#'   mymodel)`.
+#'
+#'   A registration lasts until the R session ends, also when the package is
+#'   unloaded. When a second package registers a name that is taken, the call
+#'   stops, and with it the loading of that package.
+#'
+#' @param name The model name as [bmm_models()] lists it. The class vector of
+#'   the model object must end in `name`, or in `name` followed by `_` and the
+#'   model's version. The names and classes of bmm's own models, such as
+#'   `"imm"`, `"imm_full"` or `"circular"`, cannot be registered.
+#' @param constructor The internal constructor, by convention `.model_<name>()`.
+#'   It must run without arguments and return a `bmmodel` object; `bmm` calls
+#'   it that way to list the model. For a model with versions, `bmm` also calls
+#'   it with `version = ` set to each of them.
+#' @param alias The user-facing constructor, e.g. `mymodel()`. `bmm` reads its
+#'   arguments: the default of `version`, a vector of strings written out as in
+#'   `version = c("full", "simple")`, names the versions of the model, and
+#'   [model_spec()] reports those `other_vars` of the model that are arguments
+#'   here.
+#' @param package The name of the package that defines the model.
+#' @param version The package version recorded on every fit of the model, as
+#'   `fit$version$<package>`. Defaults to the installed version of `package`;
+#'   otherwise a version with at least two parts, such as `"0.1"`.
+#' @param url Optional URL of the model's documentation, used for links in
+#'   model listings.
+#' @param overwrite Logical. A name that another package already registered is
+#'   an error unless `overwrite = TRUE`.
+#'
+#' @section The model object: The object `constructor` returns is a list of
+#'   class `c("bmmodel", ..., name)`. It needs these elements:
+#'   \describe{
+#'     \item{`name`}{The display name of the model, a string.}
+#'     \item{`resp_vars`}{A named list of the response variables, each holding
+#'       the name of a data column.}
+#'     \item{`parameters`}{A named list with a description of each parameter.}
+#'     \item{`default_priors`}{A named list with one list per parameter, which
+#'       holds its `main`, `effects` and `sd` priors as Stan strings, as far as
+#'       the model sets them. `list()` for a model without default priors.}
+#'   }
+#'   The elements `links`, `fixed_parameters`, `other_vars`, `init_ranges`,
+#'   `version`, `domain`, `task`, `citation`, `requirements`, `functions` and
+#'   `trial_level` are optional. `task` decides under which heading
+#'   [bmm_models()] lists the model. [model_spec()] describes most of them.
+#'
+#' @section Stability: This function and what it asks of a model can change
+#'   until bmm declares the model contract stable, as version `"1.0"`.
+#'   `model_spec()` returns the current version as `contract_version`.
+#'
+#' @return The model name, invisibly.
+#' @export
+#' @keywords developer
+#'
+#' @examples
+#' \dontrun{
+#' # in R/zzz.R of the package that defines the model
+#' .onLoad <- function(libname, pkgname) {
+#'   bmm::register_bmm_model("mymodel", .model_mymodel, mymodel, package = pkgname)
+#' }
+#' }
+register_bmm_model <- function(name, constructor, alias, package,
+                               version = utils::packageVersion(package), url = NULL,
+                               overwrite = FALSE) {
+  is_string <- function(x) is.character(x) && length(x) == 1 && !is.na(x) && nzchar(x)
+  stopif(!is_string(name), "`name` must be a single, non-empty string.")
+  # not only the model names: with "imm_full" registered, model_name() gives
+  # that name for bmm's own imm(), and with "circular" registered, messages about
+  # bmm's circular models call them circular()
+  stopif(
+    name %in% unlist(lapply(bmm_builtin_models(), function(model) {
+      # recycle0, so that a model without versions adds no "<model>_"
+      c(class(get_model(model)()),
+        paste0(model, "_", stats::na.omit(model_versions(model)), recycle0 = TRUE))
+    })),
+    "'{name}' is a name or class of the models bmm defines itself; choose another name."
+  )
+  stopif(
+    !is_string(package) || !grepl("^[a-zA-Z][a-zA-Z0-9.]*[a-zA-Z0-9]$", package),
+    "`package` must be the name of the package that defines '{name}', a single string."
+  )
+  # a fit stores the model's package in fit$version, next to what brms and bmm
+  # store there under these names
+  stopif(
+    package %in% c("bmm", "brms", brms_backends, "stanHeaders", "cmdstan", "restructure"),
+    "`package` must be the name of the package that defines '{name}', not '{package}': \\
+    a fit stores another version under that name."
+  )
+  stopif(!is.null(url) && !is_string(url), "`url` must be a single, non-empty string.")
+  stopif(!is.function(alias), "`alias` must be the user-facing constructor function.")
+  version <- as.package_version(version)
+  spec <- tryCatch(
+    constructor(),
+    error = function(e) {
+      stop2("`constructor()` must run without arguments; it failed with: {conditionMessage(e)}")
+    }
+  )
+  last_class <- utils::tail(class(spec), 1)
+  stopif(
+    !is_bmmodel(spec) || !last_class %in% c(name, paste0(name, "_", spec$version)),
+    "`constructor()` must return a `bmmodel` whose class vector ends in '{name}' \\
+    (or '{name}_<version>'); it ends in '{last_class}'."
+  )
+  stopif(
+    !is_string(spec$name),
+    "The model returned by `constructor()` needs a `name`, a single string that \\
+    bmm_models() prints next to '{name}()'."
+  )
+  registered_by <- registry_entry(name)$package
+  stopif(
+    isTRUE(registered_by != package) && !isTRUE(overwrite),
+    "The model name '{name}' is already registered by package '{registered_by}'. \\
+    Use `overwrite = TRUE` to replace it."
+  )
+  assign(name, nlist(constructor, alias, package, version, url), envir = .bmm_registry)
+  invisible(name)
 }
 
 #' @title Generate a markdown list of the measurement models available in `bmm`
@@ -1046,12 +1229,12 @@ model_docs.bmmodel <- function(model, components = "all") {
 #'   returned function, e.g. `get_model("mixture2p")()`
 #' @noRd
 get_model <- function(model) {
-  get(paste0(".model_", model), mode = "function")
+  registry_entry(model)$constructor %||% get(paste0(".model_", model), mode = "function")
 }
 
 # same as get_model2, but with the new model structure for the user facing alias
 get_model2 <- function(model) {
-  get(model, mode = "function")
+  registry_entry(model)$alias %||% get(model, mode = "function")
 }
 
 #' Create a file with a template for adding a new model (for developers)
@@ -1617,11 +1800,11 @@ stancode.bmmformula <- function(object, data, model, prior = NULL, ...) {
   withr::local_options(bmm.sort_data = FALSE)
   dots <- list(...)
   local_brms_threads(dots)
-  add_bmm_version_to_stancode(call_brms_extractor(
-    brms::stancode,
-    configure_fit(object, data, model, prior, until = "prior", frame_args = brms_frame_args(dots)),
-    dots
-  ))
+  cfg <- configure_fit(object, data, model, prior, until = "prior", frame_args = brms_frame_args(dots))
+  add_bmm_version_to_stancode(
+    call_brms_extractor(brms::stancode, cfg, dots),
+    model_name(cfg$model)
+  )
 }
 
 # Everything brm() needs to fit a specification: the checked model, the brms
@@ -1688,11 +1871,17 @@ call_brms_extractor <- function(fun, cfg, dots) {
 }
 
 # update() runs postprocess_brm() again on code that may already carry a bmm
-# version, so any existing ones are replaced by the version doing the update
-add_bmm_version_to_stancode <- function(stancode) {
+# version, so any existing ones are replaced by the version doing the update.
+# A model from another package adds that package and its registered version
+add_bmm_version_to_stancode <- function(stancode, model_name = NA_character_) {
+  stamp <- paste0("\\1 and bmm ", utils::packageVersion("bmm"))
+  entry <- registry_entry(model_name)
+  if (!is.null(entry)) {
+    stamp <- paste0(stamp, " and ", entry$package, " ", entry$version)
+  }
   new_stancode <- sub(
-    "^([^\\r\\n]*?brms[^\\r\\n]*?)(?: and bmm [^ \\r\\n]+)*(?=\\r?\\n)",
-    paste0("\\1 and bmm ", utils::packageVersion("bmm")),
+    "^([^\\r\\n]*?brms[^\\r\\n]*?)(?: and bmm [^ \\r\\n]+(?: and [[:alnum:].]+ [^ \\r\\n]+)?)*(?=\\r?\\n)",
+    stamp,
     stancode,
     perl = TRUE
   )
