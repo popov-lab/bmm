@@ -1387,14 +1387,16 @@ test_that("rtcc() draws each observation from its own memory strength", {
   d <- c(0.5, 4, 2)
   n <- 3000
   g <- group_of(n, 3)
-  x <- rtcc(n, d = d, similarity = f)
-  expect_length(x, n)
   options <- 2 * pi * (-179:180) / 360
-  for (k in 1:3) {
-    # E[cos(x)] under the group's probability mass, summed over the options
-    ref <- sum(cos(options) * dtcc(options, d[k], f))
-    obs <- cos(x[g == k])
-    expect_mean_near(obs, ref, sd(obs) / sqrt(length(obs)))
+  for (noise in c("gaussian", "gumbel")) {
+    x <- rtcc(n, d = d, similarity = f, noise = noise)
+    expect_length(x, n)
+    for (k in 1:3) {
+      # E[cos(x)] under the group's probability mass, summed over the options
+      ref <- sum(cos(options) * dtcc(options, d[k], f, noise = noise))
+      obs <- cos(x[g == k])
+      expect_mean_near(obs, ref, sd(obs) / sqrt(length(obs)))
+    }
   }
   # n not a multiple of the length of d: draw i takes element i, and a
   # missing d gives a missing draw

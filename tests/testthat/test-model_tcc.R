@@ -675,10 +675,12 @@ test_that("the Gumbel likelihood reads no table and passes the similarity to its
 # was added, and taken again when the chunk comments were cut: the hash covers
 # comments, and the code without them was the same before and after. Taken
 # without the brms version line and hashed through a binary connection (a
-# text-mode file gets CRLF on Windows), under brms 2.23.0; other brms versions
-# generate other code
+# text-mode file gets CRLF on Windows), under brms 2.23.0; brms 2.24.1
+# generates the same code. Another version may not, so the test runs under
+# these two only
 test_that("adding Gumbel noise leaves the Gaussian Stan programs bit-identical", {
-  skip_if_not(packageVersion("brms") == "2.23.0", "hashes taken under brms 2.23.0")
+  skip_if_not(as.character(packageVersion("brms")) %in% c("2.23.0", "2.24.1"),
+              "hashes checked under brms 2.23.0 and 2.24.1 only")
   md5_code <- function(model, formula, ...) {
     lines <- strsplit(brms::stancode(tcc_mock_fit(model, formula, ...)), "\n")[[1]]
     path <- withr::local_tempfile(fileext = ".stan")
@@ -701,6 +703,7 @@ test_that("a Gumbel fit is not checked against a table, whatever its draws", {
 })
 
 test_that("log_lik_tcc_gumbel() is dtcc() at each draw, and each cell reads its own draws", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   d <- c(0.4, 2.2, 9, 41)
   f <- tcc_test_similarity(360)
   fit <- suppressMessages(bmm(bmf(d ~ 1), data.frame(err = 2 * pi * c(0, 7, -180, 33) / 360),
@@ -768,6 +771,7 @@ test_that("posterior_predict_tcc_gumbel() and pp_simulate() draw from the Gumbel
 test_that("the Stan Gumbel likelihood matches dtcc() for runs and single rows", {
   skip_on_cran()
   skip_unless_stan_tests()
+  # takes several seconds because it compiles a Stan program (ADR 0004, R6)
   rows <- data.frame(
     d = c(rep(1.234, 3), rep(0.011, 2), 2, 2.345, rep(45, 2), 4.4),
     y = c(0L, 7L, -180L, 3L, -3L, 0L, 45L, 1L, -2L, 90L)

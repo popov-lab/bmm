@@ -140,8 +140,9 @@
 #'   with `similarity = tcc_similarity("vonmises", kappa)` and `noise =
 #'   "gumbel"`, [dtcc()] is the [sdm()] density at each option's centre times
 #'   the option width `2 * pi / n_options`, with the same `kappa` and `c = d *
-#'   sqrt(2 * pi / kappa) / (1 - exp(-2 * kappa))` in the default
-#'   parametrization of [sdm()]. The sum over options stands in for the
+#'   sqrt(2 * pi / kappa) / (1 - exp(-2 * kappa))` in the default cell of
+#'   [sdm()], `activation = "vonmises"` with `scaling = "density"`. The sum
+#'   over options stands in for the
 #'   integral of the [sdm()], so the two agree to about 1e-8 in log
 #'   probability (1.4e-8 at `kappa = 200`) while the gradient's SD, `1 / sqrt(kappa)` radians, spans about 4 options
 #'   or more (`kappa` up to 200 on 360 options), and differ by 0.013 at `kappa
@@ -197,6 +198,10 @@
 #'   not a supported route for `tcc()`: it lets `d` fall below the lower end of
 #'   the table described next, and what the likelihood reads there is no longer
 #'   the model.
+#'
+#'   With Gumbel noise there is no table, so under that link the likelihood is
+#'   defined for every real `d`; a negative `d` makes the options least similar
+#'   to the target the most likely responses.
 #'
 #'   The likelihood reads the response probabilities from a table on a grid
 #'   of `d` values up to `d_max` in steps of 0.02, built once per chain
@@ -284,9 +289,7 @@
 #'   Not used with `noise = "gumbel"`, which needs no table.
 #' @param ... used internally for testing, ignore it
 #' @return An object of class `bmmodel`
-#' @references Oberauer, K. (2023). Measurement models for visual working
-#'   memory - A factorial model comparison. *Psychological Review, 130*(3),
-#'   841-852. https://doi.org/10.1037/rev0000328
+#' @references `r paste(.model_tcc(noise = "gumbel")$citation, collapse = "\n\n")`
 #' @keywords bmmodel
 #' @export
 #' @examplesIf isTRUE(Sys.getenv("BMM_EXAMPLES"))

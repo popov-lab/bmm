@@ -13,7 +13,8 @@ model_cases_tcc <- function() {
       tcc_bins = list(
         model = bins, formula = bmf(d ~ 1),
         data = data.frame(bin = c(0, 3, -7, 90, 181, 12), id = 1:6)
-      )
+      ),
+      tcc_gumbel = list(model = gumbel, formula = bmf(d ~ 1 + set_size), data = data[order(data$set_size), ])
     ),
     sd_default = list(
       tcc = list(model = model, formula = re_formula, data = data, sd = c(d = "exponential(1)")),
