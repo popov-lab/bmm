@@ -8,7 +8,8 @@ The density (\verb{d*()}) and random generation (\verb{r*()}) functions
 of the sdm, ddm and ezdm models, of the circular mixture models
 (\code{mixture2p}, \code{mixture3p} and \code{imm}), of the signal detection models
 (\code{sdt_yn}, \code{sdt_mafc}, \code{sdt_rating}, \code{sdt_dpsdt}, \code{sdt_metad},
-\code{sdt_ranking} and \code{sdt_cdp}) and of the psychometric function take their
+\code{sdt_ranking} and \code{sdt_cdp}), of the psychometric function and of the
+cumulative model for Likert items (\code{likert_cumulative}) take their
 per-observation arguments as vectors, or as matrices with one row per
 observation, and recycle them as \code{\link[stats:dnorm]{stats::dnorm()}} and \code{\link[stats:rnorm]{stats::rnorm()}}
 do. This page states the rules; the help page of each of these

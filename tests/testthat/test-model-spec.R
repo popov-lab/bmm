@@ -109,6 +109,8 @@ test_that("model_spec() states each model's density and generator", {
                    c(density = "dmixture3p", generator = "rmixture3p"))
   expect_identical(functions(psychometric_function("r", "x", n_trials = "n")),
                    c(density = "dpsychometric_function", generator = "rpsychometric_function"))
+  expect_identical(functions(likert_cumulative("y", "item")),
+                   c(density = "dlikert_cumulative", generator = "rlikert_cumulative"))
 })
 
 test_that("model_spec() follows the capacity versions and variable precision", {
@@ -374,6 +376,7 @@ test_that("model_spec() says whether a data row is one trial", {
   expect_false(trial_level(sdt_yn("r", "s", "n")))
   expect_true(trial_level(psychometric_function("r", "x")))
   expect_false(trial_level(psychometric_function("r", "x", n_trials = "n")))
+  expect_true(trial_level(likert_cumulative("y", "item")))
   expect_true(trial_level(mpt(mpt_2htm_trees(), tree_id = "item_type", response = "resp")))
   expect_false(trial_level(mpt(mpt_2htm_trees(), tree_id = "item_type")))
 })

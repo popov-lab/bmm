@@ -60,6 +60,16 @@ reference_cases <- function() {
       formula = bmf(c ~ 0 + set_size, a ~ 1, s ~ 1, kappa ~ 1),
       data = ol17, seed = 104
     ),
+    likert_cumulative = withr::with_seed(121, {
+      item <- two_conds(rep(c("A", "B"), each = 150))
+      y <- rlikert_cumulative(300, activation = ifelse(item == "A", -0.3, 0.5),
+                              thresholds = c(-1, 0, 1))
+      list(
+        model = likert_cumulative(response = "y", item = "item", n_categories = 4),
+        formula = bmf(activation ~ 0 + item, delta1 ~ 1, delta2 ~ 1),
+        data = data.frame(item, y), seed = 121
+      )
+    }),
     m3 = list(
       model = m3(resp_cats = c("corr", "other", "npl"),
                  num_options = c("n_corr", "n_other", "n_npl"), version = "ss"),

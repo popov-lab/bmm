@@ -1164,6 +1164,7 @@ test_that("the samplers read n as rnorm() does", {
     rsdt_cdp_rkg = function(n) rsdt_cdp(n, 10, 1, dfam = 1, drec = 1, thresholds = thr, rcrit = 0.5,
                                         kcrit = 0, n_new = 1),
     rpsychometric_function = function(n) rpsychometric_function(n, 0, midpoint = 0, width = 1),
+    rlikert_cumulative = function(n) rlikert_cumulative(n, 0, thresholds = c(-0.5, 0.5)),
     rsdm = function(n) rsdm(n, mu = 0, c = 3, kappa = 3)
   )
   seeded <- function(f, n) withr::with_seed(7, f(n))
@@ -3093,7 +3094,8 @@ log_default_calls <- function() {
     dpsychometric_function = quote(dpsychometric_function(
       7, 0.5,
       midpoint = 0.3, width = 0.8, guess = 0.1, lapse = 0.05, n_trials = 10
-    ))
+    )),
+    dlikert_cumulative = quote(dlikert_cumulative(2, activation = 0.5, thresholds = c(-1, 0, 1)))
   )
 }
 

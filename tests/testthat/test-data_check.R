@@ -742,3 +742,14 @@ test_that("a numeric grouping variable with many values stays per level", {
     fixed = TRUE
   )
 })
+
+test_that("bmm_data_check() reports on the data of every model, and the hard checks pass", {
+  skip_on_cran()
+  cases <- model_test_cases("stored_frame")
+  # a stop is kept as text, so that the failure names the model
+  outcome <- vapply(cases, function(case) tryCatch(
+    bmm_data_check(case$formula, case$data, case$model)$pipeline$error %||% "passed",
+    error = function(e) paste("stopped:", conditionMessage(e))
+  ), character(1))
+  expect_identical(paste(names(cases), outcome), paste(names(cases), "passed"))
+})

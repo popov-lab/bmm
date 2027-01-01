@@ -5,7 +5,7 @@
 # interleaves parameter groups and compares each group with a reference
 # outside the function's own code (a closed form, quadrature, or the single-
 # trial density of the matching d*()). Every per-observation argument of the
-# sdm, ddm, ezdm, SDT and psychometric d*() and r*() functions is varied in at least one
+# sdm, ddm, ezdm, SDT, psychometric and Likert d*() and r*() functions is varied in at least one
 # test with a vector (matrix) whose recycled form reads differently reversed:
 # a mutant that reverses any one of them after recycling (the rezdm() ones
 # once per version) fails a test in this file or in test-distributions.R.
@@ -530,9 +530,12 @@ test_that("each per-observation argument alone sets the length of a d*() result"
                                                       lapse = 0.05, n_trials = 10),
                          list(x = c(3, 5, 7), intensity = c(0.8, 1, 1.3), midpoint = c(0.9, 1, 1.2),
                               width = c(0.5, 1, 2), guess = c(0, 0.1, 0.3), lapse = c(0, 0.05, 0.1),
-                              n_trials = c(10, 12, 9)))
+                              n_trials = c(10, 12, 9))),
+    dlikert = case(dlikert_cumulative, list(x = 2, activation = 0.3, thresholds = thr),
+                   list(x = c(1, 3, 4), activation = c(-0.5, 0.3, 1),
+                        thresholds = rbind(thr, thr + 0.1, thr - 0.1)))
   )
-  # two expectations over all 76 cases rather than expect_elementwise() for
+  # two expectations over all 79 cases rather than expect_elementwise() for
   # each, whose per-expectation overhead tripled the time of this test
   vec <- each <- list()
   expect_no_warning(for (nm in names(cases)) {
@@ -543,8 +546,8 @@ test_that("each per-observation argument alone sets the length of a d*() result"
       each[[paste(nm, a)]] <- vapply(1:3, function(i) do.call(cs$f, c(lapply(args, pick, i = i), cs$fixed)), 0)
     }
   })
-  expect_identical(lengths(vec), setNames(rep(3L, 76), names(vec)))
-  expect_equal(unlist(vec) / unlist(each), rep(1, 3 * 76), ignore_attr = TRUE)
+  expect_identical(lengths(vec), setNames(rep(3L, 79), names(vec)))
+  expect_equal(unlist(vec) / unlist(each), rep(1, 3 * 79), ignore_attr = TRUE)
 })
 
 test_that("a matrix in a one-number-per-observation argument gives one value per element", {
@@ -611,7 +614,9 @@ test_that("a matrix in a one-number-per-observation argument gives one value per
                          list(x = c(3, 5, 7, 4), intensity = c(0.8, 1, 1.3, 0.9), midpoint = c(0.9, 1, 1.2, 1.1),
                               width = c(0.5, 1, 2, 1.5), guess = c(0, 0.1, 0.3, 0.2), lapse = c(0, 0.05, 0.1, 0.02),
                               n_trials = c(10, 12, 9, 11)),
-                         list(log = TRUE))
+                         list(log = TRUE)),
+    dlikert = case(dlikert_cumulative, list(x = 2, activation = 0.3, thresholds = thr),
+                   list(x = c(1, 3, 4, 2), activation = c(-0.5, 0.3, 1, 2)))
   )
   vec <- each <- list()
   for (nm in names(cases)) {
@@ -622,9 +627,9 @@ test_that("a matrix in a one-number-per-observation argument gives one value per
       each[[paste(nm, a)]] <- vapply(value, function(v) do.call(cs$f, c(replace(cs$base, a, v), cs$fixed)), 0)
     }
   }
-  expect_identical(lengths(vec), setNames(rep(4L, 65), names(vec)))
+  expect_identical(lengths(vec), setNames(rep(4L, 67), names(vec)))
   expect(all(is.finite(unlist(each)) & unlist(each) != 0), "a reference value is zero or not finite")
-  expect_equal(unlist(vec) / unlist(each), rep(1, 4 * 65), ignore_attr = TRUE)
+  expect_equal(unlist(vec) / unlist(each), rep(1, 4 * 67), ignore_attr = TRUE)
 })
 
 test_that("dsdm() and dsdt_yn() keep the dim, names and class they returned before bmm 1.5.0", {
@@ -1083,6 +1088,43 @@ test_that("rpsychometric_function() pairs intensity, midpoint, width, rates and 
   expect_equal(y, c(0, 0, 50, 0, 0, 50, 50))
 })
 
+# --- cumulative Likert model ----------------------------------------------------
+
+test_that("dlikert_cumulative() recycles the responses, the activations and the rows of thresholds", {
+  # three lengths, two of them no multiples of each other
+  expect_elementwise(dlikert_cumulative, list(
+    x = c(1, 2, 3, 4), activation = c(-1, 0.3, 2), thresholds = rbind(c(-1, 0, 1), c(-2, 0.5, 3))
+  ))
+  # the rows of thresholds alone set the length
+  expect_elementwise(dlikert_cumulative, list(
+    x = 2, activation = 0.3, thresholds = rbind(c(-1, 0, 1), c(-2, 0.5, 3))
+  ))
+})
+
+test_that("dlikert_cumulative() returns an empty result for no observations", {
+  thr <- c(-1, 0, 1)
+  expect_identical(dlikert_cumulative(numeric(0), c(0, 1), thr), numeric(0))
+  expect_identical(dlikert_cumulative(1, NULL, thr), numeric(0))
+  expect_identical(dlikert_cumulative(1, 0, matrix(0, 0, 3)), numeric(0))
+})
+
+test_that("rlikert_cumulative() pairs activation and thresholds per draw", {
+  withr::local_seed(4450)
+  activation <- c(-0.5, 0.2, 1)
+  thresholds <- rbind(c(-1, 0, 1), c(-0.5, 0.5, 2))
+  n <- 12000
+  g <- group_of(n, 6)
+  y <- rlikert_cumulative(n, activation, thresholds)
+  for (k in 1:6) {
+    probs <- diff(pnorm(c(-Inf, pick(thresholds, k), Inf) - pick(activation, k)))
+    expect_category_props(outer(y[g == k], 1:4, `==`), 1, probs)
+  }
+  # n no multiple of the threshold rows: thresholds far from the mean put every
+  # response in one category
+  y <- rlikert_cumulative(7, 0, rbind(c(-9, -8, -7), c(7, 8, 9), c(-9, 8, 9)))
+  expect_identical(y, rep_len(c(4L, 1L, 2L), 7))
+})
+
 # --- circular mixtures ----------------------------------------------------------
 
 wrap_angle <- function(a) (a + pi) %% (2 * pi) - pi
@@ -1402,6 +1444,7 @@ test_that("the d*() functions return an empty result for no observations", {
   expect_identical(dsdt_cdp(matrix(0, 0, 9), 1, dfam = 0.8, drec = 1, thresholds = c(-1.1, -0.5, 0, 0.6, 1.3),
                             rcrit = 0.5, n_new = 3), numeric(0))
   expect_identical(dpsychometric_function(numeric(0), 1, midpoint = 1:2, width = 1), numeric(0))
+  expect_identical(dlikert_cumulative(numeric(0), activation = 1:2, thresholds = thr), numeric(0))
 })
 
 test_that("a NULL per-observation argument is empty, as a misspelt data column", {
@@ -1440,14 +1483,15 @@ test_that("a NULL per-observation argument is empty, as a misspelt data column",
                     c("stimulus", "dfam", "drec", "rcrit", "sigmar", "rho")),
     dpsychometric = case(dpsychometric_function, list(x = 5, intensity = 1, midpoint = 1, width = 1, guess = 0.1,
                                                       lapse = 0.05, n_trials = 10),
-                         c("x", "intensity", "midpoint", "width", "guess", "lapse", "n_trials"))
+                         c("x", "intensity", "midpoint", "width", "guess", "lapse", "n_trials")),
+    dlikert = case(dlikert_cumulative, list(x = 2, activation = 0.3, thresholds = thr), c("x", "activation"))
   )
   out <- list()
   for (nm in names(cases)) {
     cs <- cases[[nm]]
     for (a in cs$args) out[[paste(nm, a)]] <- do.call(cs$f, replace(cs$base, a, list(NULL)))
   }
-  expect_identical(out, setNames(rep(list(numeric(0)), 62), names(out)))
+  expect_identical(out, setNames(rep(list(numeric(0)), 64), names(out)))
 })
 
 test_that("NULL in an optional argument means it is not given", {
