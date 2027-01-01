@@ -2,6 +2,9 @@
 # parameter on its native scale, from native_parameters(); modelbased's
 # estimate_means() and estimate_contrasts() reach the fit through the second,
 # estimate_relation() and the other estimate_*() functions through the first.
+# insight stops on a fit with group-level terms without reformulas, and
+# marginaleffects on any brms fit without collapse. Each only suggests the
+# package it needs, so a test that reaches one of them is gated on it.
 
 # get_predicted() centres the draws on their mean, as insight does for brms
 # fits; marginaleffects takes the median
@@ -73,6 +76,7 @@ test_that("the mixture weights are predicted after the joint softmax", {
 test_that("estimate_means() and estimate_contrasts() summarise the native draws", {
   skip_if_not_installed("modelbased")
   skip_if_not_installed("marginaleffects")
+  skip_if_not_installed("collapse")
   fit <- load_fixture_fit("bmmfit_mixture3p.rds")
   grid <- data.frame(set_size = factor(c(1, 2, 4)))
   for (par in c("thetat", "thetant", "kappa")) {
@@ -92,6 +96,7 @@ test_that("estimate_means() and estimate_contrasts() summarise the native draws"
 
 test_that("a grid without the grouping factors predicts the population level", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fit <- load_fixture_fit("bmmfit_mpt_ppcheck.rds")
   population <- data.frame(nTrials = 40)
   expect_equal(as.numeric(insight::get_predicted(fit, data = population, predict = "D")),
@@ -107,6 +112,7 @@ test_that("a grid without the grouping factors predicts the population level", {
 test_that("random effects are included only for levels the fit knows", {
   skip_if_not_installed("insight")
   skip_if_not_installed("modelbased")
+  skip_if_not_installed("reformulas")
   fit <- load_fixture_fit("bmmfit_mpt_ppcheck.rds")
   # modelbased's grid holds the grouping factor at NA
   unknown <- data.frame(nTrials = 40, id = NA)
@@ -125,6 +131,8 @@ test_that("random effects are included only for levels the fit knows", {
 
 test_that("marginaleffects' re_formula, ndraws and new levels reach the predictions", {
   skip_if_not_installed("marginaleffects")
+  skip_if_not_installed("reformulas")
+  skip_if_not_installed("collapse")
   fit <- load_fixture_fit("bmmfit_mpt_ppcheck.rds")
   participant <- data.frame(nTrials = 40, id = factor(1))
   population <- suppressWarnings(
@@ -142,6 +150,7 @@ test_that("marginaleffects' re_formula, ndraws and new levels reach the predicti
 
 test_that("comparisons() contrasts the native draws", {
   skip_if_not_installed("marginaleffects")
+  skip_if_not_installed("collapse")
   fit <- load_fixture_fit("bmmfit_example1.rds")
   comparison <- suppressWarnings(marginaleffects::avg_comparisons(
     fit, variables = list(set_size = c("1", "4")), dpar = "c",
@@ -224,6 +233,7 @@ test_that("get_predicted() and get_predict() refuse the alternative parameter th
 
 test_that("a grouping factor at NA predicts the population level even with new levels allowed", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fit <- load_fixture_fit("bmmfit_mpt_ppcheck.rds")
   population <- mean(stats::plogis(as.data.frame(fit, variable = "b_D_Intercept")$b_D_Intercept))
   pred <- insight::get_predicted(fit, data = data.frame(nTrials = 40, id = NA), predict = "D",
@@ -233,6 +243,7 @@ test_that("a grouping factor at NA predicts the population level even with new l
 
 test_that("get_predicted() warns when it drops the random effects asked for", {
   skip_if_not_installed("insight")
+  skip_if_not_installed("reformulas")
   fit <- load_fixture_fit("bmmfit_mpt_ppcheck.rds")
   expect_warning(insight::get_predicted(fit, data = data.frame(nTrials = 40), predict = "D",
                                         include_random = TRUE), "no column 'id'")

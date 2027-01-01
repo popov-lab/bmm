@@ -105,11 +105,11 @@
       ),
       version = version,
       requirements = glue(
-        "- Reaction times should be passed in seconds", "\n",
+        "- Response times should be passed in seconds", "\n",
         "- For version 'simple': response variable should be integer-coded ",
         "(1 = correct, 2:K = errors)", "\n",
         "- For version 'custom': response variable should contain character ",
-        "labels matching formula parameter names"
+        "labels matching the response categories named in the formula"
       ),
       parameters = vt[["parameters"]],
       links = vt[["links"]],
@@ -140,28 +140,31 @@ settable_links.lba_custom <- function(model) {
 #' @param rt The name of the variable in the dataset containing the response
 #'   times. Response times should be coded in seconds (not milliseconds).
 #' @param response The name of the variable in the dataset containing the
-#'   response/choice. For the `"simple"` version, responses should be
-#'   integer-coded: 1 = correct response, 2 through K = error responses.
+#'   response. For the `"simple"` version, responses should be
+#'   integer-coded: 1 = correct response, 2 through K = error responses, where
+#'   K is the total number of response categories (`n_choices`).
 #'   Factor and character-digit responses are accepted and converted
 #'   automatically. For the `"custom"` version, responses should be character
-#'   or factor labels matching the accumulator names in the formula.
-#' @param n_choices An integer specifying the total number of response
-#'   alternatives (K >= 2). Required for `version = "simple"`. Not used for
-#'   `version = "custom"` (inferred from the formula).
+#'   or factor labels matching the response categories named in the formula.
+#' @param n_choices An integer specifying K, the total number of response
+#'   categories: the correct one and K - 1 errors (K >= 2). Required for
+#'   `version = "simple"`. Not used for `version = "custom"` (inferred from
+#'   the formula).
 #' @param version A character string specifying which version of the LBA model
 #'   to use. Options are:
 #'   \itemize{
-#'     \item `"simple"` (default): Two drift parameters, one for the correct
-#'       accumulator (response = 1) and one for all error accumulators. Every
-#'       one of the `n_choices - 1` error accumulators runs with the same
-#'       `drifte`, and which error was given is not used by the likelihood (only
-#'       correct vs. error). The
-#'       scale parameter `s` is shared and fixed to 1 by default (`s = 0` on
-#'       the log scale). This covers the common case where interest is in the
-#'       speed of correct vs. error processing.
-#'     \item `"custom"`: Per-category drift parameters. Response categories
-#'       are defined by the formula LHS names (e.g., `left ~ 1, right ~ 1`),
-#'       at least two of them.
+#'     \item `"simple"` (default): Two drift parameters, `driftc` for the
+#'       correct accumulator (response = 1) and `drifte` for all error
+#'       accumulators. Every one of the `n_choices - 1` error accumulators runs
+#'       with the same `drifte`, and which error was given is not used by the
+#'       likelihood (only correct vs. error). The scale parameter `s` is shared
+#'       and fixed to 1 by default (`s = 0` on the log scale). This covers the
+#'       common case where interest is in the speed of correct vs. error
+#'       processing. To estimate a drift parameter for each error category, use
+#'       the `"custom"` version.
+#'     \item `"custom"`: One drift parameter per response category, which has
+#'       the name of the category. The categories are defined by the formula
+#'       LHS names (e.g., `left ~ 1, right ~ 1`), at least two of them.
 #'       The response column must contain character labels matching these names.
 #'       Supports per-category `accumulators`.
 #'   }
@@ -191,6 +194,35 @@ settable_links.lba_custom <- function(model) {
 #'   0.30-0.60 for `driftc`, 0.20-0.50 for `drifte`, and 0.10-0.25 on the log
 #'   scale for `gap`, `sp`, `ndt`): `exponential(1)` puts 36% of its mass
 #'   below 0.45, `exponential(2)` puts 29% below 0.17.
+#'
+#'   For `version = "custom"`, the model does not know which response category
+#'   is correct, so the drift parameter of every category gets the default
+#'   priors of `driftc`, with `normal(3, 1)` on the intercept. That can be too
+#'   high for a category that holds errors or is rarely chosen. The defaults of
+#'   `drifte` differ only in the intercept prior, `normal(1, 1)`: pass it for
+#'   such a category, here for one named `lure` with the formula `lure ~ 1`:
+#'
+#'   ```r
+#'   bmm(formula, data, model,
+#'       prior = brms::set_prior("normal(1, 1)", class = "Intercept", dpar = "lure"))
+#'   ```
+#' @section Threshold `b`: The model estimates the threshold as its distance
+#'   `gap` from the largest starting point `sp`, so that it lies above every
+#'   starting point: `b = gap + sp`. In the rtdists package, `b` has the same
+#'   name and `sp` is called `A`. With the default links, `summary(fit)` shows
+#'   `gap` and `sp` on the log scale, where their sum is not the threshold. To
+#'   report `b`, add the two on their native scale for each posterior draw:
+#'
+#'   ```r
+#'   np <- native_parameters(fit, pars = c("gap", "sp"), re_formula = NA)
+#'   b <- np$value[np$parameter == "gap"] + np$value[np$parameter == "sp"]
+#'   quantile(b, c(0.025, 0.5, 0.975))
+#'   ```
+#'
+#'   `re_formula = NA` leaves out the group-level effects. If the formula has
+#'   predictors, `np` has one column per predictor and one row per draw for
+#'   every observed combination of their values: summarise `b` within each
+#'   combination.
 #' @section Negative mean drift rates: The drift parameters (`driftc` and
 #'   `drifte`, or one per category for `version = "custom"`) are the mean of
 #'   the normal distribution before it is truncated at zero, the `posdrift`
@@ -256,7 +288,7 @@ settable_links.lba_custom <- function(model) {
 #' @seealso [dlba()], [plba()], [qlba()] and [rlba()] for the density,
 #'   distribution, quantile and random generation functions.
 #' @examplesIf isTRUE(Sys.getenv("BMM_EXAMPLES"))
-#' # simple version with 2 alternatives
+#' # simple version with 2 response categories
 #' dat <- rlba(n = 500, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2)
 #' model <- lba(rt = "rt", response = "response", n_choices = 2)
 #' formula <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)
@@ -266,16 +298,7 @@ lba <- function(rt, response, n_choices = NULL,
                 distribution = "normal",
                 accumulators = NULL, links = NULL, ...) {
   call <- match.call()
-  .check_constructor_dots(list(...), deprecated = c("n_alternatives", "num_alternatives"))
-  dots <- list(...)
-  if ("n_alternatives" %in% names(dots)) {
-    n_choices <- dots$n_alternatives
-    warning2("The argument 'n_alternatives' is deprecated. Please use 'n_choices' instead.")
-  }
-  if ("num_alternatives" %in% names(dots)) {
-    accumulators <- dots$num_alternatives
-    warning2("The argument 'num_alternatives' is deprecated. Please use 'accumulators' instead.")
-  }
+  .check_constructor_dots(list(...))
   stop_missing_args()
   version <- match.arg(version)
   distribution <- match.arg(distribution)

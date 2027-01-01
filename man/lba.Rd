@@ -20,30 +20,33 @@ lba(
 times. Response times should be coded in seconds (not milliseconds).}
 
 \item{response}{The name of the variable in the dataset containing the
-response/choice. For the \code{"simple"} version, responses should be
-integer-coded: 1 = correct response, 2 through K = error responses.
+response. For the \code{"simple"} version, responses should be
+integer-coded: 1 = correct response, 2 through K = error responses, where
+K is the total number of response categories (\code{n_choices}).
 Factor and character-digit responses are accepted and converted
 automatically. For the \code{"custom"} version, responses should be character
-or factor labels matching the accumulator names in the formula.}
+or factor labels matching the response categories named in the formula.}
 
-\item{n_choices}{An integer specifying the total number of response
-alternatives (K >= 2). Required for \code{version = "simple"}. Not used for
-\code{version = "custom"} (inferred from the formula).}
+\item{n_choices}{An integer specifying K, the total number of response
+categories: the correct one and K - 1 errors (K >= 2). Required for
+\code{version = "simple"}. Not used for \code{version = "custom"} (inferred from
+the formula).}
 
 \item{version}{A character string specifying which version of the LBA model
 to use. Options are:
 \itemize{
-\item \code{"simple"} (default): Two drift parameters, one for the correct
-accumulator (response = 1) and one for all error accumulators. Every
-one of the \code{n_choices - 1} error accumulators runs with the same
-\code{drifte}, and which error was given is not used by the likelihood (only
-correct vs. error). The
-scale parameter \code{s} is shared and fixed to 1 by default (\code{s = 0} on
-the log scale). This covers the common case where interest is in the
-speed of correct vs. error processing.
-\item \code{"custom"}: Per-category drift parameters. Response categories
-are defined by the formula LHS names (e.g., \verb{left ~ 1, right ~ 1}),
-at least two of them.
+\item \code{"simple"} (default): Two drift parameters, \code{driftc} for the
+correct accumulator (response = 1) and \code{drifte} for all error
+accumulators. Every one of the \code{n_choices - 1} error accumulators runs
+with the same \code{drifte}, and which error was given is not used by the
+likelihood (only correct vs. error). The scale parameter \code{s} is shared
+and fixed to 1 by default (\code{s = 0} on the log scale). This covers the
+common case where interest is in the speed of correct vs. error
+processing. To estimate a drift parameter for each error category, use
+the \code{"custom"} version.
+\item \code{"custom"}: One drift parameter per response category, which has
+the name of the category. The categories are defined by the formula
+LHS names (e.g., \verb{left ~ 1, right ~ 1}), at least two of them.
 The response column must contain character labels matching these names.
 Supports per-category \code{accumulators}.
 }}
@@ -82,12 +85,12 @@ Linear Ballistic Accumulator
 \item \strong{Version:} simple
 \item \strong{Requirements:}
 \itemize{
-\item Reaction times should be passed in seconds
+\item Response times should be passed in seconds
 }
 }
 \itemize{
 \item For version 'simple': response variable should be integer-coded (1 = correct, 2:K = errors)
-\item For version 'custom': response variable should contain character labels matching formula parameter names
+\item For version 'custom': response variable should contain character labels matching the response categories named in the formula
 }
 \itemize{
 \item \strong{Parameters:}
@@ -170,6 +173,36 @@ simulation design used for the LBA recovery (between-subject SDs
 0.30-0.60 for \code{driftc}, 0.20-0.50 for \code{drifte}, and 0.10-0.25 on the log
 scale for \code{gap}, \code{sp}, \code{ndt}): \code{exponential(1)} puts 36\% of its mass
 below 0.45, \code{exponential(2)} puts 29\% below 0.17.
+
+For \code{version = "custom"}, the model does not know which response category
+is correct, so the drift parameter of every category gets the default
+priors of \code{driftc}, with \code{normal(3, 1)} on the intercept. That can be too
+high for a category that holds errors or is rarely chosen. The defaults of
+\code{drifte} differ only in the intercept prior, \code{normal(1, 1)}: pass it for
+such a category, here for one named \code{lure} with the formula \code{lure ~ 1}:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{bmm(formula, data, model,
+    prior = brms::set_prior("normal(1, 1)", class = "Intercept", dpar = "lure"))
+}\if{html}{\out{</div>}}
+}
+
+\section{Threshold \code{b}}{
+ The model estimates the threshold as its distance
+\code{gap} from the largest starting point \code{sp}, so that it lies above every
+starting point: \code{b = gap + sp}. In the rtdists package, \code{b} has the same
+name and \code{sp} is called \code{A}. With the default links, \code{summary(fit)} shows
+\code{gap} and \code{sp} on the log scale, where their sum is not the threshold. To
+report \code{b}, add the two on their native scale for each posterior draw:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{np <- native_parameters(fit, pars = c("gap", "sp"), re_formula = NA)
+b <- np$value[np$parameter == "gap"] + np$value[np$parameter == "sp"]
+quantile(b, c(0.025, 0.5, 0.975))
+}\if{html}{\out{</div>}}
+
+\code{re_formula = NA} leaves out the group-level effects. If the formula has
+predictors, \code{np} has one column per predictor and one row per draw for
+every observed combination of their values: summarise \code{b} within each
+combination.
 }
 
 \section{Negative mean drift rates}{
@@ -240,7 +273,7 @@ observations affected. The median or other quantiles of
 
 \examples{
 \dontshow{if (isTRUE(Sys.getenv("BMM_EXAMPLES"))) withAutoprint(\{ # examplesIf}
-# simple version with 2 alternatives
+# simple version with 2 response categories
 dat <- rlba(n = 500, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2)
 model <- lba(rt = "rt", response = "response", n_choices = 2)
 formula <- bmf(driftc ~ 1, drifte ~ 1, gap ~ 1, sp ~ 1, ndt ~ 1)

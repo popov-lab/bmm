@@ -98,21 +98,6 @@ test_that("lba custom accepts accumulators", {
   expect_equal(model$other_vars$accumulators, c(correct = 1, lure = 3))
 })
 
-test_that("lba deprecates n_alternatives and num_alternatives", {
-  expect_warning(
-    model <- lba(rt = "rt", response = "response", n_alternatives = 2),
-    "n_alternatives.*deprecated.*n_choices"
-  )
-  expect_equal(model$other_vars$n_choices, 2L)
-
-  expect_warning(
-    model <- lba(rt = "rt", response = "resp", version = "custom",
-                 num_alternatives = c(correct = 1, lure = 3)),
-    "num_alternatives.*deprecated.*accumulators"
-  )
-  expect_equal(model$other_vars$accumulators, c(correct = 1, lure = 3))
-})
-
 
 # -----------------------------------------------------------------------------
 # Data validation tests — simple version

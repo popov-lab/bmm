@@ -2,9 +2,6 @@
 % Please edit documentation in R/model_imm.R
 \name{imm}
 \alias{imm}
-\alias{IMMfull}
-\alias{IMMbsc}
-\alias{IMMabc}
 \title{Interference Measurement Model}
 \usage{
 imm(
@@ -19,12 +16,6 @@ imm(
   links = NULL,
   ...
 )
-
-IMMfull(resp_error, nt_features, nt_distances, set_size, regex = FALSE, ...)
-
-IMMbsc(resp_error, nt_features, nt_distances, set_size, regex = FALSE, ...)
-
-IMMabc(resp_error, nt_features, set_size, regex = FALSE, ...)
 }
 \arguments{
 \item{resp_error}{The name of the variable in the provided dataset containing
@@ -79,9 +70,8 @@ see \code{\link[=mixture2p]{mixture2p()}} for what has been checked instead.}
 An object of class \code{bmmodel}
 }
 \description{
-Three versions of the Interference Measurement Model - the full, bsc, and abc.
-\code{IMMfull()}, \code{IMMbsc()}, and \code{IMMabc()} are deprecated and will be removed in the future.
-Please use \code{imm(version = 'full')}, \code{imm(version = 'bsc')}, or \code{imm(version = 'abc')} instead.
+Three versions of the Interference Measurement Model - the full, bsc, and abc,
+selected with the argument \code{version}.
 }
 \details{
 \itemize{
@@ -408,4 +398,3 @@ Zhang, W., & Luck, S. J. (2008). Discrete fixed-resolution representations
 in visual working memory. Nature, 453(7192), 233-235.
 }
 \keyword{bmmodel}
-\keyword{deprecated}
