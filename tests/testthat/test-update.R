@@ -461,6 +461,17 @@ test_that("update() stops on the removed argument parallel and names cores", {
   expect_null(run$sampled$cores)
 })
 
+test_that("update() stops on the old argument model_type before it samples", {
+  skip_on_cran()
+  skip_if_not_installed("rstan")
+  run <- local_reused_model_fit()
+  expect_error(
+    update_reused(run$fit, model_type = "sdmSimple"),
+    'The "model_type" argument was deprecated on Feb 3, 2024', fixed = TRUE
+  )
+  expect_null(run$sampled$cores)
+})
+
 test_that("a chained update() without recompiling keeps the previous update's step size", {
   skip_on_cran()
   skip_if_not_installed("rstan")
