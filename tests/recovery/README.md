@@ -67,6 +67,8 @@ bmm's `d*`/`r*` functions or the Stan likelihood; the file header says how.
 | Model | Generator | Grid (subjects x trials) | SBC trials per subject | Card |
 |---|---|---|---|---|
 | `imm` (full) | source drawn per trial, von Mises by rejection | 20, 50 x 100, 300, 600 | 150 | to come |
+| `lba` (simple) | every accumulator draws its start point and its drift rate (truncated normal by rejection), the first at the threshold wins | 20, 50 x 60, 160, 300 | 100 | to come |
+| `lba` (custom) | as `lba` (simple), with accumulator counts that vary over trials | 20, 50 x 60, 160, 300 | 100 | to come |
 | `mixture2p` | source drawn per trial, von Mises by rejection | 20, 50 x 30, 100, 300 | 50 | to come |
 | `mixture3p` | source (target, lure, guess) drawn per trial, von Mises by rejection | 20, 50 x 60, 150, 300 | 100 | to come |
 | `sdm` (von Mises) | inverse CDF of the density on a fine grid | 20, 50 x 30, 100, 300 | 50 | to come |

@@ -3069,6 +3069,7 @@ log_default_calls <- function() {
       mean_rt = 0.5, var_rt = 0.02, n_upper = 80, n_trials = 100,
       drift = 2, bound = 1.5, ndt = 0.3
     )),
+    dlba = quote(dlba(0.8, 1, drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.3)),
     dsdm = quote(dsdm(0.3, mu = 0, c = 3, kappa = 3.5)),
     dmixture2p = quote(dmixture2p(0.3)),
     dmixture3p = quote(dmixture3p(0.3)),
