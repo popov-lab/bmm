@@ -311,6 +311,7 @@ test_that("draws of d beyond the end of the table are reported after the fit", {
 })
 
 test_that("bmm() warns after the fit when draws of d leave either end of the table", {
+  skip_if_not_installed("rstan")
   stub <- methods::new("stanfit", sim = list(samples = list(list(b_d_Intercept = c(1, 2)))))
   warn_after_fit <- function(model, d) {
     local_mocked_bindings(prepare_predictions = function(...) epred_prep(list(d = d)), .package = "brms")
