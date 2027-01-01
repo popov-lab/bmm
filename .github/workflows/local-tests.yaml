@@ -27,12 +27,16 @@ jobs:
       # without them, yet stan_model() reads their headers when it compiles:
       # without BH it stops with "Boost not found", without RcppEigen with
       # "Eigen not found".
+      # RcppEigen is pinned: rstan cannot compile a model with a vectorised
+      # exp() assignment (`x = exp(x)`) against RcppEigen 0.5 on this runner's
+      # AVX build (stan-dev/rstan#1204), and tests/local fits through rstan.
+      # Drop the pin once a StanHeaders release has the fix.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: NA
           extra-packages: |
             BH
-            RcppEigen
+            RcppEigen@0.3.4.0.2
             devtools
             withr
             dplyr

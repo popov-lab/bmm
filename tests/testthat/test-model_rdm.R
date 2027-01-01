@@ -120,21 +120,6 @@ test_that("rdm custom accepts accumulators", {
   expect_equal(model$other_vars$accumulators, c(corr = 1, err = 3))
 })
 
-test_that("rdm deprecates n_alternatives and num_alternatives", {
-  expect_warning(
-    model <- rdm(rt = "rt", response = "response", n_alternatives = 2),
-    "n_alternatives.*deprecated.*n_choices"
-  )
-  expect_equal(model$other_vars$n_choices, 2L)
-
-  expect_warning(
-    model <- rdm(rt = "rt", response = "resp", version = "custom",
-                 num_alternatives = c(corr = 1, err = 3)),
-    "num_alternatives.*deprecated.*accumulators"
-  )
-  expect_equal(model$other_vars$accumulators, c(corr = 1, err = 3))
-})
-
 # -----------------------------------------------------------------------------
 # Data validation tests (check_data — simple version)
 # -----------------------------------------------------------------------------

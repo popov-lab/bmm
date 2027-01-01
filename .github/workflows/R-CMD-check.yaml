@@ -90,6 +90,15 @@ jobs:
             yaml
             roxygen2
             RcppEigen@0.3.4.0.2
+            insight
+            parameters
+            performance
+            bayestestR
+            modelbased
+            report
+            marginaleffects
+            reformulas
+            collapse
 
       # Cache the built CmdStan so it is only compiled when a new version is
       # released (the cache key includes the latest release version)

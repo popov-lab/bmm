@@ -6,7 +6,7 @@
 \alias{rm3}
 \title{Distribution functions for the Memory Measurement Model (M3)}
 \usage{
-dm3(x, pars, m3_model, act_funs = NULL, log = TRUE, ...)
+dm3(x, pars, m3_model, act_funs = NULL, log = FALSE, ...)
 
 rm3(n, size, pars, m3_model, act_funs = NULL, unpack = FALSE, ...)
 }
@@ -30,10 +30,8 @@ will be extracted. The default will attempt to construct the standard
 activation functions for the "ss" and "cs" model version. For a custom m3
 model you need to specify the act_funs argument manually.}
 
-\item{log}{Logical; if \code{TRUE} (default until bmm 1.6.0), values are returned on
-the log scale. From bmm 1.6.0 on the default is \code{FALSE}, as in base R
-and the other density functions of bmm. Pass \code{log} to get the same
-result in every version.}
+\item{log}{Logical; if \code{TRUE}, values are returned on the log scale. The
+default is \code{FALSE}; before bmm 1.6.0 it was \code{TRUE}.}
 
 \item{...}{can be used to pass additional variables that are used in the
 activation functions, but not parameters of the model}

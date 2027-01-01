@@ -290,16 +290,7 @@ rdm <- function(rt, response, n_choices = NULL,
                 version = c("simple", "custom"),
                 accumulators = NULL, links = NULL, ...) {
   call <- match.call()
-  dots <- list(...)
-  .check_constructor_dots(dots, deprecated = c("n_alternatives", "num_alternatives"))
-  if ("n_alternatives" %in% names(dots)) {
-    n_choices <- dots$n_alternatives
-    warning2("The argument 'n_alternatives' is deprecated. Please use 'n_choices' instead.")
-  }
-  if ("num_alternatives" %in% names(dots)) {
-    accumulators <- dots$num_alternatives
-    warning2("The argument 'num_alternatives' is deprecated. Please use 'accumulators' instead.")
-  }
+  .check_constructor_dots(list(...))
   stop_missing_args()
   version <- match.arg(version)
   if (version == "simple") {
