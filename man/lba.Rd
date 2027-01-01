@@ -9,7 +9,7 @@ lba(
   response,
   n_choices = NULL,
   version = c("simple", "custom"),
-  distribution = "normal",
+  distribution = c("normal", "gamma", "lognormal"),
   accumulators = NULL,
   links = NULL,
   ...
@@ -52,10 +52,21 @@ Supports per-category \code{accumulators}.
 }}
 
 \item{distribution}{A character string specifying the trial-to-trial drift
-rate distribution. Currently \code{"normal"}: drift rates drawn from a normal
-distribution truncated at zero, with \code{driftc}/\code{drifte} its mean and \code{s}
-its SD before the truncation (identity link; \code{s} fixed to 1). See the
-section on negative mean drift rates.}
+rate distribution. All distributions use \code{driftc}/\code{drifte} as drift
+parameters (for the simple version), but their interpretation and link
+function differ:
+\itemize{
+\item \code{"normal"} (default): Drift rates drawn from a normal distribution
+truncated at zero. \code{driftc}/\code{drifte} = its mean before the truncation
+(identity link), \code{s} = its SD (fixed=1). See the section on negative
+mean drift rates.
+\item \code{"gamma"}: Drift rates drawn from a gamma distribution.
+\code{driftc}/\code{drifte} = shape parameter (log link), \code{s} = rate (fixed=1).
+\item \code{"lognormal"}: Drift rates drawn from a lognormal distribution.
+\code{driftc}/\code{drifte} = meanlog parameter, which may take any real value
+(identity link), \code{s} = sdlog (fixed=1). The formula has to fix \code{gap},
+\code{sp} or a drift parameter as well; see the section on identifiability.
+}}
 
 \item{accumulators}{For \code{version = "custom"} only. A named vector
 specifying the number of racing accumulators per response category.
@@ -165,10 +176,12 @@ on the log scale (median 0.22 s), the same as \code{ddm()}'s. An earlier
 \code{ndt} down and drift rates/thresholds up on a 400-trial recovery.
 
 Random-effects SDs get \code{exponential(1)} for the identity-linked normal
-mean drift and \code{exponential(2)} for \code{gap}, \code{sp}, \code{ndt} and \code{s}, the
-rates \code{ddm()} and \code{ezdm()} use: rate 1 for an identity-linked drift rate
-and rate 2 for log-linked, boundary, non-decision-time and start-point
-parameters. These rates are anchored on the hierarchical
+mean drift and \code{exponential(2)} for the log-linked gamma shape, the
+lognormal meanlog (a log-scale quantity), and for \code{gap}, \code{sp}, \code{ndt} and
+\code{s}. For the normal drift and the shared parameters these
+are the rates \code{ddm()} and \code{ezdm()} use: rate 1 for an identity-linked
+drift rate and rate 2 for log-linked, boundary, non-decision-time and
+start-point parameters. These rates are anchored on the hierarchical
 simulation design used for the LBA recovery (between-subject SDs
 0.30-0.60 for \code{driftc}, 0.20-0.50 for \code{drifte}, and 0.10-0.25 on the log
 scale for \code{gap}, \code{sp}, \code{ndt}): \code{exponential(1)} puts 36\% of its mass
@@ -176,10 +189,12 @@ below 0.45, \code{exponential(2)} puts 29\% below 0.17.
 
 For \code{version = "custom"}, the model does not know which response category
 is correct, so the drift parameter of every category gets the default
-priors of \code{driftc}, with \code{normal(3, 1)} on the intercept. That can be too
-high for a category that holds errors or is rarely chosen. The defaults of
-\code{drifte} differ only in the intercept prior, \code{normal(1, 1)}: pass it for
-such a category, here for one named \code{lure} with the formula \code{lure ~ 1}:
+priors of \code{driftc}, with \code{normal(3, 1)} on the intercept of a normal
+drift. That can be too high for a category that holds errors or is rarely
+chosen. The defaults of \code{drifte} differ only in the intercept prior, which
+is \code{normal(1, 1)} for the normal, \code{normal(0.5, 0.5)} for the gamma and
+\code{normal(0, 0.5)} for the lognormal drift: pass it for such a category, here
+for one named \code{lure} with the formula \code{lure ~ 1} and a normal drift:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{bmm(formula, data, model,
     prior = brms::set_prior("normal(1, 1)", class = "Intercept", dpar = "lure"))
@@ -205,8 +220,21 @@ every observed combination of their values: summarise \code{b} within each
 combination.
 }
 
+\section{Numerical notes}{
+ For \code{distribution = "gamma"}, the drift's shape
+is \code{driftc}/\code{drifte} (internally the likelihood evaluates the gamma CDF
+at shape \code{driftc}/\code{drifte} + 1), and \code{s * b / t} grows without bound as
+\code{ndt} approaches the fastest response time. Stan Math's gamma CDF has an
+approximate shape partial at every shape (worst above shape 10 and in
+the far tails) and an undefined one once the
+CDF saturates (stan-dev/math #3408), making the gamma drift the slowest
+and least robust of the three distributions near the fastest response
+times; the default gamma prior keeps shape away from this region.
+}
+
 \section{Negative mean drift rates}{
- The drift parameters (\code{driftc} and
+ With \code{distribution = "normal"}, the
+drift parameters (\code{driftc} and
 \code{drifte}, or one per category for \code{version = "custom"}) are the mean of
 the normal distribution before it is truncated at zero, the \code{posdrift}
 convention of the rtdists package. They can be negative, and often are
@@ -223,13 +251,39 @@ mean(v + dnorm(v) / pnorm(v))
 }\if{html}{\out{</div>}}
 }
 
-\section{Identifiability of \code{s}}{
- The evidence scale of the LBA is
-arbitrary: multiplying every drift rate, \code{gap}, \code{sp} and \code{s} by the same
-constant leaves the likelihood unchanged. \code{s} is therefore fixed to 1 by
-convention (\code{0} on the log scale) to identify the rest of the
-parameters. \code{check_model()} warns if a formula frees \code{s}; free it only
-with another parameter fixed in its place.
+\section{Identifiability of \code{s}, \code{gap} and \code{sp}}{
+ The unit of the evidence is
+arbitrary: multiplying every drift rate, \code{gap} and \code{sp} by the same
+constant changes no response time. One parameter has to be fixed to set
+the unit, and which one depends on \code{distribution}.
+
+For \code{"normal"} and \code{"gamma"} it is \code{s}, fixed to 1 by convention (\code{0} on
+the log scale). \code{\link[=bmm]{bmm()}} warns if the formula frees \code{s}; free it only with
+\code{gap} or \code{sp} fixed in its place.
+
+For \code{"lognormal"}, \code{s} is the sdlog, which does not depend on the unit:
+doubling \code{gap} and \code{sp} and adding \code{log(2)} to every drift parameter leaves
+the likelihood unchanged, although \code{s} is fixed. \code{\link[=bmm]{bmm()}} therefore stops
+unless the formula fixes \code{gap}, \code{sp} or one of the drift parameters:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{bmf(driftc ~ 1, drifte ~ 1, gap = -0.5, sp ~ 1, ndt ~ 1)
+}\if{html}{\out{</div>}}
+
+A fixed value is on the scale of the parameter's link, as in
+\code{summary(fit)}. With the default log link, \code{gap = -0.5} is a threshold gap
+of \code{exp(-0.5)}, about 0.61. It is the centre of the default prior of
+\code{gap}, so the default priors of the other parameters fit it; the drift
+parameters and \code{sp} are estimated relative to it. A formula with
+predictors on \code{gap} needs another parameter fixed, for example \code{sp} at the
+centre of its default prior, \code{sp = -1}.
+
+Where there is a choice, fix \code{gap}. With \code{sp} fixed at a value below
+\code{gap}, as in the default priors, a higher threshold and higher drift rates
+predict almost the same data, so the priors largely decide between them.
+This advantage of \code{gap} is gone where \code{sp} is about three times as large
+as \code{gap}. Fixing \code{gap} settles the level of the drift parameters but not
+\code{sp}: near the centres of the default priors the data say little about
+\code{sp}, and its posterior stays close to its prior.
 }
 
 \section{Responses at or below \code{ndt}}{
@@ -256,13 +310,16 @@ rather than of the specific error observed. Because of that constant,
 \code{posterior_epred()} returns the expected response time (\code{ndt} plus the
 integral of the race survivor); it is deterministic, not
 simulation-based. It integrates the race for every draw and observation,
-at about half a millisecond each (some 30 minutes for 4000 draws of 1000
-observations); \code{posterior_epred(fit, ndraws = )} limits the cost. The
-mean is infinite for a race in which only one normal-drift accumulator
-runs (an \code{accumulators} column that leaves one category with one
-accumulator on a trial); \code{posterior_epred()} returns \code{Inf} for it,
-because that is its mean, and warns once per call with the number of
-observations affected. The median or other quantiles of
+for two accumulators at about 0.3 ms each for the normal, 0.7 ms for the
+lognormal and 1.3 to 1.8 ms for the gamma drift: 20, 45 and 85 to 120
+minutes for 4000 draws of 1000 observations.
+\code{posterior_epred(fit, ndraws = )} limits the cost. The mean is infinite for a race in which only one normal-drift
+accumulator runs (an \code{accumulators} column that leaves one category with
+one accumulator on a trial), and for a race of gamma-drift accumulators
+whose shapes sum to at most 1; with lognormal drifts it is always finite.
+\code{posterior_epred()} returns \code{Inf} for the draws concerned, because that is
+their mean, and warns once per call with the number of observations
+affected. The median or other quantiles of
 \code{posterior_predict()} describe such trials instead.
 
 \code{pp_check(fit, resp_var = "rt")} checks the response times and

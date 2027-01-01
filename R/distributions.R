@@ -1,7 +1,7 @@
 #' @title Vector arguments of the distribution functions
 #'
 #' @description The density (`d*()`) and random generation (`r*()`) functions
-#'   of the sdm, ddm and ezdm models, of the circular mixture models
+#'   of the sdm, ddm, ezdm and lba models, of the circular mixture models
 #'   (`mixture2p`, `mixture3p` and `imm`), of the signal detection models
 #'   (`sdt_yn`, `sdt_mafc`, `sdt_rating`, `sdt_dpsdt`, `sdt_metad`,
 #'   `sdt_ranking` and `sdt_cdp`) and of the psychometric function take their
@@ -9,6 +9,11 @@
 #'   observation, and recycle them as [stats::dnorm()] and [stats::rnorm()]
 #'   do. This page states the rules; the help page of each of these
 #'   distributions repeats them under "Vector arguments".
+#'
+#'   The `drift` of [dlba()] and [rlba()] holds one value per accumulator, a
+#'   set of values that describes one observation: a vector is one race, which
+#'   every observation shares, and does not set their number; a matrix has one
+#'   race per row.
 #'
 #'   The other distribution functions do not follow these rules yet:
 #'   [dcswald()] and [rcswald()], [dm3()] and [rm3()], and [dmpt()] and

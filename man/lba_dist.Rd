@@ -16,11 +16,19 @@ dlba(
   sp,
   ndt,
   s = 1,
-  distribution = "normal",
+  distribution = c("normal", "gamma", "lognormal"),
   log = FALSE
 )
 
-rlba(n, drift, gap, sp, ndt, s = 1, distribution = "normal")
+rlba(
+  n,
+  drift,
+  gap,
+  sp,
+  ndt,
+  s = 1,
+  distribution = c("normal", "gamma", "lognormal")
+)
 
 plba(
   q,
@@ -29,7 +37,7 @@ plba(
   sp,
   ndt,
   s = 1,
-  distribution = "normal",
+  distribution = c("normal", "gamma", "lognormal"),
   lower.tail = TRUE,
   log.p = FALSE
 )
@@ -41,43 +49,44 @@ qlba(
   sp,
   ndt,
   s = 1,
-  distribution = "normal",
+  distribution = c("normal", "gamma", "lognormal"),
   lower.tail = TRUE,
   log.p = FALSE
 )
 }
 \arguments{
-\item{rt}{Numeric vector of response times in seconds. Recycled with \code{gap},
-\code{sp} and \code{ndt} to a common length.}
+\item{rt}{Numeric vector of response times in seconds.}
 
 \item{response}{Integer vector indicating the winning accumulator
-(1, 2, ..., K). May be recycled to the length of \code{rt}, and may contain
-\code{NA}; the corresponding density is \code{NA}.}
+(1, 2, ..., K). May contain \code{NA}; the corresponding density is \code{NA}.}
 
-\item{drift}{Numeric vector with the mean of each accumulator's drift rate
-distribution before its truncation at zero (one per accumulator). It may
-take any real value, and is negative for an accumulator whose drift rates
-lie close to zero; see the section on negative mean drift rates in
-\code{\link[=lba]{lba()}}.}
+\item{drift}{Numeric vector of drift rate parameters, one per accumulator.
+The vector is one race, which every observation (or draw) shares; for a
+race per observation, pass a matrix or data frame with one row per
+observation and one column per accumulator.
+Interpretation depends on \code{distribution}: the mean before truncation at
+zero for \code{"normal"}, shape for \code{"gamma"}, meanlog for \code{"lognormal"}. The
+normal mean and the lognormal meanlog may take any real value, unlike the
+gamma shape, which must be positive. A negative normal mean belongs to an
+accumulator whose drift rates lie close to zero; see the section on
+negative mean drift rates in \code{\link[=lba]{lba()}}.}
 
 \item{gap}{Numeric. Threshold gap (> 0). The distance between the maximum
 starting point and the decision threshold. The total threshold is computed
-as \code{b = gap + sp}, ensuring \code{b > sp} structurally. Recycled with \code{rt},
-\code{sp} and \code{ndt} to a common length.}
+as \code{b = gap + sp}, ensuring \code{b > sp} structurally.}
 
 \item{sp}{Numeric. Maximum starting point (\code{sp > 0}). Starting evidence is
-uniformly distributed on \verb{[0, sp]}. Recycled with \code{rt}, \code{gap} and \code{ndt} to
-a common length.}
+uniformly distributed on \verb{[0, sp]}.}
 
-\item{ndt}{Numeric. Non-decision time in seconds (>= 0). Recycled with
-\code{rt}, \code{gap} and \code{sp} to a common length. \code{qlba()} requires a single value
-for \code{ndt}, \code{gap}, \code{sp} and \code{s}.}
+\item{ndt}{Numeric. Non-decision time in seconds (>= 0).}
 
-\item{s}{Numeric. Drift rate SD (> 0, default = 1). Typically fixed to 1
-for identifiability.}
+\item{s}{Numeric. Scale parameter (> 0, default = 1). Interpretation depends
+on \code{distribution}: drift SD for \code{"normal"}, rate for \code{"gamma"}, sdlog for
+\code{"lognormal"}. Typically fixed to 1; see the section on identifiability in
+\code{\link[=lba]{lba()}}.}
 
-\item{distribution}{Character. The drift rate distribution. Currently
-\code{"normal"}.}
+\item{distribution}{Character. The drift rate distribution. One of
+\code{"normal"} (default), \code{"gamma"} or \code{"lognormal"}.}
 
 \item{log}{Logical. If \code{TRUE}, return log-densities. Default \code{FALSE}.}
 
@@ -99,15 +108,72 @@ for identifiability.}
 \item \code{plba()} returns a numeric vector of (log-)probabilities.
 \item \code{qlba()} returns a numeric vector of quantiles (response times).
 }
+
+\code{plba()} and \code{qlba()} recycle \code{q} or \code{p}, the parameters and the rows of
+\code{drift} as \code{dlba()} does.
 }
 \description{
 Density, distribution function, quantile function, and random
-generation for the Linear Ballistic Accumulator (LBA) model with normally
-distributed drift rates. \code{dlba()} is the joint density of the response
+generation for the Linear Ballistic Accumulator (LBA) model with multiple
+drift rate distributions. \code{dlba()} is the joint density of the response
 time and the winning accumulator. \code{plba()} and \code{qlba()} describe the
 distribution of the race's first finishing time, regardless of which
 accumulator wins.
 }
+\section{Vector arguments}{
+
+\itemize{
+\item \verb{r*(n, ...)} returns exactly \code{n} draws: a vector, or a data frame or matrix
+with \code{n} rows. Every per-observation argument (a parameter, a stimulus, a
+number of trials) is recycled to length \code{n} with \code{\link[=rep_len]{rep_len()}}, as in
+\code{\link[stats:rnorm]{stats::rnorm()}}: draw \code{i} uses element \code{i}, and a matrix is read element
+by element; only a set of values per draw, such as \code{thresholds}, takes
+row \code{i} of a matrix (see below). A shorter vector is
+repeated, also when \code{n} is not a multiple of its length. Until bmm 1.6.0
+at the earliest, \code{\link[=rddm]{rddm()}} with \code{n = 1} and parameter vectors still
+returns one draw per element, with a deprecation warning.
+\item \code{n} is a single number of at least 0. A fraction is truncated, as in
+\code{\link[stats:rnorm]{stats::rnorm()}}, and \code{n = 0} gives an empty vector, or a matrix or data
+frame with zero rows and the usual columns. Unlike \code{\link[stats:rnorm]{stats::rnorm()}},
+which takes the length of a vector \code{n}, these functions stop on one;
+\code{\link[=rddm]{rddm()}} still takes its length, with a deprecation warning.
+\item \verb{d*(x, ...)} returns one value per observation: as many as the longest of
+\code{x} (its rows, when the observations are rows of counts) and the
+per-observation arguments, the others recycled to that length. Value \code{i}
+is what the call on the \code{i}-th elements alone returns. A matrix in an
+argument that takes one number per observation, such as \code{x} or \code{d}, holds
+one observation per element, as in \code{\link[stats:dnorm]{stats::dnorm()}}. When \code{x} or any
+per-observation argument is empty, the result is empty, as in
+\code{\link[stats:dnorm]{stats::dnorm()}}. A \code{NULL} argument, such as a misspelt column of a data
+frame, counts as empty, except where the default is \code{NULL}, as for
+\code{criterion} or \code{kcrit}: there it means that the argument is not given.
+Where an observation is a vector of counts
+(\code{dsdt_rating()}, \code{dsdt_dpsdt()}, \code{dsdt_metad()}, \code{dsdt_ranking()} and
+\code{dsdt_cdp()}), or the pair of \code{mean_rt} or \code{var_rt} values of
+\code{dezdm(version = "4par")}, a vector is always one observation: pass a
+matrix with zero rows for none, as an empty vector stops. An empty
+\code{kcrit} of \code{dsdt_cdp()} and \code{rsdt_cdp()} stops as well; \code{kcrit = NULL}
+gives the R/K model. Counts in a data frame, a tibble included, are read
+as the matrix of its rows, and so are \code{mean_rt} and \code{var_rt} of
+\code{dezdm(version = "4par")}. \code{\link[=dsdm]{dsdm()}} with a data frame \code{x} is the
+exception: it returns a data frame of the same shape, one density per
+cell, and cuts longer parameters to the number of cells.
+\item A set of values that describes one observation, such as the \code{thresholds}
+of the rating models or the item locations \code{mu} (and \code{dist}) of
+\code{\link[=dmixture3p]{dmixture3p()}} and \code{\link[=dimm]{dimm()}}, is a vector when every observation shares it
+and a matrix with one row per observation otherwise: row \code{i} belongs to
+observation \code{i}, or to draw \code{i}. Item locations are padded with \code{NA} past
+each row's set size, and a data frame of them is read as the matrix of its
+rows. As for counts, an empty vector of them stops: pass a matrix with
+zero rows for no observations.
+\item Configuration arguments such as \code{version}, \code{dist} of the ranking models,
+\code{log}, \code{parametrization} and \code{n_new} are single values and are never
+recycled.
+An argument that a version does not use, such as \code{zr} of
+\code{dezdm(version = "3par")}, is ignored.
+}
+}
+
 \examples{
 dat <- rlba(n = 1000, drift = c(3, 1.5), gap = 0.5, sp = 0.3, ndt = 0.3)
 head(dat)

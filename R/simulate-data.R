@@ -264,7 +264,9 @@ simulate_data.default <- function(model, pars, design = NULL, scale = c("link", 
 .simulate_native_to_link <- function(model, given) {
   softmax_pars <- .np_softmax_pars(model, names(given))
   for (par in setdiff(names(given), softmax_pars)) {
-    given[[par]] <- link_transform(given[[par]], model$links[[par]])
+    link <- model$links[[par]]
+    given[[par]] <- suppressWarnings(link_transform(given[[par]], link))
+    stopif(anyNA(given[[par]]), "The value(s) of '{par}' lie outside the range of its {link} link.")
   }
   if (length(softmax_pars) == 0) {
     return(given)

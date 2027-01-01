@@ -92,6 +92,10 @@ test_that("simulate_data() refuses what it cannot simulate", {
   expect_error(simulate_data(model, list(kappa = 2, thetat = 0)), "n_trials")
   expect_error(simulate_data(model, list(kappa = c(2, NA), thetat = NA), data.frame(x = 1:2)),
                "'kappa', 'thetat' contain NA")
+  expect_no_warning(expect_error(
+    simulate_data(model, list(kappa = c(1, -1), thetat = 0.5), data.frame(x = 1:2), scale = "native"),
+    "value\\(s\\) of 'kappa' .* log link"
+  ))
   expect_error(simulate_data(model, list(kappa = 2, thetat = 0), data.frame(x = 1:4), n_trials = 10),
                "number of rows: drop `n_trials =`")
   expect_error(simulate_data(m3(resp_cats = c("corr", "npl"), num_options = c(1, 4), version = "ss"),
