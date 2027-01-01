@@ -158,6 +158,14 @@ test_that("add_chains() combines rstan fits", {
   expect_length(fit_info(out, "inv_metric"), 2)
 })
 
+test_that("add_chains() takes a stanli fit", {
+  fit <- load_chains_fit()
+  fit$backend <- "stanli"
+  mock_update(fit)
+
+  expect_equal(brms::nchains(add_chains(fit, seed = 99)), 2)
+})
+
 test_that("add_chains() refuses what is not a bmm fit sampled with MCMC", {
   fit <- load_chains_fit()
   calls <- mock_update(fit)

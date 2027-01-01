@@ -60,6 +60,16 @@ reference_cases <- function() {
       formula = bmf(c ~ 0 + set_size, a ~ 1, s ~ 1, kappa ~ 1),
       data = ol17, seed = 104
     ),
+    likert_cumulative = withr::with_seed(121, {
+      item <- two_conds(rep(c("A", "B"), each = 150))
+      y <- rlikert_cumulative(300, activation = ifelse(item == "A", -0.3, 0.5),
+                              thresholds = c(-1, 0, 1))
+      list(
+        model = likert_cumulative(response = "y", item = "item", n_categories = 4),
+        formula = bmf(activation ~ 0 + item, delta1 ~ 1, delta2 ~ 1),
+        data = data.frame(item, y), seed = 121
+      )
+    }),
     m3 = list(
       model = m3(resp_cats = c("corr", "other", "npl"),
                  num_options = c("n_corr", "n_other", "n_npl"), version = "ss"),
@@ -88,6 +98,22 @@ reference_cases <- function() {
         model = mpt(list(tree_target, tree_lure), tree_id = "item_type"),
         formula = bmf(D ~ cond, g ~ 1),
         data = dat, seed = 108
+      )
+    }),
+    # 2AFC, so the design fixes guess; lapse is estimated, so the refit runs
+    # the lapse term of the likelihood
+    psychometric_function = withr::with_seed(115, {
+      dat <- expand.grid(intensity = seq(0, 1, by = 0.125), cond = two_conds(c("A", "B")))
+      dat$n_trials <- 40L
+      dat$n_correct <- rpsychometric_function(
+        nrow(dat), dat$intensity, midpoint = ifelse(dat$cond == "A", 0.4, 0.6),
+        width = 0.3, guess = 0.5, lapse = 0.1, n_trials = dat$n_trials
+      )
+      list(
+        model = psychometric_function(response = "n_correct", intensity = "intensity",
+                                      n_trials = "n_trials", guess = 0.5),
+        formula = bmf(midpoint ~ cond, width ~ 1, lapse ~ 1),
+        data = dat, seed = 115
       )
     }),
     sdm = list(

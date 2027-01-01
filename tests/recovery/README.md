@@ -63,6 +63,8 @@ of the subjects-by-trials grid, sampled with 4 chains of 2000 iterations
 (1000 warmup), and 100 SBC data sets of 20 subjects, fitted with 4 chains of
 1000 iterations at `adapt_delta = 0.95`. Each generator shares no code with
 bmm's `d*`/`r*` functions or the Stan likelihood; the file header says how.
+The SBC of `likert_cumulative` differs: 50 subjects per data set, fitted with
+bmmtools' default of 2 chains of 500 iterations.
 
 | Model | Generator | Grid (subjects x trials) | SBC trials per subject | Card |
 |---|---|---|---|---|
@@ -78,9 +80,14 @@ bmm's `d*`/`r*` functions or the Stan likelihood; the file header says how.
 | `sdt_mafc` | observer: largest of m normal evidence draws | 20, 50 x 30, 100, 300 | 50 | to come |
 | `sdt_ranking` | observer: smallest-extreme-value evidence, ranked | 20, 50 x 30, 100, 300 | 50 | to come |
 | `sdt_cdp` | observer: familiarity plus recollection, both normal | 20, 50 x 30, 100, 300, 600 | 100 | to come |
+| `likert_cumulative` | respondent: person, item location and noise against the thresholds | 100, 200 x 10 | 10 | to come |
 | `ezcdm` | 2-D Wiener process to the circle's edge, then summarised | 20, 50 x 30, 100, 300 | 50 | follows #524 |
 
 The `ezcdm` plan is not in this folder: it arrives with the model in #524.
+
+A trial of the `likert_cumulative` plan is one item. Its noise is normal, or
+logistic with the environment variable `BMM_RECOVERY_DIST=logistic`; each of
+the two gets its own card.
 
 To run a plan and render its card (`local/` is untracked):
 

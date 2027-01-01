@@ -114,6 +114,7 @@ specified with:\tabular{ll}{
    \code{\link[=sdt_ranking]{sdt_ranking()}} \tab \code{n_trials}; \code{m} when it names a column \cr
    \code{\link[=sdt_rating]{sdt_rating()}}, \code{\link[=sdt_cdp]{sdt_cdp()}} \tab \code{stimulus}, \code{n_trials} \cr
    \code{\link[=psychometric_function]{psychometric_function()}} \tab \code{intensity}; \code{n_trials} when it names a column (else each row is one 0/1 trial); \code{guess} and \code{lapse} when they name columns \cr
+   \code{\link[=likert_cumulative]{likert_cumulative()}} \tab \code{item}; \code{keying} when it names a column \cr
 }
 
 

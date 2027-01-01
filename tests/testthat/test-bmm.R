@@ -142,6 +142,66 @@ test_that("bmm() starts the step-size search at the package default unless the u
   expect_null(mock()$stan_args$control)
 })
 
+test_that("bmm() gives the stanli backend its step size under the name brms reads there", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_options(bmm.step_size = 0.02)
+  real_brm <- brms::brm
+  received <- new.env()
+  # brms refuses the backend where stanli is not installed, so the stand-in
+  # records what it was given and builds a mock fit
+  local_mocked_bindings(
+    brm = function(..., backend, control = NULL) {
+      received$backend <- backend
+      received$control <- control
+      real_brm(..., backend = "mock", mock_fit = 1)
+    },
+    .package = "brms"
+  )
+  control_for <- function(...) {
+    bmm(bmf(kappa ~ 1, thetat ~ 1), data.frame(y = c(-0.5, 0, 0.5)), mixture2p("y"),
+      backend = "stanli", rename = FALSE, ...
+    )
+    received$control
+  }
+
+  expect_equal(control_for(), list(stepsize = 0.02))
+  expect_equal(received$backend, "stanli")
+  expect_equal(
+    control_for(control = list(adapt_delta = 0.95)),
+    list(adapt_delta = 0.95, stepsize = 0.02)
+  )
+  expect_equal(control_for(control = list(step_size = 0.5)), list(stepsize = 0.5))
+  expect_equal(control_for(control = list(stepsize = 0.5)), list(stepsize = 0.5))
+  expect_null(control_for(algorithm = "meanfield"))
+
+  withr::local_options(bmm.step_size = FALSE)
+  expect_null(control_for())
+})
+
+test_that("an abbreviated backend gets the step size of the backend brms completes it to", {
+  skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
+  withr::local_options(bmm.step_size = 0.02, brms.backend = "stan")
+  received <- NULL
+  local_mocked_bindings(
+    brm = function(..., backend, control) {
+      received <<- list(backend = backend, control = control)
+      stop("brms was reached")
+    },
+    .package = "brms"
+  )
+  fit_on <- function(...) {
+    bmm(bmf(kappa ~ 1, thetat ~ 1), data.frame(y = c(-0.5, 0, 0.5)), mixture2p("y"), ...)
+  }
+
+  expect_error(fit_on(), "brms was reached")
+  expect_equal(received, list(backend = "stanli", control = list(stepsize = 0.02)))
+  expect_error(fit_on(backend = "s"), "brms was reached")
+  expect_equal(received, list(backend = "stanli", control = list(stepsize = 0.02)))
+  expect_error(fit_on(backend = "rs"), "brms was reached")
+  expect_equal(received, list(backend = "rstan", control = list(stepsize = 0.02)))
+  expect_error(fit_on(backend = "jags"), "should be one of")
+})
+
 test_that("bmm() builds the default prior and the inits from the data2 brm() gets", {
   skip_on_cran() # over 0.4 s in CRAN mode (ADR 0004, R10)
   dat <- small_data()
@@ -194,32 +254,15 @@ test_that("bmm() stores the prior the user passed, and an empty one for none (#5
   expect_identical(fit_with(NULL)$bmm$user_prior, brms::empty_prior())
 })
 
-test_that("fit_model() and parallel still fit, with one warning per call that names both", {
-  skip_on_cran()
+test_that("bmm() stops on the removed argument parallel and names cores", {
   dat <- data.frame(y = c(-0.5, 0.1, 0.4, 1.2))
-  mock <- function(f, ...) {
-    collect_warnings(suppressMessages(f(
-      bmf(c ~ 1, kappa ~ 1), dat, sdm("y"), backend = "mock", mock_fit = 1, rename = FALSE, ...
-    )))
+  for (parallel in c(TRUE, FALSE)) {
+    expect_error(
+      bmm(bmf(c ~ 1, kappa ~ 1), dat, sdm("y"), backend = "mock", mock_fit = 1, rename = FALSE,
+          parallel = parallel),
+      "`parallel` argument was removed in bmm 1.6.0. Use `cores` instead", fixed = TRUE
+    )
   }
-  fit_model_warning <- paste(
-    "`fit_model()` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest.",
-    "Use `bmm()` instead."
-  )
-  parallel_warning <- paste0(
-    "`parallel` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest. ",
-    "Use `cores` instead.\n",
-    "`parallel = TRUE` is `cores = parallel::detectCores()`."
-  )
-  current <- mock(bmm)$value
-
-  old <- mock(fit_model, parallel = FALSE)
-  expect_identical(old$warnings, paste0(fit_model_warning, "\n", parallel_warning))
-  # fit_model() stores its own data name, so that attribute alone may differ
-  expect_equal(old$value$data, current$data, ignore_attr = "data_name")
-  expect_equal(old$value$formula, current$formula)
-  expect_identical(mock(fit_model)$warnings, fit_model_warning)
-  expect_identical(mock(bmm, parallel = FALSE)$warnings, parallel_warning)
 })
 
 test_that("check_data() methods see the name of the user's data", {

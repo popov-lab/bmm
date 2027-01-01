@@ -288,19 +288,6 @@ test_that("update() refreshes SDM run metadata for new data", {
   expect_equal(fit2$stanvars$G_sdm_runs$sdata, 1L)
 })
 
-test_that("the deprecated sdmSimple() warns and builds the model sdm() builds", {
-  expect_identical(
-    collect_warnings(old <- sdmSimple("dev_rad"))$warnings,
-    paste(
-      "`sdmSimple()` is deprecated since bmm 0.5.0 and will be removed in bmm 1.6.0 at the earliest.",
-      "Use `sdm()` instead."
-    )
-  )
-  current <- sdm("dev_rad")
-  expect_identical(class(old), class(current))
-  expect_identical(old$resp_vars, current$resp_vars)
-})
-
 # MD5 of brms::stancode() for the default cell, without the line naming the
 # brms and bmm versions, taken on develop 4ae8bfff with brms 2.23.0 before
 # sdm() gained `activation` and `scaling` (#558), and taken again when the
@@ -324,7 +311,7 @@ sdm_stancode_md5 <- function(formula, ...) {
 
 test_that("the default sdm() cell writes its pinned Stan code", {
   skip_on_cran()
-  skip_if_not(packageVersion("brms") == "2.24.0", "hashes pinned with brms 2.24.0")
+  skip_if_not(packageVersion("brms") == "2.24.1", "hashes pinned with brms 2.24.1")
 
   intercept <- bmf(c ~ 1, kappa ~ 1)
   hierarchical <- bmf(c ~ set_size + (1 | ID), kappa ~ set_size + (1 | ID))

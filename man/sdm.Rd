@@ -2,7 +2,6 @@
 % Please edit documentation in R/model_sdm.R
 \name{sdm}
 \alias{sdm}
-\alias{sdmSimple}
 \title{Signal Discrimination Model (SDM)}
 \usage{
 sdm(
@@ -12,8 +11,6 @@ sdm(
   scaling = NULL,
   ...
 )
-
-sdmSimple(resp_error, version = "simple", ...)
 }
 \arguments{
 \item{resp_error}{The name of the variable in the dataset containing the
@@ -192,4 +189,3 @@ fit <- bmm(
 \dontshow{\}) # examplesIf}
 }
 \keyword{bmmodel}
-\keyword{deprecated}

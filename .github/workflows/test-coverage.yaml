@@ -50,20 +50,29 @@ jobs:
           dependencies: NA
           extra-packages: |
             any::covr
+            bayestestR
             bookdown
             stan-dev/cmdstanr
+            collapse
             cowplot
             dplyr
             emmeans
             fansi
             ggplot2
             ggthemes
+            insight
             knitr
             loo
+            marginaleffects
             mixtur
+            modelbased
             MPTinR
+            parameters
+            performance
             pkgbuild
+            reformulas
             remotes
+            report
             rmarkdown
             roxygen2
             rstan

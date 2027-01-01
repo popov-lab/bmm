@@ -66,6 +66,7 @@
 #'
 update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
                           file = NULL, file_compress = TRUE, ...) {
+  deprecated_args(...)
   dots <- list(...)
   save_file <- check_rds_file(file)
   save_compress <- file_compress
@@ -269,7 +270,8 @@ update.bmmfit <- function(object, formula., newdata = NULL, recompile = NULL,
   # and brms is handed that value. The choices are those of brms's internal
   # algorithm_choices() and backend_choices(), which it does not export
   dots$backend <- match.arg(dots$backend %||% object$backend %||% "rstan",
-                            c("rstan", "cmdstanr", "mock"))
+                            brms_backends)
+  stop_unsupported_backend(model, dots$backend)
   dots$algorithm <- match.arg(
     dots$algorithm %||% object$algorithm %||% "sampling",
     c("sampling", "meanfield", "fullrank", "pathfinder", "laplace", "fixed_param")
@@ -650,7 +652,8 @@ carried_control <- function(object, dots) {
 }
 
 # On the same run brms::update.brmsfit() fills the keys the control leaves out
-# from the old rstan sampler's own arguments (cmdstanr fits keep none there),
+# from the old sampler's own arguments (rstan and stanli fits keep them, in the
+# same spelling; cmdstanr fits keep none there),
 # after configure_control() has set the step size. Filled in here instead, brms
 # has nothing left to add, so the control update.bmmfit() stores is the one it
 # hands the sampler, as brms stores it when it recompiles. update.bmmfit()

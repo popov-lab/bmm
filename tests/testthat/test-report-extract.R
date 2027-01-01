@@ -230,6 +230,26 @@ test_that("fit_settings() reads the Stan version of an rstan fit from its compil
   expect_identical(fit_settings(fit)$versions[["stan"]], as.character(fit$version$stanHeaders))
 })
 
+test_that("the report of a stanli fit names stanli's version and claims no Stan version", {
+  skip_on_cran()
+  mock <- bmm(bmf(c ~ 1, kappa ~ 1), data.frame(y = c(-1, 0, 1)), sdm("y"),
+    backend = "mock", mock_fit = 1, rename = FALSE
+  )
+  mock$backend <- "stanli"
+  mock$version$stanli <- package_version("0.46.0")
+  versions <- fit_settings(mock)$versions
+  expect_identical(versions[["backend"]], "0.46.0")
+  expect_true(is.na(versions[["stan"]]))
+
+  # report_methods() refuses a fit without draws
+  fit <- load_fixture_fit("bmmfit_ezdm3_ppcheck.rds")
+  fit$backend <- "stanli"
+  fit$version$stanli <- package_version("0.46.0")
+  paragraph <- suppressWarnings(report_methods(fit, sections = "model"))$paragraph
+  expect_match(paragraph, "estimated in Stan through the R package stanli (version 0.46.0) [", fixed = TRUE)
+  expect_no_match(paragraph, "\\bNA\\b")
+})
+
 test_that("fit_settings() and convergence_summary() treat a stanfit without draws as a mock", {
   skip_on_cran()
   skip_if_not_installed("rstan")
