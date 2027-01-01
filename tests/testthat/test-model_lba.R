@@ -256,12 +256,13 @@ test_that("Stan code for normal LBA contains expected elements", {
   code <- bmm:::.lba_stan_code("lba_normal_simple", c("driftc", "drifte"), "normal")
   expect_true(grepl("lba_normal_single_lpdf", code))
   expect_true(grepl("lba_normal_single_lccdf", code))
-  expect_true(grepl("std_normal_lcdf", code))
   expect_true(grepl("lba_log_clip", code))
   # single-pass race replaces the lba_race_loglik helper
   expect_false(grepl("lba_race_loglik", code))
   expect_true(grepl("lba_reps", code))
   expect_false(grepl("Phi_approx", code))
+  # its Stan gradient is an approximation whose error the density magnifies
+  expect_false(grepl("std_normal_lcdf", code))
 })
 
 test_that("Stan code for gamma LBA contains expected elements", {
@@ -282,7 +283,8 @@ test_that("Stan code for gamma LBA contains expected elements", {
 test_that("Stan code for lognormal LBA contains expected elements", {
   code <- bmm:::.lba_stan_code("lba_lognormal_simple", c("driftc", "drifte"), "lognormal")
   expect_true(grepl("lba_lognormal_single_lpdf", code))
-  expect_true(grepl("std_normal_lcdf", code))
+  # as for the normal drifts, its Stan gradient is an approximation
+  expect_false(grepl("std_normal_lcdf", code))
   expect_true(grepl("log_diff_exp", code))
   expect_false(grepl("Phi_approx", code))
 })
@@ -668,6 +670,26 @@ test_that("rlba() follows dlba() and plba() when the mean drifts are far below z
   cdf <- plba(q, drift = drift, gap = gap, sp = sp, ndt = ndt)
   expect_true(all(abs(vapply(q, function(x) mean(dat$rt <= x), numeric(1)) - cdf) <
                     4 * sqrt(cdf * (1 - cdf) / n)))
+})
+
+# Phi(v / s) nears the smallest double at 37 SDs below zero. The reference is the
+# mean over the start point k of P(d < (b - k) / t | d > 0), from log tails
+test_that("plba() follows its definition when the mean drift is 30 to 60 SDs below zero", {
+  survivor <- function(t, v, gap, sp, s) {
+    stats::integrate(function(k) {
+      -expm1(stats::pnorm(((gap + sp - k) / t - v) / s, lower.tail = FALSE, log.p = TRUE) -
+               stats::pnorm(v / s, log.p = TRUE))
+    }, 0, sp, rel.tol = 1e-10)$value / sp
+  }
+  cases <- expand.grid(t = c(30, 300), v = c(-15.5, -18.45, -20, -30), sp = c(1e-8, 1e-3, 0.4))
+  for (i in seq_len(nrow(cases))) {
+    x <- cases[i, ]
+    expect_equal(
+      plba(x$t, drift = x$v, gap = 0.01, sp = x$sp, ndt = 0, s = 0.5, lower.tail = FALSE),
+      survivor(x$t, x$v, gap = 0.01, sp = x$sp, s = 0.5),
+      tolerance = 1e-8, info = paste(x, collapse = " ")
+    )
+  }
 })
 
 test_that("rlba() draws the drift rates with the SD s", {

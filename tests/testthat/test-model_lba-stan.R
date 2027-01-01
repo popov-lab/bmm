@@ -180,13 +180,25 @@
   list(data = data, calls = calls, names = names(flat))
 }
 
+# mean drifts where Phi(v / s) nears the smallest double or is 0, with a wide and
+# a narrow start range; in the last three rows Phi(v / s) is above 1e-300 and
+# Stan's Phi() already returns 0 for the drifts that finish
+.lba_kernel_far_below <- function() {
+  g <- data.frame(
+    t = c(0.5, 30, 300, 30, 300, 0.5, 1, 1), v = c(-40, -36.9, -40, -60, -40, -92.6, -37.045, -37.045),
+    A = c(0.4, 0.4, 0.4, 1e-3, 1e-8, 0.5, 1e-4, 5e-5), gap = c(0.5, 0.01, 0.01, 0.01, 0.01, 0.1, 0.4549001, 0.455),
+    s = c(1, 1, 1, 1, 1, 2.5, 1, 1)
+  )
+  transform(g, b = gap + A, dist = "normal", branch = NA_character_, ref_lpdf = NA_real_)
+}
+
 # One fixed_param sample of the whole grid, cached: the grid and R twins never
 # change within a test run, so every test_that below reuses this single call.
 .lba_kernel_results <- local({
   res <- NULL
   function() {
     if (is.null(res)) {
-      G <- .lba_kernel_grid()
+      G <- rbind(.lba_kernel_grid(), .lba_kernel_far_below())
       dist_code <- c(normal = 1L, gamma = 2L, lognormal = 3L)
       fam <- .lba_family_stack(.lba_family_cases())
       mod <- .lba_kernel_stan_model(fam$calls)
@@ -231,6 +243,7 @@ test_that("Stan normal LBA kernel matches the R kernel on the grid", {
   expect_gt(sum(ok_lpdf), 0)
   expect_lt(max(abs(d$stan_lpdf[ok_lpdf] - d$r_lpdf[ok_lpdf])), 1e-6)
   expect_lt(max(abs(d$stan_lsurv[ok_lsurv] - d$r_lsurv[ok_lsurv])), 1e-6)
+  expect_lt(max(d$stan_lsurv[d$v / d$s < -30]), 0)
 })
 
 test_that("Stan gamma LBA kernel matches the R kernel on the grid", {
@@ -352,13 +365,20 @@ test_that("Stan normal LBA lpdf matches an independent start-point quadrature", 
 
 # cmdstan's own gradient diagnostic (cmdstanr's model methods cannot be used
 # once bmm's namespace is loaded): autodiff versus finite differences of the
-# partials of log t, v, log gap, log sp and log s. At the normal points the Phi
-# difference and the truncation denominator, both once taken from
+# partials of log t, v, log gap, log sp and log s. At the first four normal
+# points the Phi difference and the truncation denominator, both once taken from
 # std_normal_lcdf (whose Stan gradient is a piecewise approximation), were off
-# by 17 %, 7 %, 2.2 % and 0.17 % in the drift partial. The gamma and lognormal
+# by 17 %, 7 %, 2.2 % and 0.17 % in the drift partial. Where the mean drift is so
+# far below zero that Phi(v / s) underflows, the reference is the slope of the R
+# kernel (within 3e-5 of the exact partials at step 0.01): a wrong constant in
+# place of the survivor has finite differences that agree with its gradient, and
+# those of the density are rounding at cmdstan's step. At sp = 2 the density takes
+# the Phi difference beyond 41 SDs, where std_normal_lcdf depends on the Stan
+# version; a narrower start range would take the series. The gamma and lognormal
 # points take every branch of their interval probability (narrow, upper tail,
 # lower tail). std_normal_lcdf there shifts the meanlog partial by 5e-5 (at
-# t = 5, sp = 0.02), a gamma without its narrow branch the shape partial by 5 %
+# t = 5, sp = 0.02), and by 4e-5 when the survivor takes log Phi(z_lo) from it
+# (at t = 10); a gamma without its narrow branch shifts the shape partial by 5 %
 # (at sp = 1e-4). Stan Math approximates the latter (stan-dev/math #3408): on a
 # grid of t, gap, sp and s it is off by up to 1.2 % at shape 4 and 38 % at 15.
 test_that("Stan LBA gradients match finite differences for every drift distribution", {
@@ -386,26 +406,41 @@ test_that("Stan LBA gradients match finite differences for every drift distribut
   both <- rbind(
     data.frame(dist = "gamma", t = c(0.2, 0.05, 0.02, 1, 5, 1), v = c(2, 4, 2, 2, 0.5, 4),
                gap = c(0.6, 0.6, 0.1, 0.6, 0.6, 0.1), sp = c(1e-4, 0.4, 0.4, 0.4, 0.4, 0.4), s = c(1, 1, 1, 1, 1, 0.5)),
-    data.frame(dist = "lognormal", t = c(0.2, 0.05, 1, 5, 5), v = c(0.5, 0.5, 0, 1, 0.5),
-               gap = c(0.6, 0.6, 0.6, 0.1, 0.6), sp = c(1e-5, 0.4, 0.4, 0.4, 0.02), s = c(1, 1, 0.5, 1, 1))
+    data.frame(dist = "lognormal", t = c(0.2, 0.05, 1, 5, 5, 10), v = c(0.5, 0.5, 0, 1, 0.5, 0.15),
+               gap = c(0.6, 0.6, 0.6, 0.1, 0.6, 0.6), sp = c(1e-5, 0.4, 0.4, 0.4, 0.02, 0.05),
+               s = c(1, 1, 0.5, 1, 1, 1))
   )
   pts <- rbind(
     data.frame(dist = "normal", t = c(4.6415888, 10, 4.6415888, 0.4641589), v = c(-2, -2, 3, 8),
                gap = 0.05, sp = 0.25, s = c(0.3, 0.3, 1, 2.5), surv = 0L),
+    data.frame(dist = "normal", t = c(30, 300, 30, 300, 300), v = c(-40, -42, -40, -40, -60),
+               gap = 0.01, sp = c(0.4, 2, 0.4, 0.4, 1e-8), s = 1, surv = c(0L, 0L, 1L, 1L, 1L)),
     merge(both, data.frame(surv = 0:1))
   )
   for (i in seq_len(nrow(pts))) {
     p <- pts[i, ]
-    # error = 1 keeps cmdstan from aborting at its own 1e-6 threshold so the
+    x <- c(log(p$t), p$v, log(p$gap), log(p$sp), log(p$s))
+    # error = 1e3 keeps cmdstan from aborting at its own 1e-6 threshold so the
     # expectation below sees the numbers
     invisible(utils::capture.output(diag <- mod$diagnose(
       data = list(dist = match(p$dist, dists), surv = p$surv),
-      init = list(list(x = c(log(p$t), p$v, log(p$gap), log(p$sp), log(p$s)))), error = 1
+      init = list(list(x = x)), error = 1e3
     )))
     g <- diag$gradients()
+    slope <- g$finite_diff
+    error <- g$error
+    if (p$v < -30) {
+      kernel <- if (p$surv == 1) .lba_lsurv_single else .lba_lpdf_single
+      slope <- vapply(1:5, function(k) {
+        at <- matrix(x, 5, 2)
+        at[k, ] <- x[k] + c(-0.01, 0.01)
+        diff(kernel(exp(at[1, ]), at[2, ], exp(at[3, ]) + exp(at[4, ]), exp(at[4, ]), exp(at[5, ]), "normal")) / 0.02
+      }, numeric(1))
+      error <- g$model - slope
+    }
     tol <- rep(if (p$dist == "lognormal") 2e-5 else 1e-4, 5)
     if (p$dist == "gamma") tol[2] <- 0.02
     # the finite difference itself rounds at about 1e-6 (step 1e-6)
-    expect_lt(max(abs(g$error) / pmax(tol * abs(g$finite_diff), 3e-6)), 1, label = paste(p, collapse = " "))
+    expect_lt(max(abs(error) / pmax(tol * abs(slope), 3e-6)), 1, label = paste(p, collapse = " "))
   }
 })
