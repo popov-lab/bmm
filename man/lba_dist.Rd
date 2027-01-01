@@ -16,7 +16,7 @@ dlba(
   sp,
   ndt,
   s = 1,
-  distribution = c("normal", "gamma", "frechet", "lognormal"),
+  distribution = c("normal", "gamma", "lognormal"),
   log = FALSE
 )
 
@@ -27,7 +27,7 @@ rlba(
   sp,
   ndt,
   s = 1,
-  distribution = c("normal", "gamma", "frechet", "lognormal")
+  distribution = c("normal", "gamma", "lognormal")
 )
 
 plba(
@@ -37,7 +37,7 @@ plba(
   sp,
   ndt,
   s = 1,
-  distribution = c("normal", "gamma", "frechet", "lognormal"),
+  distribution = c("normal", "gamma", "lognormal"),
   lower.tail = TRUE,
   log.p = FALSE
 )
@@ -49,7 +49,7 @@ qlba(
   sp,
   ndt,
   s = 1,
-  distribution = c("normal", "gamma", "frechet", "lognormal"),
+  distribution = c("normal", "gamma", "lognormal"),
   lower.tail = TRUE,
   log.p = FALSE
 )
@@ -65,11 +65,11 @@ The vector is one race, which every observation (or draw) shares; for a
 race per observation, pass a matrix or data frame with one row per
 observation and one column per accumulator.
 Interpretation depends on \code{distribution}: the mean before truncation at
-zero for \code{"normal"}, shape for \code{"gamma"} and \code{"frechet"}, meanlog for
-\code{"lognormal"}. The normal mean and the lognormal meanlog may take any real
-value, unlike the gamma and Frechet shapes, which must be positive. A
-negative normal mean belongs to an accumulator whose drift rates lie
-close to zero; see the section on negative mean drift rates in \code{\link[=lba]{lba()}}.}
+zero for \code{"normal"}, shape for \code{"gamma"}, meanlog for \code{"lognormal"}. The
+normal mean and the lognormal meanlog may take any real value, unlike the
+gamma shape, which must be positive. A negative normal mean belongs to an
+accumulator whose drift rates lie close to zero; see the section on
+negative mean drift rates in \code{\link[=lba]{lba()}}.}
 
 \item{gap}{Numeric. Threshold gap (> 0). The distance between the maximum
 starting point and the decision threshold. The total threshold is computed
@@ -81,12 +81,12 @@ uniformly distributed on \verb{[0, sp]}.}
 \item{ndt}{Numeric. Non-decision time in seconds (>= 0).}
 
 \item{s}{Numeric. Scale parameter (> 0, default = 1). Interpretation depends
-on \code{distribution}: drift SD for \code{"normal"}, rate for \code{"gamma"}, scale for
-\code{"frechet"}, sdlog for \code{"lognormal"}. Typically fixed to 1; see the
-section on identifiability in \code{\link[=lba]{lba()}}.}
+on \code{distribution}: drift SD for \code{"normal"}, rate for \code{"gamma"}, sdlog for
+\code{"lognormal"}. Typically fixed to 1; see the section on identifiability in
+\code{\link[=lba]{lba()}}.}
 
 \item{distribution}{Character. The drift rate distribution. One of
-\code{"normal"} (default), \code{"gamma"}, \code{"frechet"}, or \code{"lognormal"}.}
+\code{"normal"} (default), \code{"gamma"} or \code{"lognormal"}.}
 
 \item{log}{Logical. If \code{TRUE}, return log-densities. Default \code{FALSE}.}
 

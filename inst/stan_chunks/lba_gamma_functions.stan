@@ -24,5 +24,5 @@ real lba_gamma_single_lccdf(real t, real v, real b, real A, real s) {
   real hi = b / t;
   real log_tM = log(t) + log(v) - log(s) + lba_gamma_log_dF(lo, hi, v + 1, s);
   real log_u = log_sum_exp(log(A) + gamma_lcdf(lo | v, s), log(b) + lba_gamma_log_dF(lo, hi, v, s));
-  return (log_u > log_tM ? log_diff_exp(log_u, log_tM) : lba_log_floor()) - log(A);
+  return fmin((log_u > log_tM ? log_diff_exp(log_u, log_tM) : lba_log_floor()) - log(A), 0);
 }

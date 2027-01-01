@@ -1,5 +1,5 @@
 # =============================================================================
-# Stan/R kernel parity for the four LBA single-accumulator kernels
+# Stan/R kernel parity for the three LBA single-accumulator kernels
 # (inst/stan_chunks/lba_*_functions.stan), compiled once into a fixed_param
 # generated-quantities program and checked against the R twins
 # (.lba_lpdf_single()/.lba_lsurv_single()). The same program evaluates the
@@ -13,10 +13,7 @@
 #    nats: below that a density is representationally zero and a precise
 #    match between two floating-point paths says nothing about either (the
 #    branch points carry their own absolute tolerances instead);
-#  * normal, gamma, lognormal and Frechet with A/gap <= 6 at 1e-6 nats (the
-#    normal survivor differs from its twin by up to 7.5e-7);
-#  * Frechet with A/gap > 6 at 5 nats: its 16-point rule drifts by up to
-#    about 3 nats there, and 5 still catches a regression ten times worse.
+#  * 1e-6 nats (the normal survivor differs from its twin by up to 7.5e-7).
 # =============================================================================
 
 .lba_kernel_stan_model <- local({
@@ -31,7 +28,7 @@
       }))
       funs <- paste(
         c(.lba_stan_code("lba_normal_simple", .lba_family_cat_names$simple, "normal"),
-          rl("lba_lognormal_functions"), rl("lba_gamma_functions"), rl("lba_frechet_functions"),
+          rl("lba_lognormal_functions"), rl("lba_gamma_functions"),
           families),
         collapse = "\n"
       )
@@ -55,12 +52,9 @@
         "    } else if (dist[i] == 2) {\n",
         "      bmm_lpdf[i] = lba_gamma_single_lpdf(t[i] | v[i], b[i], A[i], s[i]);\n",
         "      bmm_lsurv[i] = lba_gamma_single_lccdf(t[i] | v[i], b[i], A[i], s[i]);\n",
-        "    } else if (dist[i] == 3) {\n",
+        "    } else {\n",
         "      bmm_lpdf[i] = lba_lognormal_single_lpdf(t[i] | v[i], b[i], A[i], s[i]);\n",
         "      bmm_lsurv[i] = lba_lognormal_single_lccdf(t[i] | v[i], b[i], A[i], s[i]);\n",
-        "    } else {\n",
-        "      bmm_lpdf[i] = lba_frechet_single_lpdf(t[i] | v[i], b[i], A[i], s[i]);\n",
-        "      bmm_lsurv[i] = lba_frechet_single_lccdf(t[i] | v[i], b[i], A[i], s[i]);\n",
         "    }\n",
         "  }\n",
         "}\n"
@@ -79,8 +73,8 @@
   As <- c(1e-3, 0.5, 2)
   gaps <- c(1e-3, 0.5)
   vs <- list(
-    normal = c(-3, -0.3, 1, 3), gamma = c(0.5, 2, 4),
-    lognormal = c(-1, 0.5), frechet = c(0.8, 3)
+    normal = c(-3, -0.3, 1, 3), gamma = c(0.5, 2, 4, 10, 25),
+    lognormal = c(-1, 0.5)
   )
   grid <- do.call(rbind, lapply(names(vs), function(dist) {
     g <- expand.grid(t = ts, v = vs[[dist]], A = As, gap = gaps,
@@ -93,8 +87,14 @@
   points <- .lba_normal_branch_points
   points$dist <- "normal"
   grid <- rbind(grid, points[names(grid)])
-  grid$b <- grid$gap + grid$A
   grid$s <- 1
+  # the closed form of the survivor rounds to a value above 1 here
+  above_one <- data.frame(
+    t = c(0.02, 0.001), v = c(1, 0.5), A = c(0.5, 0.3), gap = c(1.5, 0.1), s = 0.5,
+    branch = NA_character_, ref_lpdf = NA_real_, dist = c("gamma", "lognormal")
+  )
+  grid <- rbind(grid, above_one[names(grid)])
+  grid$b <- grid$gap + grid$A
   grid
 }
 
@@ -110,7 +110,7 @@
 
 .lba_family_drifts <- list(
   normal = c(3, 1.5, 1), gamma = c(3, 1.5, 1),
-  lognormal = c(1, 0.4, 0.2), frechet = c(3, 2, 1.5)
+  lognormal = c(1, 0.4, 0.2)
 )
 
 .lba_family_cases <- function() {
@@ -138,7 +138,7 @@
 }
 
 # the family function of .lba_stan_code()'s output, which ends with it, so
-# that the four distributions share one copy of the helper chunks
+# that the distributions share one copy of the helper chunks
 .lba_family_function <- function(dist, version, cat_names) {
   family_name <- paste0("lba_", dist, "_", version)
   code <- .lba_stan_code(family_name, cat_names, dist)
@@ -187,7 +187,7 @@
   function() {
     if (is.null(res)) {
       G <- .lba_kernel_grid()
-      dist_code <- c(normal = 1L, gamma = 2L, lognormal = 3L, frechet = 4L)
+      dist_code <- c(normal = 1L, gamma = 2L, lognormal = 3L)
       fam <- .lba_family_stack(.lba_family_cases())
       mod <- .lba_kernel_stan_model(fam$calls)
       dat <- c(list(N = nrow(G), t = G$t, v = G$v, b = G$b, A = G$A, s = G$s,
@@ -261,32 +261,12 @@ test_that("Stan lognormal LBA kernel matches the R kernel on the grid", {
   expect_lt(max(abs(d$stan_lsurv[ok_lsurv] - d$r_lsurv[ok_lsurv])), 1e-6)
 })
 
-test_that("Stan frechet LBA kernel matches the R kernel where A/gap <= 6", {
+test_that("no Stan LBA survivor exceeds 1", {
   skip_unless_stan_tests()
   skip_on_cran()
 
   G <- .lba_kernel_results()
-  d <- G[G$dist == "frechet" & (G$A / G$gap) <= 6, ]
-  ok_lpdf <- .lba_kernel_meaningful(d$r_lpdf)
-  ok_lsurv <- .lba_kernel_meaningful(d$r_lsurv)
-
-  expect_gt(sum(ok_lpdf), 0)
-  expect_lt(max(abs(d$stan_lpdf[ok_lpdf] - d$r_lpdf[ok_lpdf])), 1e-6)
-  expect_lt(max(abs(d$stan_lsurv[ok_lsurv] - d$r_lsurv[ok_lsurv])), 1e-6)
-})
-
-test_that("Stan frechet LBA kernel stays within its documented envelope where A/gap > 6", {
-  skip_unless_stan_tests()
-  skip_on_cran()
-
-  G <- .lba_kernel_results()
-  d <- G[G$dist == "frechet" & (G$A / G$gap) > 6, ]
-  ok_lpdf <- .lba_kernel_meaningful(d$r_lpdf)
-  ok_lsurv <- .lba_kernel_meaningful(d$r_lsurv)
-
-  expect_gt(sum(ok_lpdf), 0)
-  expect_lt(max(abs(d$stan_lpdf[ok_lpdf] - d$r_lpdf[ok_lpdf])), 5)
-  expect_lt(max(abs(d$stan_lsurv[ok_lsurv] - d$r_lsurv[ok_lsurv])), 5)
+  for (dist in unique(G$dist)) expect_lte(max(G$stan_lsurv[G$dist == dist]), 0, label = dist)
 })
 
 # Absolute tolerances per point (.lba_normal_branch_points); before the series
@@ -318,9 +298,7 @@ test_that("generated LBA families equal the race density of their accumulators",
     gamma.simple_11 = 20.5433214490832, gamma.simple_12 = 112.55543143727,
     gamma.custom = 164.739857185403,
     lognormal.simple_11 = -77.6012065227148, lognormal.simple_12 = 26.7895300280186,
-    lognormal.custom = 95.1534987497443,
-    frechet.simple_11 = -174.049506150915, frechet.simple_12 = -113.477685157956,
-    frechet.custom = -66.0360483145746
+    lognormal.custom = 95.1534987497443
   )
   family_lp <- attr(.lba_kernel_results(), "family")
   expect_named(family_lp, names(expected))
@@ -374,40 +352,60 @@ test_that("Stan normal LBA lpdf matches an independent start-point quadrature", 
 
 # cmdstan's own gradient diagnostic (cmdstanr's model methods cannot be used
 # once bmm's namespace is loaded): autodiff versus finite differences of the
-# drift partial at points where the Phi difference and the truncation
-# denominator, both once taken from std_normal_lcdf (whose Stan gradient is a
-# piecewise approximation), were off by 17 %, 7 %, 2.2 % and 0.17 %.
-test_that("Stan normal LBA lpdf drift gradient matches finite differences", {
+# partials of log t, v, log gap, log sp and log s. At the normal points the Phi
+# difference and the truncation denominator, both once taken from
+# std_normal_lcdf (whose Stan gradient is a piecewise approximation), were off
+# by 17 %, 7 %, 2.2 % and 0.17 % in the drift partial. The gamma and lognormal
+# points take every branch of their interval probability (narrow, upper tail,
+# lower tail). std_normal_lcdf there shifts the meanlog partial by 5e-5 (at
+# t = 5, sp = 0.02), a gamma without its narrow branch the shape partial by 5 %
+# (at sp = 1e-4). Stan Math approximates the latter (stan-dev/math #3408): on a
+# grid of t, gap, sp and s it is off by up to 1.2 % at shape 4 and 38 % at 15.
+test_that("Stan LBA gradients match finite differences for every drift distribution", {
   skip_unless_stan_tests()
   skip_on_cran()
 
   sc_dir <- system.file("stan_chunks", package = "bmm")
   rl <- function(f) paste(readLines(file.path(sc_dir, paste0(f, ".stan"))), collapse = "\n")
+  dists <- c("normal", "gamma", "lognormal")
   prog <- paste0(
-    "functions {\n", rl("lba_shared_functions"), "\n", rl("lba_normal_functions"), "\n}\n",
-    "data { real t; real b; real A; real s; }\n",
-    "parameters { real v; }\n",
-    "model { target += lba_normal_single_lpdf(t | v, b, A, s); }\n"
+    "functions {\n", paste(vapply(paste0("lba_", c("shared", dists), "_functions"), rl, ""), collapse = "\n"), "\n}\n",
+    "data { int dist; int surv; }\n",
+    "parameters { vector[5] x; }\n",
+    "model {\n",
+    "  real t = exp(x[1]);\n  real A = exp(x[4]);\n  real b = exp(x[3]) + A;\n  real s = exp(x[5]);\n",
+    paste0("  if (dist == ", 1:3, ") target += surv ? lba_", dists, "_single_lccdf(t | x[2], b, A, s) : lba_",
+           dists, "_single_lpdf(t | x[2], b, A, s);\n", collapse = ""),
+    "}\n"
   )
   mod <- cmdstanr::cmdstan_model(
     cmdstanr::write_stan_file(prog, dir = tempdir()),
     quiet = TRUE
   )
 
-  pts <- data.frame(
-    t = c(4.6415888, 10, 4.6415888, 0.4641589),
-    v = c(-2, -2, 3, 8),
-    b = 0.3, A = 0.25,
-    s = c(0.3, 0.3, 1, 2.5)
+  both <- rbind(
+    data.frame(dist = "gamma", t = c(0.2, 0.05, 0.02, 1, 5, 1), v = c(2, 4, 2, 2, 0.5, 4),
+               gap = c(0.6, 0.6, 0.1, 0.6, 0.6, 0.1), sp = c(1e-4, 0.4, 0.4, 0.4, 0.4, 0.4), s = c(1, 1, 1, 1, 1, 0.5)),
+    data.frame(dist = "lognormal", t = c(0.2, 0.05, 1, 5, 5), v = c(0.5, 0.5, 0, 1, 0.5),
+               gap = c(0.6, 0.6, 0.6, 0.1, 0.6), sp = c(1e-5, 0.4, 0.4, 0.4, 0.02), s = c(1, 1, 0.5, 1, 1))
+  )
+  pts <- rbind(
+    data.frame(dist = "normal", t = c(4.6415888, 10, 4.6415888, 0.4641589), v = c(-2, -2, 3, 8),
+               gap = 0.05, sp = 0.25, s = c(0.3, 0.3, 1, 2.5), surv = 0L),
+    merge(both, data.frame(surv = 0:1))
   )
   for (i in seq_len(nrow(pts))) {
+    p <- pts[i, ]
     # error = 1 keeps cmdstan from aborting at its own 1e-6 threshold so the
     # expectation below sees the numbers
     invisible(utils::capture.output(diag <- mod$diagnose(
-      data = as.list(pts[i, c("t", "b", "A", "s")]),
-      init = list(list(v = pts$v[i])), error = 1
+      data = list(dist = match(p$dist, dists), surv = p$surv),
+      init = list(list(x = c(log(p$t), p$v, log(p$gap), log(p$sp), log(p$s)))), error = 1
     )))
     g <- diag$gradients()
-    expect_lt(abs(g$error), 1e-4 * max(abs(g$finite_diff), 1e-3))
+    tol <- rep(if (p$dist == "lognormal") 2e-5 else 1e-4, 5)
+    if (p$dist == "gamma") tol[2] <- 0.02
+    # the finite difference itself rounds at about 1e-6 (step 1e-6)
+    expect_lt(max(abs(g$error) / pmax(tol * abs(g$finite_diff), 3e-6)), 1, label = paste(p, collapse = " "))
   }
 })

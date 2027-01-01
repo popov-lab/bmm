@@ -9,7 +9,7 @@ lba(
   response,
   n_choices = NULL,
   version = c("simple", "custom"),
-  distribution = c("normal", "gamma", "frechet", "lognormal"),
+  distribution = c("normal", "gamma", "lognormal"),
   accumulators = NULL,
   links = NULL,
   ...
@@ -62,12 +62,10 @@ truncated at zero. \code{driftc}/\code{drifte} = its mean before the truncation
 mean drift rates.
 \item \code{"gamma"}: Drift rates drawn from a gamma distribution.
 \code{driftc}/\code{drifte} = shape parameter (log link), \code{s} = rate (fixed=1).
-\item \code{"frechet"}: Drift rates drawn from a Frechet distribution.
-\code{driftc}/\code{drifte} = shape parameter (log link), \code{s} = scale (fixed=1).
 \item \code{"lognormal"}: Drift rates drawn from a lognormal distribution.
 \code{driftc}/\code{drifte} = meanlog parameter, which may take any real value
-(identity link), \code{s} = sdlog (fixed=1). The formula has to fix \code{gap} or
-\code{sp} as well; see the section on identifiability.
+(identity link), \code{s} = sdlog (fixed=1). The formula has to fix \code{gap},
+\code{sp} or a drift parameter as well; see the section on identifiability.
 }}
 
 \item{accumulators}{For \code{version = "custom"} only. A named vector
@@ -178,9 +176,9 @@ on the log scale (median 0.22 s), the same as \code{ddm()}'s. An earlier
 \code{ndt} down and drift rates/thresholds up on a 400-trial recovery.
 
 Random-effects SDs get \code{exponential(1)} for the identity-linked normal
-mean drift and \code{exponential(2)} for the log-linked shape drifts (gamma,
-Frechet), the lognormal meanlog (a log-scale quantity), and for \code{gap},
-\code{sp}, \code{ndt} and \code{s}. For the normal drift and the shared parameters these
+mean drift and \code{exponential(2)} for the log-linked gamma shape, the
+lognormal meanlog (a log-scale quantity), and for \code{gap}, \code{sp}, \code{ndt} and
+\code{s}. For the normal drift and the shared parameters these
 are the rates \code{ddm()} and \code{ezdm()} use: rate 1 for an identity-linked
 drift rate and rate 2 for log-linked, boundary, non-decision-time and
 start-point parameters. These rates are anchored on the hierarchical
@@ -195,9 +193,8 @@ priors of \code{driftc}, with \code{normal(3, 1)} on the intercept of a normal
 drift. That can be too high for a category that holds errors or is rarely
 chosen. The defaults of \code{drifte} differ only in the intercept prior, which
 is \code{normal(1, 1)} for the normal, \code{normal(0.5, 0.5)} for the gamma and
-Frechet and \code{normal(0, 0.5)} for the lognormal drift: pass it for such a
-category, here for one named \code{lure} with the formula \code{lure ~ 1} and a
-normal drift:
+\code{normal(0, 0.5)} for the lognormal drift: pass it for such a category, here
+for one named \code{lure} with the formula \code{lure ~ 1} and a normal drift:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{bmm(formula, data, model,
     prior = brms::set_prior("normal(1, 1)", class = "Intercept", dpar = "lure"))
@@ -231,13 +228,8 @@ at shape \code{driftc}/\code{drifte} + 1), and \code{s * b / t} grows without bo
 approximate shape partial at every shape (worst above shape 10 and in
 the far tails) and an undefined one once the
 CDF saturates (stan-dev/math #3408), making the gamma drift the slowest
-and least robust of the four distributions near the fastest response
+and least robust of the three distributions near the fastest response
 times; the default gamma prior keeps shape away from this region.
-
-For \code{distribution = "frechet"}, the accumulator's moment integral has no
-closed form and is evaluated by a 16-point Gauss-Legendre rule, accurate
-to 1e-6 nats for \code{sp / gap <= 6}, 6e-5 nats at 10, and 8.7e-3 nats at 40;
-the default priors put \code{sp / gap} near 0.6.
 }
 
 \section{Negative mean drift rates}{
@@ -265,14 +257,14 @@ arbitrary: multiplying every drift rate, \code{gap} and \code{sp} by the same
 constant changes no response time. One parameter has to be fixed to set
 the unit, and which one depends on \code{distribution}.
 
-For \code{"normal"}, \code{"gamma"} and \code{"frechet"} it is \code{s}, fixed to 1 by
-convention (\code{0} on the log scale). \code{\link[=bmm]{bmm()}} warns if the formula frees \code{s};
-free it only with \code{gap} or \code{sp} fixed in its place.
+For \code{"normal"} and \code{"gamma"} it is \code{s}, fixed to 1 by convention (\code{0} on
+the log scale). \code{\link[=bmm]{bmm()}} warns if the formula frees \code{s}; free it only with
+\code{gap} or \code{sp} fixed in its place.
 
 For \code{"lognormal"}, \code{s} is the sdlog, which does not depend on the unit:
 doubling \code{gap} and \code{sp} and adding \code{log(2)} to every drift parameter leaves
 the likelihood unchanged, although \code{s} is fixed. \code{\link[=bmm]{bmm()}} therefore stops
-unless the formula fixes \code{gap} or \code{sp}:
+unless the formula fixes \code{gap}, \code{sp} or one of the drift parameters:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{bmf(driftc ~ 1, drifte ~ 1, gap = -0.5, sp ~ 1, ndt ~ 1)
 }\if{html}{\out{</div>}}
@@ -282,11 +274,16 @@ A fixed value is on the scale of the parameter's link, as in
 of \code{exp(-0.5)}, about 0.61. It is the centre of the default prior of
 \code{gap}, so the default priors of the other parameters fit it; the drift
 parameters and \code{sp} are estimated relative to it. A formula with
-predictors on \code{gap} needs \code{sp} fixed instead, for example at the centre of
-its default prior, \code{sp = -1}. Where there is a choice, fix \code{gap}: with \code{sp}
-fixed at a value below \code{gap}, as in the default priors, a higher threshold
-and higher drift rates predict almost the same data, so the priors largely
-decide between them.
+predictors on \code{gap} needs another parameter fixed, for example \code{sp} at the
+centre of its default prior, \code{sp = -1}.
+
+Where there is a choice, fix \code{gap}. With \code{sp} fixed at a value below
+\code{gap}, as in the default priors, a higher threshold and higher drift rates
+predict almost the same data, so the priors largely decide between them.
+This advantage of \code{gap} is gone where \code{sp} is about three times as large
+as \code{gap}. Fixing \code{gap} settles the level of the drift parameters but not
+\code{sp}: near the centres of the default priors the data say little about
+\code{sp}, and its posterior stays close to its prior.
 }
 
 \section{Responses at or below \code{ndt}}{
@@ -313,15 +310,16 @@ rather than of the specific error observed. Because of that constant,
 \code{posterior_epred()} returns the expected response time (\code{ndt} plus the
 integral of the race survivor); it is deterministic, not
 simulation-based. It integrates the race for every draw and observation,
-at about half a millisecond each for the normal drift (some 30 minutes
-for 4000 draws of 1000 observations); \code{posterior_epred(fit, ndraws = )}
-limits the cost. The mean is infinite for a race in which only one
-normal-drift accumulator runs (an \code{accumulators} column that leaves one
-category with one accumulator on a trial), and for a race of gamma-drift
-accumulators whose shapes sum to at most 1; with Frechet and lognormal
-drifts it is always finite. \code{posterior_epred()} returns \code{Inf} for the
-draws concerned, because that is their mean, and warns once per call with
-the number of observations affected. The median or other quantiles of
+for two accumulators at about 0.3 ms each for the normal, 0.7 ms for the
+lognormal and 1.3 ms for the gamma drift: 20, 45 and 85 minutes for 4000
+draws of 1000 observations. \code{posterior_epred(fit, ndraws = )} limits the
+cost. The mean is infinite for a race in which only one normal-drift
+accumulator runs (an \code{accumulators} column that leaves one category with
+one accumulator on a trial), and for a race of gamma-drift accumulators
+whose shapes sum to at most 1; with lognormal drifts it is always finite.
+\code{posterior_epred()} returns \code{Inf} for the draws concerned, because that is
+their mean, and warns once per call with the number of observations
+affected. The median or other quantiles of
 \code{posterior_predict()} describe such trials instead.
 
 \code{pp_check(fit, resp_var = "rt")} checks the response times and

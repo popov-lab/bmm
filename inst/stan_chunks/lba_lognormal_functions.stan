@@ -18,5 +18,5 @@ real lba_lognormal_single_lccdf(real t, real v, real b, real A, real s) {
   real z_lo = z_hi - dz;
   real log_tM = log(t) + v + 0.5 * square(s) + lba_lognormal_log_dPhi(z_lo - s, z_hi - s, dz);
   real log_u = log_sum_exp(log(A) + std_normal_lcdf(z_lo |), log(b) + lba_lognormal_log_dPhi(z_lo, z_hi, dz));
-  return (log_u > log_tM ? log_diff_exp(log_u, log_tM) : lba_log_floor()) - log(A);
+  return fmin((log_u > log_tM ? log_diff_exp(log_u, log_tM) : lba_log_floor()) - log(A), 0);
 }

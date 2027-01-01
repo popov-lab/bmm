@@ -302,7 +302,7 @@ test_that("rcswald() returns n draws, draw i from the i-th parameter elements", 
 test_that("dlba(), plba() and qlba() recycle the observations, the parameters and the races to the longest argument", {
   pars <- list(drift = rbind(c(3, 1.5), c(1, 2), c(2, 0.5), c(0.7, 1.2)), gap = c(0.5, 0.8, 0.6),
                sp = c(0.3, 0.5, 0.4, 0.6, 0.35), ndt = c(0.2, 0.1), s = c(1, 0.8, 1.2, 0.9))
-  for (distribution in c("normal", "gamma", "frechet", "lognormal")) {
+  for (distribution in c("normal", "gamma", "lognormal")) {
     expect_elementwise(dlba, c(list(rt = c(0.6, 0.7, 0.8, 0.65, 0.9, 0.75), response = c(1, 2)), pars),
                        fixed = list(distribution = distribution, log = TRUE))
     expect_elementwise(plba, c(list(q = c(0.6, 0.7, 0.8, 0.65, 0.9, 0.75)), pars),
@@ -321,7 +321,7 @@ test_that("dlba(), plba() and qlba() recycle the observations, the parameters an
 })
 
 test_that("an NA in a parameter of dlba(), plba() and qlba() gives NA for its observation only", {
-  for (distribution in c("normal", "gamma", "frechet", "lognormal")) {
+  for (distribution in c("normal", "gamma", "lognormal")) {
     for (par in c("drift", "gap", "sp", "ndt", "s")) {
       args <- list(drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2, s = 1)
       args[[par]] <- if (par == "drift") rbind(c(3, 1.5), c(3, NA)) else c(args[[par]], NA)
@@ -331,6 +331,19 @@ test_that("an NA in a parameter of dlba(), plba() and qlba() gives NA for its ob
       expect_identical(is.na(do.call(plba, c(list(0.6), args))), c(FALSE, TRUE), label = label)
       expect_identical(is.na(do.call(qlba, c(list(0.5), args))), c(FALSE, TRUE), label = label)
     }
+  }
+})
+
+test_that("dlba() is 0 and plba() is 1 at the infinite response time of qlba(1)", {
+  for (distribution in c("normal", "gamma", "lognormal")) {
+    args <- list(drift = c(3, 1.5), gap = 0.5, sp = 0.5, ndt = 0.2, distribution = distribution)
+    end <- do.call(qlba, c(list(1), args))
+    d <- do.call(dlba, c(list(c(end, 0.6, NA), 1), args))
+    expect_identical(d, c(0, do.call(dlba, c(list(0.6, 1), args)), NA), label = distribution)
+    expect_identical(do.call(dlba, c(list(end, 1:2, log = TRUE), args)), c(-Inf, -Inf), label = distribution)
+    p <- do.call(plba, c(list(c(end, 0.6, NA)), args))
+    expect_identical(p, c(1, do.call(plba, c(list(0.6), args)), NA), label = distribution)
+    expect_identical(do.call(plba, c(list(end, lower.tail = FALSE), args)), 0, label = distribution)
   }
 })
 

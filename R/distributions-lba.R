@@ -23,11 +23,11 @@
 #'   race per observation, pass a matrix or data frame with one row per
 #'   observation and one column per accumulator.
 #'   Interpretation depends on `distribution`: the mean before truncation at
-#'   zero for `"normal"`, shape for `"gamma"` and `"frechet"`, meanlog for
-#'   `"lognormal"`. The normal mean and the lognormal meanlog may take any real
-#'   value, unlike the gamma and Frechet shapes, which must be positive. A
-#'   negative normal mean belongs to an accumulator whose drift rates lie
-#'   close to zero; see the section on negative mean drift rates in [lba()].
+#'   zero for `"normal"`, shape for `"gamma"`, meanlog for `"lognormal"`. The
+#'   normal mean and the lognormal meanlog may take any real value, unlike the
+#'   gamma shape, which must be positive. A negative normal mean belongs to an
+#'   accumulator whose drift rates lie close to zero; see the section on
+#'   negative mean drift rates in [lba()].
 #' @param gap Numeric. Threshold gap (> 0). The distance between the maximum
 #'   starting point and the decision threshold. The total threshold is computed
 #'   as `b = gap + sp`, ensuring `b > sp` structurally.
@@ -35,11 +35,11 @@
 #'   uniformly distributed on `[0, sp]`.
 #' @param ndt Numeric. Non-decision time in seconds (>= 0).
 #' @param s Numeric. Scale parameter (> 0, default = 1). Interpretation depends
-#'   on `distribution`: drift SD for `"normal"`, rate for `"gamma"`, scale for
-#'   `"frechet"`, sdlog for `"lognormal"`. Typically fixed to 1; see the
-#'   section on identifiability in [lba()].
+#'   on `distribution`: drift SD for `"normal"`, rate for `"gamma"`, sdlog for
+#'   `"lognormal"`. Typically fixed to 1; see the section on identifiability in
+#'   [lba()].
 #' @param distribution Character. The drift rate distribution. One of
-#'   `"normal"` (default), `"gamma"`, `"frechet"`, or `"lognormal"`.
+#'   `"normal"` (default), `"gamma"` or `"lognormal"`.
 #' @param log Logical. If `TRUE`, return log-densities. Default `FALSE`.
 #' @param q Numeric vector of quantiles (response times).
 #' @param p Numeric vector of probabilities.
@@ -68,7 +68,7 @@
 #'
 #' @export
 dlba <- function(rt, response, drift, gap, sp, ndt, s = 1,
-                 distribution = c("normal", "gamma", "frechet", "lognormal"),
+                 distribution = c("normal", "gamma", "lognormal"),
                  log = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
@@ -88,7 +88,7 @@ dlba <- function(rt, response, drift, gap, sp, ndt, s = 1,
 #' @rdname lba_dist
 #' @export
 rlba <- function(n, drift, gap, sp, ndt, s = 1,
-                 distribution = c("normal", "gamma", "frechet", "lognormal")) {
+                 distribution = c("normal", "gamma", "lognormal")) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
   n <- .n_draws(n)
@@ -99,21 +99,22 @@ rlba <- function(n, drift, gap, sp, ndt, s = 1,
 #' @rdname lba_dist
 #' @export
 plba <- function(q, drift, gap, sp, ndt, s = 1,
-                 distribution = c("normal", "gamma", "frechet", "lognormal"),
+                 distribution = c("normal", "gamma", "lognormal"),
                  lower.tail = TRUE, log.p = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
   args <- .recycle_lba_args(drift, gap, sp, ndt, s, obs = list(q = q))
   if (args$n == 0L) return(numeric(0))
   t <- args$q - args$ndt
-  # the gamma and Frechet kernels error on t <= 0; those probabilities are 0 below
+  # the kernels take decision times above 0 and below Inf
   t_kernel <- t
-  t_kernel[!is.na(t) & t <= 0] <- NA_real_
+  t_kernel[!is.na(t) & (t <= 0 | t == Inf)] <- NA_real_
   log_surv <- Reduce(`+`, lapply(seq_len(ncol(args$drift)), function(j) {
     .lba_lsurv_single(t_kernel, args$drift[, j], args$gap + args$sp, args$sp, args$s, distribution)
   }))
   p_total <- -expm1(log_surv)
   p_total[!is.na(t) & t <= 0] <- 0
+  p_total[!is.na(t) & t == Inf] <- 1
 
   if (!lower.tail) p_total <- 1 - p_total
   if (log.p) p_total <- log(p_total)
@@ -123,7 +124,7 @@ plba <- function(q, drift, gap, sp, ndt, s = 1,
 #' @rdname lba_dist
 #' @export
 qlba <- function(p, drift, gap, sp, ndt, s = 1,
-                 distribution = c("normal", "gamma", "frechet", "lognormal"),
+                 distribution = c("normal", "gamma", "lognormal"),
                  lower.tail = TRUE, log.p = FALSE) {
   distribution <- match.arg(distribution)
   .check_lba_args(drift, gap, sp, ndt, s, distribution)
@@ -136,8 +137,8 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   vapply(seq_len(args$n), function(i) {
     ndt <- args$ndt[i]
     if (is.na(p[i]) || is.na(ndt)) return(NA_real_)
-    # a Frechet p(ndt + 1e-6) is already above 0, so the root search would extend
-    # into the flat region below ndt and stop anywhere in it
+    # p = 0 is ndt: the root search would extend into the flat region below ndt
+    # and stop anywhere in it
     if (p[i] <= 0) return(ndt)
     # the search would stop where plba() rounds to 1
     if (p[i] == 1) return(Inf)
@@ -156,17 +157,17 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 
 .dlba <- function(rt, response, drift, b, A, ndt, s, distribution, log) {
   t <- rt - ndt
-  # the gamma and Frechet kernels error on t <= 0, so those times never reach them
-  masked <- (!is.na(t) & t <= 0) | is.na(response)
+  # the kernels take decision times above 0 and below Inf
+  impossible <- !is.na(t) & (t <= 0 | t == Inf)
   t_kernel <- t
-  t_kernel[masked] <- NA_real_
+  t_kernel[impossible | is.na(response)] <- NA_real_
   out <- .lba_lpdf_single(t_kernel, drift[cbind(seq_along(t), response)], b, A, s, distribution)
   out[is.na(response)] <- NA_real_
   for (j in seq_len(ncol(drift))) {
     i <- which(response != j)
     out[i] <- out[i] + .lba_lsurv_single(t_kernel[i], drift[i, j], b[i], A[i], s[i], distribution)
   }
-  out[!is.na(t) & t <= 0] <- -Inf
+  out[impossible] <- -Inf
   if (log) out else exp(out)
 }
 
@@ -181,7 +182,6 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
       lower.tail = FALSE, log.p = TRUE
     ),
     gamma = stats::rgamma(length(mean), shape = mean, rate = s),
-    frechet = .rfrechet(length(mean), shape = mean, scale = s),
     lognormal = stats::rlnorm(length(mean), meanlog = mean, sdlog = s)
   )
   # a drift that rounds to zero never finishes and leaves a race without a
@@ -244,7 +244,6 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   kernel <- switch(distribution,
     normal = .lba_normal_lpdf,
     gamma = .lba_gamma_lpdf,
-    frechet = .lba_frechet_lpdf,
     lognormal = .lba_lognormal_lpdf
   )
   do.call(kernel, unname(args))
@@ -255,7 +254,6 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   kernel <- switch(distribution,
     normal = .lba_normal_lsurv,
     gamma = .lba_gamma_lsurv,
-    frechet = .lba_frechet_lsurv,
     lognormal = .lba_lognormal_lsurv
   )
   pmin(do.call(kernel, unname(args)), 0)
@@ -496,7 +494,7 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 # partials) replaces both; the midpoint test uses the rule's expansion
 # parameter, du |d log f / du| at the midpoint. The shape is v + 1 with v an
 # autodiff parameter, and s b / t grows without bound as ndt approaches the
-# fastest response: the gamma drift is the least robust of the four there.
+# fastest response: the gamma drift is the least robust of the three there.
 .lba_gamma_log_dF <- function(lo, hi, alpha, beta) {
   du <- hi - lo
   u_m <- 0.5 * (lo + hi)
@@ -576,83 +574,6 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
 }
 
 
-# --- Frechet drift -----------------------------------------------------------
-
-.rfrechet <- function(n, shape, scale) {
-  scale * (-log(stats::runif(n)))^(-1 / shape)
-}
-
-.lba_frechet_log_F <- function(x, shape, scale) {
-  -(x / scale)^(-shape)
-}
-
-# Frechet drift d ~ Frechet(shape v, scale s), log F(u) = -(u / s)^-v. The
-# survivor is spelled through this closed form and log1m_exp, from the upper
-# tail once F(lo) > 1/2, never through Stan's frechet_lccdf, whose
-# log1m(exp(.)) form is -Inf with an infinite partial once (s / u)^v < 5e-17
-# (u / s = 113 at shape 8).
-.lba_frechet_log_dF <- function(lo, hi, shape, scale) {
-  lF_lo <- .lba_frechet_log_F(lo, shape, scale)
-  lF_hi <- .lba_frechet_log_F(hi, shape, scale)
-  upper <- !is.na(lF_lo) & lF_lo > -log(2)
-  out <- log_diff_exp(lF_hi, lF_lo)
-  out[upper] <- log_diff_exp(log1m_exp(lF_lo[upper]), log1m_exp(lF_hi[upper]))
-  out
-}
-
-# The truncated first moment of a Frechet drift has no closed form: each
-# element is integrated adaptively over the part of (lo, hi) where the
-# integrand u f(u) is within exp(-80) of its peak (at u = scale, or the nearer
-# end point), scaled by that peak. Without the window a fast or slow response
-# concentrates the integrand in a sliver that integrate() cannot see. This is
-# the independent reference for the 16-point rule of the Stan chunk.
-#
-# The Stan chunk integrates M by 16-point Gauss-Legendre in log space.
-# Measured against this adaptive quadrature: within 1e-6 nats for
-# A / gap <= 6, 6e-5 at A / gap = 10, 8.7e-3 at 40, 0.84 nats at gap = 1e-3
-# with A = 2; the default priors put A / gap near 0.6. The survivor inherits
-# that error multiplied by (u / s)^-2v, so for slow responses (b / t well
-# below s) it is off by whole nats where its value is already below -100.
-.lba_frechet_log_M <- function(t, shape, b, A, scale) {
-  log_integrand <- function(u, shape, scale) {
-    log(shape) - shape * log(u / scale) - (u / scale)^(-shape)
-  }
-  window_edge <- function(from, to, shape, scale, floor) {
-    if (log_integrand(from, shape, scale) >= floor) return(from)
-    stats::uniroot(function(u) log_integrand(u, shape, scale) - floor, c(from, to), tol = 1e-12)$root
-  }
-  out <- rep(NA_real_, length(t))
-  ok <- !is.na(t)
-  if (!any(ok)) return(out)
-  out[ok] <- mapply(function(lo, hi, shape, scale) {
-    peak <- min(max(scale, lo), hi)
-    m <- log_integrand(peak, shape, scale)
-    lo <- window_edge(lo, peak, shape, scale, m - 80)
-    hi <- window_edge(hi, peak, shape, scale, m - 80)
-    m + log(stats::integrate(
-      function(u) exp(log_integrand(u, shape, scale) - m),
-      lower = lo, upper = hi
-    )$value)
-  }, (b[ok] - A[ok]) / t[ok], b[ok] / t[ok], shape[ok], scale[ok])
-  out
-}
-
-.lba_frechet_lpdf <- function(t, v, b, A, s) {
-  .lba_frechet_log_M(t, v, b, A, s) - log(A)
-}
-
-.lba_frechet_lsurv <- function(t, v, b, A, s) {
-  lo <- (b - A) / t
-  hi <- b / t
-  log_tM <- log(t) + .lba_frechet_log_M(t, v, b, A, s)
-  log_u <- log_sum_exp(
-    log(A) + .lba_frechet_log_F(lo, v, s),
-    log(b) + .lba_frechet_log_dF(lo, hi, v, s)
-  )
-  log_diff_exp_floored(log_u, log_tM, .lba_log_floor) - log(A)
-}
-
-
 .check_lba_args <- function(drift, gap, sp, ndt, s, distribution) {
   stopif(any(gap <= 0, na.rm = TRUE), "gap (threshold gap) must be positive.")
   stopif(any(sp <= 0, na.rm = TRUE), "sp (maximum starting point) must be positive.")
@@ -660,19 +581,15 @@ qlba <- function(p, drift, gap, sp, ndt, s = 1,
   stopif(any(s <= 0, na.rm = TRUE), "s (scale parameter) must be positive.")
   # a matrix without rows is no observation, not a race without accumulators
   stopif(length(drift) == 0 && !is.matrix(drift), "drift must hold one value per accumulator.")
-  # the normal drift is a mean and the lognormal a meanlog, both unrestricted;
-  # the gamma and Frechet drifts are shape parameters
-  if (distribution %in% c("gamma", "frechet")) {
-    stopif(any(drift <= 0, na.rm = TRUE),
-           "drift must be positive for distribution '{distribution}'.")
-  }
+  # the gamma drift is a shape; the normal mean and the lognormal meanlog are
+  # unrestricted
+  stopif(distribution == "gamma" && any(drift <= 0, na.rm = TRUE),
+         "drift must be positive for distribution '{distribution}'.")
 }
 
-# The arguments of an exported LBA function, one element per observation, and
-# drift as a matrix with one race per row: a vector of drifts is one race that
-# every observation shares. An NA in a parameter reaches the kernels as an
-# undefined time, which they return as NA. Without n, the longest argument sets
-# the number of observations (contract in ?bmm_distributions)
+# The arguments of an exported LBA function, one element or row of drift per
+# observation (contract in ?bmm_distributions). An NA in a parameter becomes an
+# undefined ndt, for which the kernels return NA
 .recycle_lba_args <- function(drift, gap, sp, ndt, s, obs = list(), n = NULL) {
   drift <- if (is.data.frame(drift)) as.matrix(drift) else rbind(drift)
   args <- c(obs, list(gap = gap, sp = sp, ndt = ndt, s = s))

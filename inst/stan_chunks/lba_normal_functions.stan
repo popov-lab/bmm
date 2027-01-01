@@ -132,7 +132,7 @@ real lba_normal_single_lccdf(real t, real v, real b, real A, real s) {
     } else {
       num = (lba_normal_g(z_hi) - lba_normal_g(z_lo)) / delta - q;
     }
-    return lba_log_clip(num) - log1m(q);
+    return fmin(lba_log_clip(num) - log1m(q), 0);
   }
   {
     real log_pos = lba_log_Phi(v / s);
@@ -142,6 +142,6 @@ real lba_normal_single_lccdf(real t, real v, real b, real A, real s) {
     } else {
       num = exp(log_pos) - (lba_normal_h(z_hi) - lba_normal_h(z_lo)) / delta;
     }
-    return lba_log_clip(num) - log_pos;
+    return fmin(lba_log_clip(num) - log_pos, 0);
   }
 }
