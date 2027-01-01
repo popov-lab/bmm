@@ -138,34 +138,6 @@ test_that("parameter_info() reads the model and user formula of a fit", {
 })
 
 # ===========================================================================
-# parameters(), deprecated in 1.4.0
-# ===========================================================================
-
-test_that("parameters() warns once and returns what parameter_info() returns", {
-  m <- sdm(resp_error = "y")
-  warnings <- capture_warnings(out <- parameters(m))
-
-  expect_length(warnings, 1)
-  expect_identical(warnings, paste(
-    "`parameters()` is deprecated since bmm 1.4.0 and will be removed in bmm 1.6.0 at the earliest.",
-    "Use `parameter_info()` instead."
-  ))
-  expect_identical(out, parameter_info(m))
-})
-
-test_that("parameters() passes the formula on to parameter_info()", {
-  m <- m3(
-    resp_cats = c("corr", "other", "npl"),
-    num_options = c(1, 4, 5), version = "custom",
-    links = list(c = "log", a = "log")
-  )
-  ff <- bmf(corr ~ b + a + c, other ~ b + a, npl ~ b, c ~ 1, a ~ 1)
-
-  expect_warning(out <- parameters(m, formula = ff), "deprecated")
-  expect_identical(out, parameter_info(m, formula = ff))
-})
-
-# ===========================================================================
 # print.bmmodel()
 # ===========================================================================
 
