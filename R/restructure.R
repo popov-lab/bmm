@@ -34,6 +34,11 @@ restructure.bmmfit <- function(x, ...) {
   x <- add_posterior_epred(x)
   x <- add_sdm_cell(x)
   x <- add_nl_namespace(x)
+  # update() samples with the stored settings; bmm() took `parallel` up to 1.5
+  if (isTRUE(x$bmm$configure_opts$parallel)) {
+    x$bmm$configure_opts$cores <- parallel::detectCores()
+    x$bmm$configure_opts$parallel <- NULL
+  }
 
   if (restr_version >= current_version) {
     x <- NextMethod("restructure")

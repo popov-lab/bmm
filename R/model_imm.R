@@ -126,9 +126,8 @@ settable_links.imm <- function(model) {
 # user facing alias
 
 #' @title `r .model_imm()$name`
-#' @description Three versions of the `r .model_imm()$name` - the full, bsc, and abc.
-#' `IMMfull()`, `IMMbsc()`, and `IMMabc()` are deprecated and will be removed in the future.
-#' Please use `imm(version = 'full')`, `imm(version = 'bsc')`, or `imm(version = 'abc')` instead.
+#' @description Three versions of the `r .model_imm()$name` - the full, bsc, and abc,
+#' selected with the argument `version`.
 #'
 #' @name imm
 #' @details `r model_docs(.model_imm(), components =c('domain', 'task', 'name', 'citation'))`
@@ -259,11 +258,8 @@ imm <- function(resp_error, nt_features, nt_distances, set_size, regex = FALSE,
                 version = c("full", "bsc", "abc"), variable_precision = FALSE, vp_nodes = 81L,
                 links = NULL, ...) {
   call <- match.call()
-  .check_constructor_dots(list(...), deprecated = "setsize")
+  .check_constructor_dots(list(...))
   version <- match.arg(version)
-  dots <- list(...)
-  .warn_old_circmix_forms(dots)
-  if ("setsize" %in% names(dots)) set_size <- dots$setsize
   if (version == "abc") nt_distances <- NULL
   stop_missing_args()
   set_size <- .check_set_size_regex(set_size, regex)
@@ -479,62 +475,6 @@ posterior_predict_imm_bsc <- function(i, prep, ...) {
 
 posterior_predict_imm_abc <- function(i, prep, ...) {
   brms::do_call(.rimm_version, .imm_args(i, prep, "abc", density = FALSE))
-}
-
-# ---- deprecated calls for specific versions ----
-
-#' @rdname imm
-#' @keywords deprecated
-#' @export
-IMMfull <- function(resp_error, nt_features, nt_distances, set_size, regex = FALSE, ...) {
-  call <- match.call()
-  .check_constructor_dots(list(...), known = c("links", "variable_precision", "vp_nodes"), deprecated = "setsize")
-  dots <- list(...)
-  .warn_old_circmix_forms(dots, "IMMfull()", 'imm()')
-  if ("setsize" %in% names(dots)) set_size <- dots$setsize
-  stop_missing_args()
-  set_size <- .check_set_size_regex(set_size, regex)
-  .model_imm(
-    resp_error = resp_error, nt_features = nt_features,
-    nt_distances = nt_distances, set_size = set_size, regex = regex,
-    version = "full", call = call, ...
-  )
-}
-
-#' @rdname imm
-#' @keywords deprecated
-#' @export
-IMMbsc <- function(resp_error, nt_features, nt_distances, set_size, regex = FALSE, ...) {
-  call <- match.call()
-  .check_constructor_dots(list(...), known = c("links", "variable_precision", "vp_nodes"), deprecated = "setsize")
-  dots <- list(...)
-  .warn_old_circmix_forms(dots, "IMMbsc()", 'imm(version = "bsc")')
-  if ("setsize" %in% names(dots)) set_size <- dots$setsize
-  stop_missing_args()
-  set_size <- .check_set_size_regex(set_size, regex)
-  .model_imm(
-    resp_error = resp_error, nt_features = nt_features,
-    nt_distances = nt_distances, set_size = set_size, regex = regex,
-    version = "bsc", call = call, ...
-  )
-}
-
-#' @rdname imm
-#' @keywords deprecated
-#' @export
-IMMabc <- function(resp_error, nt_features, set_size, regex = FALSE, ...) {
-  call <- match.call()
-  .check_constructor_dots(list(...), known = c("nt_distances", "links", "variable_precision", "vp_nodes"),
-                          deprecated = "setsize")
-  dots <- list(...)
-  .warn_old_circmix_forms(dots, "IMMabc()", 'imm(version = "abc")')
-  if ("setsize" %in% names(dots)) set_size <- dots$setsize
-  stop_missing_args()
-  set_size <- .check_set_size_regex(set_size, regex)
-  .model_imm(
-    resp_error = resp_error, nt_features = nt_features, set_size = set_size,
-    regex = regex, version = "abc", call = call, ...
-  )
 }
 
 ############################################################################# !
