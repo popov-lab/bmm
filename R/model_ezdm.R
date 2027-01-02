@@ -321,7 +321,8 @@ check_data.ezdm <- function(model, data, formula) {
     TRUE
   }
 
-  check_rt_summary_vars(data, mean_rt, var_rt, used = rt_used)
+  check_rt_summary_vars(data, mean_rt, var_rt, used = rt_used,
+                        counts_only = model$version == "4par")
   # a 4par boundary's summaries rest on the responses at that boundary only
   check_near_constant_rt(
     data, mean_rt, var_rt,
