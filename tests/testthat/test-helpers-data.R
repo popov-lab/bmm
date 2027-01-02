@@ -23,6 +23,10 @@ test_that("check_data() produces expected errors and warnings", {
       check_data(model, data.frame(y = 12, x = 1, z = 2), bmf(kappa ~ 1)),
       "It appears your response variable is in degrees.\n"
     )
+    expect_warning(
+      check_data(model, data.frame(y = c(NA, 12), x = 1, z = 2), bmf(kappa ~ 1)),
+      "It appears your response variable is in degrees.\n"
+    )
     model <- ml(resp_error = "y", nt_features = "x", set_size = 2, nt_distances = "z")
     expect_silent(check_data(model, data.frame(y = 1, x = 1, z = 2), bmf(y ~ 1)))
   }

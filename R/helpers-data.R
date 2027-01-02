@@ -81,8 +81,10 @@ check_data.circular <- function(model, data, formula) {
     not_in(resp_name, colnames(data)),
     "The response variable '{resp_name}' is not present in the data."
   )
+  # newdata for a prediction can be NA in every row of the response, which leaves
+  # no largest value to compare
   warnif(
-    max(abs(data[[resp_name]]), na.rm = TRUE) > 2 * pi,
+    any(abs(data[[resp_name]]) > 2 * pi, na.rm = TRUE),
     "It appears your response variable is in degrees.
     The model requires the response variable to be in radians.
     The model will continue to run, but the results may be compromised."
