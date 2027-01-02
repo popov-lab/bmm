@@ -61,15 +61,22 @@ or the special strings "min" and "max" to use data-driven bounds (default):
 \item Numeric: Fixed bounds, e.g., c(0.1, 3.0)
 }
 The buffer extends data-driven bounds to ensure conservative estimates.
-Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"), c("min", 3.0)}
+Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"), c("min", 3.0)
+
+With \code{method = "mixture"}, a reaction time outside numeric bounds is left
+out of \code{mean_rt} and \code{var_rt} and of \code{n_upper} and \code{n_trials}, and counts
+as a contaminant in \code{contaminant_prop}, with a warning. The methods
+"simple" and "robust" do not use the bounds: every reaction time stays in,
+and the warning only says that the bounds do not cover the data.}
 
 \item{min_trials}{Integer. Minimum number of trials required for the RT
 summaries, which are NA with fewer. Compared against the total number of
 trials for \code{version = "3par"} and against each boundary's own count for
 \code{version = "4par"}, so the two versions can disagree about whether the
-same cell is corrected. For \code{version = "4par"}, \code{\link[=bmm]{bmm()}} still fits a cell
-whose summaries at one or both boundaries are NA, through its response
-counts. Default is 10. In \code{\link[=ezcdm_summary_stats]{ezcdm_summary_stats()}}, \code{min_trials} only
+same cell is corrected. With \code{method = "mixture"}, both counts are without
+the trials outside numeric \code{contaminant_bound}. For \code{version = "4par"},
+\code{\link[=bmm]{bmm()}} still fits a cell whose summaries at one or both boundaries are NA,
+through its response counts. Default is 10. In \code{\link[=ezcdm_summary_stats]{ezcdm_summary_stats()}}, \code{min_trials} only
 decides whether the mixture is fitted, and smaller cells get the simple
 statistics instead of \code{NA}}
 
@@ -78,7 +85,9 @@ algorithm. Default is 0.05}
 
 \item{max_contaminant}{Numeric. Maximum allowed contaminant proportion
 (0 < max <= 1). Estimates are clipped to this value to prevent inflated
-contaminant proportions. Default is 0.5}
+contaminant proportions. Default is 0.5. It limits the share the mixture
+finds inside \code{contaminant_bound}; trials outside come on top, so
+\code{contaminant_prop} can exceed it.}
 
 \item{maxit}{Integer. Maximum number of EM iterations. Default is 500. The
 EM converges slowly when the contaminant proportion is close to zero, and
@@ -101,10 +110,17 @@ A 1-row \code{data.frame}. For version = "3par": \code{mean_rt}, \code{var_rt},
 \code{n_upper}, \code{n_trials}, \code{contaminant_prop_upper}, \code{contaminant_prop_lower}.
 
 \code{n_upper} and \code{n_trials} count the responses the reported moments rest on.
-Whenever a contaminant proportion was estimated, the expected number of
-contaminants is removed from both counts and the result is rounded; with
-\code{method = "simple"}, \code{method = "robust"}, or an EM that did not converge,
-they are the raw counts.
+With \code{method = "mixture"}, trials outside \code{contaminant_bound} are not
+counted. Whenever the mixture estimated a contaminant proportion, the
+expected number of contaminants among the other trials is also removed from
+both counts and the result is rounded. With \code{method = "simple"} or
+\code{method = "robust"} they are the raw counts.
+
+\code{contaminant_prop} is the share of all trials of the cell (of the boundary
+for \code{version = "4par"}) that are contaminants: those outside the bounds
+plus those the mixture finds inside them. Without an estimate from the
+mixture (too few trials, or an EM that did not converge) it is the share
+outside the bounds, and \code{NA} if no trial is outside.
 }
 \description{
 Computes robust summary statistics for the EZ-Diffusion Model
@@ -120,10 +136,12 @@ contaminants and a parametric RT distribution for true responses.
 Robust moments are then extracted from the fitted parametric component.
 
 The returned counts describe the same responses as the returned moments.
-For \code{version = "3par"} the estimated contaminants are shared between the
-boundaries at \code{guess_rate}; a cell whose observed accuracy lies outside
-\verb{[guess_rate * p, 1 - p * (1 - guess_rate)]} for an estimated proportion
-\code{p} cannot have arisen that way, so the contaminants are removed
+The response of a trial outside the bounds is known, so it is removed from
+its own boundary. For \code{version = "3par"} the contaminants the mixture
+estimates inside the bounds are shared between the boundaries at
+\code{guess_rate}; a cell whose observed accuracy among the trials inside lies
+outside \verb{[guess_rate * p, 1 - p * (1 - guess_rate)]} for an estimated
+proportion \code{p} cannot have arisen that way, so the contaminants are removed
 proportionally from both boundaries instead, leaving the observed accuracy
 unchanged apart from rounding, and a warning is issued. For
 \code{version = "4par"} each boundary is corrected by its own estimate.

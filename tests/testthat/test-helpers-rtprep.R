@@ -652,6 +652,78 @@ test_that("ezdm_summary_stats() 4par correction can take a boundary below two re
   expect_lte(result$n_upper, result$n_trials)
 })
 
+test_that("ezdm_summary_stats() leaves out RTs outside numeric bounds and counts them as contaminants", {
+  rt_in <- .contaminated_rt(170, 30)
+  rt <- c(rt_in, 0.05, 0.08, 6, 9)
+  response <- c(rep(c(1L, 1L, 1L, 0L), 50), 1L, 0L, 0L, 0L)
+  inside <- seq_along(rt_in)
+  bound <- c(0.1, 4)
+
+  expect_warning(
+    expect_warning(
+      result <- ezdm_summary_stats(rt, response, contaminant_bound = bound),
+      "above the bound are left out of the summary statistics and counted as contaminants"
+    ),
+    "below the bound are left out"
+  )
+  alone <- ezdm_summary_stats(rt_in, response[inside], contaminant_bound = bound)
+  expect_equal(result[c("mean_rt", "var_rt", "n_upper", "n_trials")],
+               alone[c("mean_rt", "var_rt", "n_upper", "n_trials")])
+  expect_equal(result$contaminant_prop, (4 + 200 * alone$contaminant_prop) / 204)
+  expect_equal(result$n_trials, round(204 * (1 - result$contaminant_prop)))
+
+  # the robust fallback of an unconverged EM rests on the same trials
+  fallback <- suppressWarnings(
+    ezdm_summary_stats(rt, response, contaminant_bound = bound, maxit = 1)
+  )
+  expect_equal(fallback$mean_rt, median(rt_in))
+  expect_equal(fallback$var_rt, (IQR(rt_in) / 1.349)^2)
+  expect_equal(fallback$n_upper, 150L)
+  expect_equal(fallback$n_trials, 200L)
+  expect_equal(fallback$contaminant_prop, 4 / 204)
+
+  by_boundary <- suppressWarnings(ezdm_summary_stats(
+    rt, response, version = "4par", contaminant_bound = bound, maxit = 1
+  ))
+  upper <- rt_in[response[inside] == 1]
+  lower <- rt_in[response[inside] == 0]
+  expect_equal(by_boundary$mean_rt_upper, median(upper))
+  expect_equal(by_boundary$mean_rt_lower, median(lower))
+  expect_equal(by_boundary$n_upper, 150L)
+  expect_equal(by_boundary$n_trials, 200L)
+  expect_equal(by_boundary$contaminant_prop_upper, 1 / 151)
+  expect_equal(by_boundary$contaminant_prop_lower, 3 / 53)
+
+  # min_trials is compared with the trials left inside the bounds
+  few <- suppressWarnings(
+    ezdm_summary_stats(rt, response, contaminant_bound = bound, min_trials = 201)
+  )
+  expect_identical(c(few$mean_rt, few$var_rt), c(NA_real_, NA_real_))
+  expect_equal(few$n_trials, 200L)
+  expect_equal(few$contaminant_prop, 4 / 204)
+
+  none <- suppressWarnings(
+    ezdm_summary_stats(rt, response, contaminant_bound = c(20, 30))
+  )
+  expect_identical(c(none$mean_rt, none$var_rt), c(NA_real_, NA_real_))
+  expect_equal(c(none$n_upper, none$n_trials, none$contaminant_prop), c(0, 0, 1))
+
+  # the methods without a mixture do not use the bounds
+  expect_warning(
+    expect_warning(
+      simple <- ezdm_summary_stats(rt, response, method = "simple",
+                                   contaminant_bound = bound),
+      "above the bound cannot be classified as contaminants"
+    ),
+    "below the bound cannot be classified"
+  )
+  expect_equal(c(simple$mean_rt, simple$n_trials), c(mean(rt), 204))
+  robust <- suppressWarnings(
+    ezdm_summary_stats(rt, response, method = "robust", contaminant_bound = bound)
+  )
+  expect_equal(c(robust$mean_rt, robust$n_trials), c(median(rt), 204))
+})
+
 test_that("ezdm_summary_stats() is deterministic across repeated calls", {
   rt <- .contaminated_rt(170, 30)
   response <- rep(c(1L, 1L, 1L, 0L), length.out = 200)
@@ -1096,17 +1168,46 @@ test_that("ezcdm_summary_stats() widens data-driven bounds by half the data rang
   expect_gt(plain$contaminant_prop - default$contaminant_prop, 0.01)
 })
 
-# same reference method; a trial above 3 s has the cognitive component only
-test_that("ezcdm_summary_stats() warns about RTs outside numeric bounds and keeps them at full weight", {
+test_that("ezcdm_summary_stats() leaves out RTs outside numeric bounds and counts them as contaminants", {
   cell <- ezcdm_contaminated_cell()
+  inside <- cell$rt <= 3
   out <- collect_warnings(ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = c(0.05, 3)))
   expect_length(out$warnings, 1L)
   expect_match(out$warnings, "Upper contaminant bound \\(3\\) is less than the maximum observed RT")
-  expect_mixture_statistics(out$value, c(
-    mean_angle = 0.503472901, var_angle = 0.199943482, mean_rt = 1.00121553,
-    var_rt = 0.484365680, contaminant_prop = 0.0930890531
-  ))
+  expect_match(out$warnings, "left out of the summary statistics and counted as contaminants")
+  alone <- ezcdm_summary_stats(cell$angle[inside], cell$rt[inside], contaminant_bound = c(0.05, 3))
+  expect_equal(out$value[1:5], alone[1:5])
+  expect_equal(out$value$contaminant_prop,
+               1 - sum(inside) * (1 - alone$contaminant_prop) / nrow(cell))
 
+  # a clean cell fails the BIC gate, so the statistics are the plain ones of the inside trials
+  angle <- 0.2 + qnorm(ppoints(60), sd = 0.4)[c(seq(1, 59, 2), seq(2, 60, 2))]
+  rt <- 0.3 + qgamma(ppoints(60), shape = 5, rate = 10)
+  all_angle <- c(angle, 3, -2.5, 2.8)
+  all_rt <- c(rt, 0.05, 6, 9)
+  plain <- c(
+    mean_angle = atan2(mean(sin(angle)), mean(cos(angle))),
+    var_angle = 1 - sqrt(mean(cos(angle))^2 + mean(sin(angle))^2),
+    mean_rt = mean(rt), var_rt = var(rt), n_trials = 60, contaminant_prop = 3 / 63
+  )
+  result <- suppressWarnings(ezcdm_summary_stats(all_angle, all_rt, contaminant_bound = c(0.1, 4)))
+  expect_equal(unlist(result), plain)
+
+  # too few trials left inside the bounds for the mixture
+  out <- collect_warnings(ezcdm_summary_stats(all_angle, all_rt, contaminant_bound = c(0.1, 4),
+                                              min_trials = 61))
+  expect_match(out$warnings, "Fewer than min_trials \\(61\\) complete trials inside the contaminant bounds",
+               all = FALSE)
+  expect_equal(unlist(out$value), plain)
+
+  none <- suppressWarnings(ezcdm_summary_stats(all_angle, all_rt, contaminant_bound = c(20, 30)))
+  expect_identical(none$n_trials, 0L)
+  expect_identical(none$contaminant_prop, 1)
+  expect_true(all(is.na(none[1:4])))
+})
+
+test_that("ezcdm_summary_stats() warns about bounds that do not cover the RTs", {
+  cell <- ezcdm_contaminated_cell()
   out <- collect_warnings(ezcdm_summary_stats(cell$angle, cell$rt, contaminant_bound = c(0.2, 4)))
   expect_length(out$warnings, 1L)
   expect_match(out$warnings, "Lower contaminant bound \\(0.2\\) is greater than the minimum observed RT")
@@ -1221,7 +1322,7 @@ test_that("flag_contaminant_rts() warns when lower bound > min RT", {
 
   expect_warning(
     flag_contaminant_rts(rt, contaminant_bound = c(0.3, "max")),
-    "Lower contaminant bound.*greater than the minimum observed RT"
+    "Lower contaminant bound.*greater than the minimum observed RT.*cannot be classified as contaminants"
   )
 })
 
@@ -1230,7 +1331,7 @@ test_that("flag_contaminant_rts() warns when upper bound < max RT", {
 
   expect_warning(
     flag_contaminant_rts(rt, contaminant_bound = c("min", 1.0)),
-    "Upper contaminant bound.*less than the maximum observed RT"
+    "Upper contaminant bound.*less than the maximum observed RT.*cannot be classified as contaminants"
   )
 })
 
