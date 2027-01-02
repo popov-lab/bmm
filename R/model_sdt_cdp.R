@@ -227,6 +227,13 @@ settable_link_functions.sdt_cdp <- function(model) {
 #' split.
 #' `r model_docs(.model_sdt_cdp(n_new = 3, n_old = 3, judgment = "judgment", confidence = "confidence"), components = "trial_level")`
 #'
+#' **Validation.** bmm 1.5.0 has no simulation-based calibration or
+#' parameter-recovery study of `sdt_cdp()`, for one row per trial or for count
+#' columns. What has been checked: the category probabilities of the Stan code
+#' against an R implementation, and that implementation against numerical
+#' integration, for all judgment categories down to probabilities of about
+#' 1e-13.
+#'
 #' **Variants via the formula.** By default `sigmar`, `rho`, and `kcrit` are
 #' fixed (equal recollection variance, independent F and R, no Know/Guess
 #' split), recovering the classic independent-process CDP. Free them through the
