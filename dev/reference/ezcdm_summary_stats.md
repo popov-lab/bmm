@@ -76,17 +76,19 @@ ezcdm_summary_stats(
   are extended by half the data range on each side (at least 0.1 s), as
   in
   [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md).
-  A reaction time outside numeric bounds cannot be classified as a
-  contaminant: it stays in the statistics at full weight, and a warning
-  says that the bounds do not cover the data. Only used when
-  `method = "mixture"`. See Details for what the buffer costs.
+  A trial with a reaction time outside numeric bounds is left out of all
+  four statistics and of `n_trials`, and counts as a contaminant in
+  `contaminant_prop`, with a warning. Only used when
+  `method = "mixture"`: "simple" and "robust" keep every trial. See
+  Details for what the buffer costs.
 
 - min_trials:
 
-  Integer. Minimum number of complete trials required to fit the
-  mixture. Cells with fewer trials fall back to `method = "simple"` with
-  a warning, rather than returning `NA`, so that small cells still yield
-  usable statistics. Default is 10. This differs from
+  Integer. Minimum number of complete trials, inside
+  `contaminant_bound`, required to fit the mixture. Cells with fewer
+  trials fall back to `method = "simple"` with a warning, rather than
+  returning `NA`, so that small cells still yield usable statistics.
+  Default is 10. This differs from
   [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md),
   where a cell below `min_trials` gets `NA` reaction-time statistics
   under every method.
@@ -99,7 +101,8 @@ ezcdm_summary_stats(
 - max_contaminant:
 
   Numeric. Maximum allowed contaminant proportion (0 \< max \<= 1).
-  Estimates are clipped to this value. Default is 0.5.
+  Estimates are clipped to this value. Default is 0.5. Trials outside
+  `contaminant_bound` come on top of it.
 
 - maxit:
 
@@ -125,16 +128,20 @@ A 1-row `data.frame` with columns
 
 - `n_trials`: integer, the number of complete trials used. For
   `method = "mixture"` this is the *effective* number of non-contaminant
-  trials, `round(sum(w))` over the mixture responsibilities `w`, because
-  that is the count the corrected statistics actually rest on; it is the
-  number of complete trials when the mixture fails the BIC gate
+  trials, `round(sum(w))` over the mixture responsibilities `w` of the
+  trials inside `contaminant_bound`, because that is the count the
+  corrected statistics actually rest on; it is the number of trials
+  inside the bounds when the mixture fails the BIC gate
 
-- `contaminant_prop`: for `method = "mixture"`, the share of trials the
-  mixture assigns to the contaminant component, `1 - sum(w) / n`. It is
-  0 when the mixture fails the BIC gate, and it can lie slightly above
-  `max_contaminant` when the proportion is clipped, because the clip
-  bounds the mixing proportion, not the responsibilities. `NA` for the
-  "simple" and "robust" methods
+- `contaminant_prop`: for `method = "mixture"`, the share of all
+  complete trials that are contaminants, `1 - sum(w) / n`: those outside
+  the bounds and those the mixture assigns to the contaminant component.
+  When the mixture fails the BIC gate or is not fitted for lack of
+  trials, it is the share outside the bounds (0, or `NA` for too few
+  trials, if none is outside). It can lie above `max_contaminant`, which
+  bounds the mixing proportion among the trials inside, not the
+  responsibilities or the trials outside. `NA` for the "simple" and
+  "robust" methods
 
 If no trial is complete, including for empty input, all statistics are
 `NA` and `n_trials` is 0.
@@ -209,16 +216,16 @@ model. Decision times are right-skewed, so a handful of genuinely slow
 trials look like contaminants to any parametric reaction-time component,
 and because `var_rt` is dominated by its tail, down-weighting even one
 of them can cut the variance substantially. Gating on BIC makes
-`method = "mixture"` return the plain statistics, with
-`contaminant_prop = 0`, when there is no evidence of contamination: in
-200 simulated contaminant-free cells of 150 trials, every row equalled
-the `"simple"` one. The gate can still pass by chance: in a second
-simulation it did so in 3, 1 and 1 of 300 contaminant-free cells of 50,
-150 and 300 trials. Such a cell can change a lot: in the three cells of
-50 trials, `var_rt` fell by 9%, 46% and 69%. If the EM stops at `maxit`
-without converging, the gate judges its last iterate, which is returned
-if it passes; otherwise the plain statistics are returned. Both cases
-warn.
+`method = "mixture"` return the plain statistics of the trials inside
+`contaminant_bound`, with `contaminant_prop = 0` if no trial is outside,
+when there is no evidence of contamination among them: in 200 simulated
+contaminant-free cells of 150 trials, every row equalled the `"simple"`
+one. The gate can still pass by chance: in a second simulation it did so
+in 3, 1 and 1 of 300 contaminant-free cells of 50, 150 and 300 trials.
+Such a cell can change a lot: in the three cells of 50 trials, `var_rt`
+fell by 9%, 46% and 69%. If the EM stops at `maxit` without converging,
+the gate judges its last iterate, which is returned if it passes;
+otherwise the plain statistics are returned. Both cases warn.
 
 The data-driven bounds are widened by half the data range on each side,
 as in

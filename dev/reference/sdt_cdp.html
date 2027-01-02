@@ -222,7 +222,13 @@ split.</p><ul><li><p><strong>Requirements for one row per trial:</strong></p>
 <li><p><code>bmm(..., threads = n)</code> with <code>backend = "cmdstanr"</code> evaluates the likelihood on <code>n</code> threads per chain, which shortens trial-level fits on a machine with cores to spare.</p></li>
 <li><p><code>ppp(fit, participant = "id")</code> names the participant when the formula has more than one grouping variable, such as item terms.</p></li>
 </ul></li>
-</ul><p><strong>Variants via the formula.</strong> By default <code>sigmar</code>, <code>rho</code>, and <code>kcrit</code> are
+</ul><p><strong>Validation.</strong> bmm 1.5.0 has no simulation-based calibration or
+parameter-recovery study of <code>sdt_cdp()</code>, for one row per trial or for count
+columns. What has been checked: the category probabilities of the Stan code
+against an R implementation, and that implementation against numerical
+integration, for all judgment categories down to probabilities of about
+1e-13.</p>
+<p><strong>Variants via the formula.</strong> By default <code>sigmar</code>, <code>rho</code>, and <code>kcrit</code> are
 fixed (equal recollection variance, independent F and R, no Know/Guess
 split), recovering the classic independent-process CDP. Free them through the
 formula:</p><ul><li><p><code>sigmar ~ 1</code> estimates unequal recollection variance.</p></li>

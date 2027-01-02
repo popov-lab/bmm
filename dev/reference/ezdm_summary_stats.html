@@ -124,7 +124,12 @@ or the special strings "min" and "max" to use data-driven bounds (default):</p><
 <li><p>"max": Use the maximum RT in each group, plus a 50\<!-- % buffer --></p></li>
 <li><p>Numeric: Fixed bounds, e.g., c(0.1, 3.0)</p></li>
 </ul><p>The buffer extends data-driven bounds to ensure conservative estimates.
-Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"), c("min", 3.0)</p></dd>
+Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"), c("min", 3.0)</p>
+<p>With <code>method = "mixture"</code>, a reaction time outside numeric bounds is left
+out of <code>mean_rt</code> and <code>var_rt</code> and of <code>n_upper</code> and <code>n_trials</code>, and counts
+as a contaminant in <code>contaminant_prop</code>, with a warning. The methods
+"simple" and "robust" do not use the bounds: every reaction time stays in,
+and the warning only says that the bounds do not cover the data.</p></dd>
 
 
 <dt id="arg-min-trials">min_trials<a class="anchor" aria-label="anchor" href="#arg-min-trials"></a></dt>
@@ -132,9 +137,10 @@ Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"), c("min", 3.0)</p></dd>
 summaries, which are NA with fewer. Compared against the total number of
 trials for <code>version = "3par"</code> and against each boundary's own count for
 <code>version = "4par"</code>, so the two versions can disagree about whether the
-same cell is corrected. For <code>version = "4par"</code>, <code><a href="bmm.html">bmm()</a></code> still fits a cell
-whose summaries at one or both boundaries are NA, through its response
-counts. Default is 10. In <code><a href="ezcdm_summary_stats.html">ezcdm_summary_stats()</a></code>, <code>min_trials</code> only
+same cell is corrected. With <code>method = "mixture"</code>, both counts are without
+the trials outside numeric <code>contaminant_bound</code>. For <code>version = "4par"</code>,
+<code><a href="bmm.html">bmm()</a></code> still fits a cell whose summaries at one or both boundaries are NA,
+through its response counts. Default is 10. In <code><a href="ezcdm_summary_stats.html">ezcdm_summary_stats()</a></code>, <code>min_trials</code> only
 decides whether the mixture is fitted, and smaller cells get the simple
 statistics instead of <code>NA</code></p></dd>
 
@@ -147,7 +153,9 @@ algorithm. Default is 0.05</p></dd>
 <dt id="arg-max-contaminant">max_contaminant<a class="anchor" aria-label="anchor" href="#arg-max-contaminant"></a></dt>
 <dd><p>Numeric. Maximum allowed contaminant proportion
 (0 &lt; max &lt;= 1). Estimates are clipped to this value to prevent inflated
-contaminant proportions. Default is 0.5</p></dd>
+contaminant proportions. Default is 0.5. It limits the share the mixture
+finds inside <code>contaminant_bound</code>; trials outside come on top, so
+<code>contaminant_prop</code> can exceed it.</p></dd>
 
 
 <dt id="arg-maxit">maxit<a class="anchor" aria-label="anchor" href="#arg-maxit"></a></dt>
@@ -177,10 +185,16 @@ and needs no such assumption.</p></dd>
 <code>mean_rt_upper</code>, <code>mean_rt_lower</code>, <code>var_rt_upper</code>, <code>var_rt_lower</code>,
 <code>n_upper</code>, <code>n_trials</code>, <code>contaminant_prop_upper</code>, <code>contaminant_prop_lower</code>.</p>
 <p><code>n_upper</code> and <code>n_trials</code> count the responses the reported moments rest on.
-Whenever a contaminant proportion was estimated, the expected number of
-contaminants is removed from both counts and the result is rounded; with
-<code>method = "simple"</code>, <code>method = "robust"</code>, or an EM that did not converge,
-they are the raw counts.</p>
+With <code>method = "mixture"</code>, trials outside <code>contaminant_bound</code> are not
+counted. Whenever the mixture estimated a contaminant proportion, the
+expected number of contaminants among the other trials is also removed from
+both counts and the result is rounded. With <code>method = "simple"</code> or
+<code>method = "robust"</code> they are the raw counts.</p>
+<p><code>contaminant_prop</code> is the share of all trials of the cell (of the boundary
+for <code>version = "4par"</code>) that are contaminants: those outside the bounds
+plus those the mixture finds inside them. Without an estimate from the
+mixture (too few trials, or an EM that did not converge) it is the share
+outside the bounds, and <code>NA</code> if no trial is outside.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -191,10 +205,12 @@ mixture model with two components: a uniform distribution for
 contaminants and a parametric RT distribution for true responses.
 Robust moments are then extracted from the fitted parametric component.</p>
 <p>The returned counts describe the same responses as the returned moments.
-For <code>version = "3par"</code> the estimated contaminants are shared between the
-boundaries at <code>guess_rate</code>; a cell whose observed accuracy lies outside
-<code>[guess_rate * p, 1 - p * (1 - guess_rate)]</code> for an estimated proportion
-<code>p</code> cannot have arisen that way, so the contaminants are removed
+The response of a trial outside the bounds is known, so it is removed from
+its own boundary. For <code>version = "3par"</code> the contaminants the mixture
+estimates inside the bounds are shared between the boundaries at
+<code>guess_rate</code>; a cell whose observed accuracy among the trials inside lies
+outside <code>[guess_rate * p, 1 - p * (1 - guess_rate)]</code> for an estimated
+proportion <code>p</code> cannot have arisen that way, so the contaminants are removed
 proportionally from both boundaries instead, leaving the observed accuracy
 unchanged apart from rounding, and a warning is issued. For
 <code>version = "4par"</code> each boundary is corrected by its own estimate.</p>
@@ -228,9 +244,9 @@ probabilities, <code><a href="ezdm.html">ezdm()</a></code> for fitting the EZ-Di
 <span class="r-in"><span><span class="co"># 4par version with separate upper/lower moments</span></span></span>
 <span class="r-in"><span><span class="fu">ezdm_summary_stats</span><span class="op">(</span><span class="va">rt</span>, <span class="va">response</span>, version <span class="op">=</span> <span class="st">"4par"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    mean_rt_upper mean_rt_lower var_rt_upper var_rt_lower n_upper n_trials</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> mu     0.7751185     0.7755717   0.04176804    0.0161435      82      100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> mu     0.7751185     0.7755742   0.04176804   0.01614321      82      100</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    contaminant_prop_upper contaminant_prop_lower</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> mu           5.349368e-08           5.214748e-08</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> mu           5.349368e-08           4.963068e-08</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

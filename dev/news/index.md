@@ -625,6 +625,11 @@
   names no column: “Number of trials must be non-negative integers”, or
   “‘vint’ requires whole numbers as input” with `version = "4par"`
   ([\#524](https://github.com/popov-lab/bmm/issues/524)).
+- [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) stopped
+  with “Variance of RT must be positive” without saying where. The error
+  now names the rows and columns. With `version = "4par"` it also says
+  how to keep such a row: set that boundary’s mean and variance of RT to
+  `NA`, and it enters the model through the response counts only.
 
 #### Deprecated functions and arguments
 
@@ -835,6 +840,16 @@
   [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md), is listed
   under each of them
   ([\#554](https://github.com/popov-lab/bmm/issues/554)).
+- [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
+  with `method = "mixture"` (the default) now counts a reaction time
+  outside numeric `contaminant_bound` as a contaminant: it is left out
+  of `n_upper` and `n_trials` and included in `contaminant_prop`.
+  Before, it was left out of `mean_rt` and `var_rt` but still counted;
+  if the mixture model could not be fitted, it stayed in those too, and
+  is now left out. A cell, or with `version = "4par"` a boundary, with
+  fewer than `min_trials` reaction times inside the bounds now gets `NA`
+  for the mean and variance. Recompute the summaries and refit if your
+  bounds did not cover your data.
 - bmm no longer imports the fs package; `bmm(file = )` still creates a
   missing directory for the file. A `file` of `NA` or `character(0)` now
   stops with “‘file’ must be a single string.”

@@ -124,18 +124,18 @@ used when <code>method = "robust"</code>.</p></dd>
 seconds) of the uniform contaminant distribution over reaction times. Can
 be numeric values or the strings "min" and "max" for data-driven bounds
 (default), which are extended by half the data range on each side (at
-least 0.1 s), as in <code><a href="ezdm_summary_stats.html">ezdm_summary_stats()</a></code>. A reaction time outside
-numeric bounds cannot be classified as a contaminant: it stays in the
-statistics at full weight, and a warning says that the bounds do not cover
-the data. Only used when <code>method = "mixture"</code>. See Details for what the
-buffer costs.</p></dd>
+least 0.1 s), as in <code><a href="ezdm_summary_stats.html">ezdm_summary_stats()</a></code>. A trial with a reaction time
+outside numeric bounds is left out of all four statistics and of
+<code>n_trials</code>, and counts as a contaminant in <code>contaminant_prop</code>, with a
+warning. Only used when <code>method = "mixture"</code>: "simple" and "robust" keep
+every trial. See Details for what the buffer costs.</p></dd>
 
 
 <dt id="arg-min-trials">min_trials<a class="anchor" aria-label="anchor" href="#arg-min-trials"></a></dt>
-<dd><p>Integer. Minimum number of complete trials required to fit
-the mixture. Cells with fewer trials fall back to <code>method = "simple"</code> with
-a warning, rather than returning <code>NA</code>, so that small cells still yield
-usable statistics. Default is 10. This differs from
+<dd><p>Integer. Minimum number of complete trials, inside
+<code>contaminant_bound</code>, required to fit the mixture. Cells with fewer trials
+fall back to <code>method = "simple"</code> with a warning, rather than returning
+<code>NA</code>, so that small cells still yield usable statistics. Default is 10. This differs from
 <code><a href="ezdm_summary_stats.html">ezdm_summary_stats()</a></code>, where a cell below <code>min_trials</code> gets <code>NA</code>
 reaction-time statistics under every method.</p></dd>
 
@@ -147,7 +147,8 @@ algorithm. Default is 0.05.</p></dd>
 
 <dt id="arg-max-contaminant">max_contaminant<a class="anchor" aria-label="anchor" href="#arg-max-contaminant"></a></dt>
 <dd><p>Numeric. Maximum allowed contaminant proportion
-(0 &lt; max &lt;= 1). Estimates are clipped to this value. Default is 0.5.</p></dd>
+(0 &lt; max &lt;= 1). Estimates are clipped to this value. Default is 0.5. Trials
+outside <code>contaminant_bound</code> come on top of it.</p></dd>
 
 
 <dt id="arg-maxit">maxit<a class="anchor" aria-label="anchor" href="#arg-maxit"></a></dt>
@@ -169,15 +170,19 @@ length, in \([0, 1]\)</p></li>
 <li><p><code>var_rt</code>: variance of the reaction times (denominator <code>n - 1</code>)</p></li>
 <li><p><code>n_trials</code>: integer, the number of complete trials used. For
 <code>method = "mixture"</code> this is the <em>effective</em> number of non-contaminant
-trials, <code>round(sum(w))</code> over the mixture responsibilities <code>w</code>, because
-that is the count the corrected statistics actually rest on; it is the
-number of complete trials when the mixture fails the BIC gate</p></li>
-<li><p><code>contaminant_prop</code>: for <code>method = "mixture"</code>, the share of trials
-the mixture assigns to the contaminant component, <code>1 - sum(w) / n</code>. It
-is 0 when the mixture fails the BIC gate, and it can lie slightly above
-<code>max_contaminant</code> when the proportion is clipped, because the clip
-bounds the mixing proportion, not the responsibilities. <code>NA</code> for the
-"simple" and "robust" methods</p></li>
+trials, <code>round(sum(w))</code> over the mixture responsibilities <code>w</code> of the
+trials inside <code>contaminant_bound</code>, because that is the count the
+corrected statistics actually rest on; it is the number of trials inside
+the bounds when the mixture fails the BIC gate</p></li>
+<li><p><code>contaminant_prop</code>: for <code>method = "mixture"</code>, the share of all
+complete trials that are contaminants, <code>1 - sum(w) / n</code>: those outside
+the bounds and those the mixture assigns to the contaminant component.
+When the mixture fails the BIC gate or is not fitted for lack of
+trials, it is the share outside the bounds (0, or <code>NA</code> for too few
+trials, if none is outside). It can lie above <code>max_contaminant</code>, which
+bounds the mixing proportion among the trials inside, not the
+responsibilities or the trials outside. <code>NA</code> for the "simple" and
+"robust" methods</p></li>
 </ul><p>If no trial is complete, including for empty input, all statistics are
 <code>NA</code> and <code>n_trials</code> is 0.</p>
     </div>
@@ -247,8 +252,9 @@ model. Decision times are right-skewed, so a handful of genuinely slow
 trials look like contaminants to any parametric reaction-time component,
 and because <code>var_rt</code> is dominated by its tail, down-weighting even one of
 them can cut the variance substantially. Gating on BIC makes
-<code>method = "mixture"</code> return the plain statistics, with
-<code>contaminant_prop = 0</code>, when there is no evidence of contamination: in 200
+<code>method = "mixture"</code> return the plain statistics of the trials inside
+<code>contaminant_bound</code>, with <code>contaminant_prop = 0</code> if no trial is outside,
+when there is no evidence of contamination among them: in 200
 simulated contaminant-free cells of 150 trials, every row equalled the
 <code>"simple"</code> one. The gate can still pass by chance: in a second simulation
 it did so in 3, 1 and 1 of 300 contaminant-free cells of 50, 150 and 300

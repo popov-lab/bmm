@@ -116,7 +116,7 @@ bind_rows(
 #>       method   mean_rt     var_rt  accuracy contaminant_prop
 #> ...1  simple 0.8231905 0.39684254 0.4752726               NA
 #> ...2  robust 0.6440000 0.05804206 0.4752726               NA
-#> mu   mixture 0.7500007 0.11365692 0.4745630       0.02797803
+#> mu   mixture 0.7500167 0.11366855 0.4745630       0.02797529
 ```
 
 The mixture method also returns a contamination proportion estimate. The
@@ -268,7 +268,8 @@ right-skewed, so a few genuinely slow trials look like contaminants to
 any parametric response-time component, and since `var_rt` is dominated
 by its tail, down-weighting even one of them can cut the variance
 substantially. When the gate rejects the mixture, the `"simple"`
-statistics are returned with `contaminant_prop = 0`. In 200 simulated
+statistics of the trials inside the bounds are returned, with
+`contaminant_prop = 0` if no trial is outside. In 200 simulated
 contaminant-free cells of 150 trials (drift rate, boundary and
 non-decision time varying around 2, 1.5 and 0.3 s), all 200 rows
 equalled the `"simple"` ones. The gate can still pass by chance: in a
@@ -278,18 +279,19 @@ cells of 50 trials, `var_rt` fell by 9%, 46% and 69%.
 
 **An EM that does not converge is still judged by the gate.** If the EM
 stops at `maxit`, the gate is applied to its last iterate, which is
-returned if it passes; otherwise the `"simple"` statistics are returned.
-Both cases warn.
+returned if it passes; otherwise the `"simple"` statistics of the trials
+inside the bounds are returned. Both cases warn.
 [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
 falls back to robust moments instead.
 
 **`min_trials` applies to the mixture only.** Under
-`method = "mixture"`, a cell with fewer complete trials than
-`min_trials` gets the `"simple"` statistics with a warning; `"simple"`
-and `"robust"` ignore `min_trials`.
+`method = "mixture"`, a cell with fewer than `min_trials` complete
+trials inside the bounds gets the `"simple"` statistics of those trials
+with a warning; `"simple"` and `"robust"` ignore `min_trials`.
 [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
-returns `NA` response-time statistics for such a cell under every
-method.
+returns `NA` response-time statistics below `min_trials` under every
+method; only `"mixture"` leaves the trials outside the bounds out of
+that count.
 
 The `"robust"` method corrects the response times only; with
 `robust_scale = "iqr"` it is the robust EZ-CDM of Qarehdaghi and Amani
@@ -340,12 +342,12 @@ flagged <- rr98_subset |>
 
 head(flagged)
 #>      rt response strength correct contam_prob
-#> 1 0.801    upper        8    TRUE 0.002308139
-#> 2 0.680    upper        7    TRUE 0.001600085
-#> 3 0.694    lower       19    TRUE 0.001669139
-#> 4 0.582    lower       21   FALSE 0.001215291
-#> 5 0.925    upper       19   FALSE 0.003360123
-#> 6 0.605    upper       10    TRUE 0.001286935
+#> 1 0.801    upper        8    TRUE 0.002307908
+#> 2 0.680    upper        7    TRUE 0.001599957
+#> 3 0.694    lower       19    TRUE 0.001669002
+#> 4 0.582    lower       21   FALSE 0.001215208
+#> 5 0.925    upper       19   FALSE 0.003359718
+#> 6 0.605    upper       10    TRUE 0.001286845
 ```
 
 Diagnostics (convergence, parameters, log-likelihood) are available via
@@ -356,7 +358,7 @@ Diagnostics (convergence, parameters, log-likelihood) are available via
 probs <- flag_contaminant_rts(rr98_subset$rt)
 attr(probs, "diagnostics")
 #>   mixture_params contaminant_prop converged iterations    loglik n_trials
-#> 1   0.420731....       0.02797803      TRUE         13 -926.5734     3943
+#> 1   0.420729....       0.02797529      TRUE         12 -926.5735     3943
 #>   distribution     method
 #> 1   exgaussian mixture_em
 ```
@@ -521,7 +523,7 @@ ezdm_data |>
 #> 3 kr    speed                      0.00241                0.00362
 #> 4 kr    accuracy                   0.0147                 0.0284 
 #> 5 nh    speed                      0.00257                0.00155
-#> 6 nh    accuracy                   0.0396                 0.0505
+#> 6 nh    accuracy                   0.0396                 0.0506
 ```
 
 ``` r
@@ -595,7 +597,7 @@ case_study_data |>
 #>   instruction original_n filtered_n removed_pct
 #>   <fct>            <int>      <int>       <dbl>
 #> 1 speed            12153      12130         0.2
-#> 2 accuracy         12205      11876         2.7
+#> 2 accuracy         12205      11877         2.7
 ```
 
 Both workflows pick up on contamination differences between instruction
@@ -619,9 +621,15 @@ enough data to work with.
 The default data-driven bounds (`c("min", "max")`) adapt the uniform
 component to the observed RT range and work well in most cases. If you
 need fixed bounds for cross-study comparability, specify them explicitly
-(e.g., `contaminant_bound = c(0.1, 3.0)`). RTs outside the contaminant
-bounds receive a contamination probability of zero, so ensure that
-implausible RTs are filtered beforehand.
+(e.g., `contaminant_bound = c(0.1, 3.0)`).
+[`flag_contaminant_rts()`](https://venpopov.com/bmm/dev/reference/flag_contaminant_rts.md)
+gives RTs outside the contaminant bounds a contamination probability of
+zero, whereas
+[`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
+and
+[`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+with `method = "mixture"` leave them out and count them as contaminants,
+so ensure that implausible RTs are filtered beforehand.
 
 The ex-Gaussian distribution is a safe starting point. Try log-normal if
 you have heavy tails, or inverse Gaussian if you want a closer match to
@@ -643,10 +651,11 @@ and
 have no such attribute.
 [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
 warns and falls back to robust moments, and the trial counts (`n_upper`,
-`n_trials`) stay the raw counts.
+`n_trials`) are the raw counts of the trials inside the bounds.
 [`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
 warns and applies the BIC gate to the last iterate: it returns that
-iterate if the gate passes and the `"simple"` statistics otherwise.
+iterate if the gate passes and the `"simple"` statistics of the trials
+inside the bounds otherwise.
 
 If estimated contamination rates exceed 20%, first check that RTs are in
 seconds, not milliseconds. Then verify your bounds. If the rates still

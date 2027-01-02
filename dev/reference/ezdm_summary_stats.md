@@ -87,13 +87,22 @@ ezdm_summary_stats(
   estimates. Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"),
   c("min", 3.0)
 
+  With `method = "mixture"`, a reaction time outside numeric bounds is
+  left out of `mean_rt` and `var_rt` and of `n_upper` and `n_trials`,
+  and counts as a contaminant in `contaminant_prop`, with a warning. The
+  methods "simple" and "robust" do not use the bounds: every reaction
+  time stays in, and the warning only says that the bounds do not cover
+  the data.
+
 - min_trials:
 
   Integer. Minimum number of trials required for the RT summaries, which
   are NA with fewer. Compared against the total number of trials for
   `version = "3par"` and against each boundary's own count for
   `version = "4par"`, so the two versions can disagree about whether the
-  same cell is corrected. For `version = "4par"`,
+  same cell is corrected. With `method = "mixture"`, both counts are
+  without the trials outside numeric `contaminant_bound`. For
+  `version = "4par"`,
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) still fits a
   cell whose summaries at one or both boundaries are NA, through its
   response counts. Default is 10. In
@@ -110,7 +119,9 @@ ezdm_summary_stats(
 
   Numeric. Maximum allowed contaminant proportion (0 \< max \<= 1).
   Estimates are clipped to this value to prevent inflated contaminant
-  proportions. Default is 0.5
+  proportions. Default is 0.5. It limits the share the mixture finds
+  inside `contaminant_bound`; trials outside come on top, so
+  `contaminant_prop` can exceed it.
 
 - maxit:
 
@@ -141,10 +152,17 @@ A 1-row `data.frame`. For version = "3par": `mean_rt`, `var_rt`,
 `contaminant_prop_lower`.
 
 `n_upper` and `n_trials` count the responses the reported moments rest
-on. Whenever a contaminant proportion was estimated, the expected number
-of contaminants is removed from both counts and the result is rounded;
-with `method = "simple"`, `method = "robust"`, or an EM that did not
-converge, they are the raw counts.
+on. With `method = "mixture"`, trials outside `contaminant_bound` are
+not counted. Whenever the mixture estimated a contaminant proportion,
+the expected number of contaminants among the other trials is also
+removed from both counts and the result is rounded. With
+`method = "simple"` or `method = "robust"` they are the raw counts.
+
+`contaminant_prop` is the share of all trials of the cell (of the
+boundary for `version = "4par"`) that are contaminants: those outside
+the bounds plus those the mixture finds inside them. Without an estimate
+from the mixture (too few trials, or an EM that did not converge) it is
+the share outside the bounds, and `NA` if no trial is outside.
 
 ## Details
 
@@ -156,13 +174,16 @@ contaminants and a parametric RT distribution for true responses. Robust
 moments are then extracted from the fitted parametric component.
 
 The returned counts describe the same responses as the returned moments.
-For `version = "3par"` the estimated contaminants are shared between the
-boundaries at `guess_rate`; a cell whose observed accuracy lies outside
-`[guess_rate * p, 1 - p * (1 - guess_rate)]` for an estimated proportion
-`p` cannot have arisen that way, so the contaminants are removed
-proportionally from both boundaries instead, leaving the observed
-accuracy unchanged apart from rounding, and a warning is issued. For
-`version = "4par"` each boundary is corrected by its own estimate.
+The response of a trial outside the bounds is known, so it is removed
+from its own boundary. For `version = "3par"` the contaminants the
+mixture estimates inside the bounds are shared between the boundaries at
+`guess_rate`; a cell whose observed accuracy among the trials inside
+lies outside `[guess_rate * p, 1 - p * (1 - guess_rate)]` for an
+estimated proportion `p` cannot have arisen that way, so the
+contaminants are removed proportionally from both boundaries instead,
+leaving the observed accuracy unchanged apart from rounding, and a
+warning is issued. For `version = "4par"` each boundary is corrected by
+its own estimate.
 
 This function is designed to work with
 [`dplyr::group_by()`](https://dplyr.tidyverse.org/reference/group_by.html)
@@ -199,7 +220,7 @@ ezdm_summary_stats(rt, response)
 # 4par version with separate upper/lower moments
 ezdm_summary_stats(rt, response, version = "4par")
 #>    mean_rt_upper mean_rt_lower var_rt_upper var_rt_lower n_upper n_trials
-#> mu     0.7751185     0.7755717   0.04176804    0.0161435      82      100
+#> mu     0.7751185     0.7755742   0.04176804   0.01614321      82      100
 #>    contaminant_prop_upper contaminant_prop_lower
-#> mu           5.349368e-08           5.214748e-08
+#> mu           5.349368e-08           4.963068e-08
 ```
