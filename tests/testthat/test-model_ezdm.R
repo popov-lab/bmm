@@ -381,16 +381,16 @@ test_that("check_data() still rejects implausible summaries of used 4par boundar
   )
   # the rows brms drops (1) and the unused boundaries (2) still count as rows
   rows <- transform(
-    base[rep(1, 4), ],
-    n_upper = c(NA, 1L, 30L, 30L),
-    var_rt_upper = c(0.02, 0, 0.02, 0.02),
-    var_rt_lower = c(0.03, 0.03, 0.03, 0)
+    base[rep(1, 9), ],
+    n_upper = c(NA, 1L, rep(30L, 7)),
+    var_rt_upper = c(0.02, 0, rep(0.02, 7)),
+    var_rt_lower = rep(c(0.03, 0), c(3, 6))
   )
   expect_error(
     check_data(model, rows, ezdm4_formula),
     paste0(
-      "Variance of RT must be positive.*row\\(s\\) 4 of 'var_rt_lower'\\. ",
-      ".*to NA.*'mean_rt_lower' and 'var_rt_lower'.*response counts only"
+      "Variance of RT must be positive.*row\\(s\\) 4, 5, 6, 7, 8, \\.\\.\\. of 'var_rt_lower'\\. ",
+      ".*to NA \\('mean_rt_lower' and 'var_rt_lower'\\).*response counts only"
     )
   )
   expect_warning(
