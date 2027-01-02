@@ -6,6 +6,7 @@
 \alias{report_model.bmmfit}
 \alias{report_random.bmmfit}
 \alias{report_priors.bmmfit}
+\alias{report_parameters.bmmfit}
 \alias{report_info.bmmfit}
 \alias{model_performance.bmmfit}
 \title{report and performance support for bmmfit objects}
@@ -18,7 +19,9 @@
 
 \method{report_priors}{bmmfit}(x, ...)
 
-\method{report_info}{bmmfit}(x, parameters = NULL, ...)
+\method{report_parameters}{bmmfit}(x, include_intercept = TRUE, include_diagnostic = TRUE, ...)
+
+\method{report_info}{bmmfit}(x, parameters = NULL, include_diagnostic = TRUE, ...)
 
 \method{model_performance}{bmmfit}(model, metrics = c("LOOIC", "WAIC"), verbose = TRUE, ...)
 }
@@ -29,6 +32,12 @@
 
 \item{...}{Passed on to the methods of \pkg{report} and \pkg{performance}
 for \pkg{brms} fits.}
+
+\item{include_intercept}{Ignored, for consistency with the generic: the
+intercepts of the model parameters are always listed.}
+
+\item{include_diagnostic}{Should the R-hat of each parameter and the
+sentence on convergence be included?}
 
 \item{parameters}{The result of \code{\link[report:report_parameters]{report::report_parameters()}} for \code{x}, or
 \code{NULL} to compute it.}
@@ -60,6 +69,11 @@ grouping factors of the random effects.
 \item \code{report_priors()} gives the text of \code{prior_info(fit, format = "text")}: the priors in the names of the model parameters, with a note
 that they apply on the sampling (link) scale. The short version of the
 report, \code{summary(report(fit))}, leaves the priors out.
+\item \code{report_parameters()} keeps the sentences of \pkg{report} on the
+estimates and ends each with the R-hat of its own parameter. A parameter
+fixed to a constant is described as fixed, e.g. "b zr Intercept was
+fixed to 0.00 and not estimated", with the constant on the sampling
+(link) scale.
 \item \code{report_info()} keeps the paragraph of \pkg{report} that explains
 the parameter summaries, and replaces its sentence on convergence (the
 thresholds for R-hat and ESS) with the sentence of
@@ -74,11 +88,12 @@ when none of the requested indices is defined, LOOIC and WAIC are
 returned.
 }
 
-The parameter summaries, with their R-hat and ESS, come from \pkg{report}
-unchanged. \pkg{report} lists no parameter estimates for a model without
-predictors, such as an \code{\link[=mpt]{mpt()}} or \code{\link[=ezdm]{ezdm()}} fit with intercepts only; use
-\code{summary()} for those. \code{\link[=report_methods]{report_methods()}} drafts a methods paragraph from
-the same facts in bmm's own words.
+\code{report::report_table()}, with the estimates, R-hat and ESS of all
+parameters, comes from \pkg{report} unchanged. \pkg{report} lists no
+parameter estimates for a model without predictors, such as an \code{\link[=mpt]{mpt()}} or
+\code{\link[=ezdm]{ezdm()}} fit with intercepts only; use \code{summary()} for those.
+\code{\link[=report_methods]{report_methods()}} drafts a methods paragraph from the same facts in bmm's
+own words.
 }
 \examples{
 \dontrun{

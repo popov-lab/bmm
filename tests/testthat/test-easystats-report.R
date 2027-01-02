@@ -46,6 +46,81 @@ for (case in model_test_cases("fixture")) {
   })
 }
 
+# bayestestR sorts the diagnostics that report 0.6.4 prints by name, while the
+# fits keep their parameters in another order. report() lists no parameters for
+# a model without predictors.
+test_that("report() gives each parameter its own R-hat and describes fixed ones as fixed", {
+  skip_if_not_installed("report")
+  skip_if_not_installed("performance")
+  skip_if_not_installed("reformulas")
+  for (case in model_test_cases("fixture")) {
+    cached <- fixture_report(case$file)
+    if (suppressWarnings(insight::is_nullmodel(cached$fit))) next
+    pars <- insight::find_parameters(cached$fit, effects = "fixed", flatten = TRUE)
+    draws <- unclass(brms::as_draws_matrix(cached$fit))[, pars]
+    constant <- apply(draws, 2, function(x) all(x == x[1]))
+    rhat <- brms::rhat(cached$fit)[pars]
+    verdict <- ifelse(
+      rhat <= 1.01,
+      "). The estimation successfully converged",
+      "). However, the estimation might not have successfully converged"
+    )
+    labels <- gsub("_", " ", pars)
+    endings <- ifelse(
+      constant,
+      paste0("  - ", labels, " was fixed to ", sprintf("%.2f", draws[1, ]), " and not estimated"),
+      paste0(verdict, " (Rhat = ", sprintf("%.3f", rhat), ")")
+    )
+    for (text in list(cached$report, summary(cached$report))) {
+      sentences <- grep("^  - ", strsplit(as.character(text), "\n")[[1]], value = TRUE)
+      expect_length(sentences, length(pars))
+      for (i in seq_along(pars)) {
+        own <- sentences[grepl(paste0(" ", labels[i], " "), sentences, fixed = TRUE)]
+        expect_true(endsWith(own, endings[i]), info = paste(case$file, pars[i], own))
+      }
+    }
+  }
+  # one coefficient fixed in a parameter whose other coefficients are estimated
+  expect_match(
+    as.character(fixture_report("bmmfit_mixture3p.rds")$report),
+    "\n  - b thetant set size1 was fixed to -100.00 and not estimated\n",
+    fixed = TRUE
+  )
+})
+
+test_that("include_diagnostic = FALSE leaves out the R-hat values and the convergence sentence", {
+  skip_if_not_installed("report")
+  fit <- load_fixture_fit("bmmfit_ddm_ppcheck.rds")
+  text <- as.character(suppressMessages(report::report_parameters(fit, include_diagnostic = FALSE)))
+  expect_match(text, "b zr Intercept was fixed to 0.00 and not estimated", fixed = TRUE)
+  expect_no_match(text, "converged|R-?hat")
+  info <- as.character(suppressMessages(report::report_info(fit, include_diagnostic = FALSE)))
+  expect_match(info, "SEXIT", fixed = TRUE)
+  expect_no_match(info, "R-hat", fixed = TRUE)
+})
+
+# the parameter list alone, as a whole report also runs loo()
+test_that("a parameter is reported as fixed when the formula fixes it, not when its chain is stuck", {
+  skip_if_not_installed("report")
+  # with a predictor, brms shifts an intercept its prior holds constant, so its
+  # draws vary
+  shifted <- stuck <- load_fixture_fit("bmmfit_ddm_ppcheck.rds")
+  ndt_prior <- shifted$prior$class == "Intercept" & shifted$prior$dpar == "ndt"
+  shifted$prior$prior[ndt_prior] <- "constant(-1.4)"
+  stuck$fit@sim$samples[[1]]$b_ndt_Intercept[] <- -1.4
+  fixed <- suppressMessages(bmm(
+    bmf(drift ~ 0 + cond, bound ~ 1, ndt = -1.4), stuck$data, ddm("rt", "response"),
+    backend = "mock", mock_fit = stuck$fit
+  ))
+  ndt_sentence <- function(fit) {
+    text <- as.character(suppressMessages(report::report_parameters(fit)))
+    grep("b ndt Intercept", strsplit(text, "\n")[[1]], value = TRUE)
+  }
+  expect_identical(ndt_sentence(fixed), "  - b ndt Intercept was fixed to -1.40 and not estimated")
+  expect_match(ndt_sentence(stuck), "The effect of b ndt Intercept .* R-hat could not be computed$")
+  expect_match(ndt_sentence(shifted), "The effect of b ndt Intercept .* \\(Rhat = 1.002\\)$")
+})
+
 test_that("format_model() names the bmm model and its version", {
   skip_if_not_installed("report")
   sdm_fit <- load_fixture_fit("bmmfit_example1.rds")
