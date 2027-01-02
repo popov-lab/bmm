@@ -111,6 +111,8 @@ test_that("model_spec() states each model's density and generator", {
                    c(density = "dpsychometric_function", generator = "rpsychometric_function"))
   expect_identical(functions(ezcdm("ma", "va", "mr", "vr", "n", version = "4par")),
                    c(density = "dezcdm", generator = "rezcdm"))
+  expect_identical(functions(tcc("y", similarity = tcc_similarity("vonmises", 2))),
+                   c(density = "dtcc", generator = "rtcc"))
 })
 
 test_that("model_spec() follows the capacity versions and variable precision", {

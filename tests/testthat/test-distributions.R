@@ -1165,7 +1165,8 @@ test_that("the samplers read n as rnorm() does", {
                                         kcrit = 0, n_new = 1),
     rpsychometric_function = function(n) rpsychometric_function(n, 0, midpoint = 0, width = 1),
     rsdm = function(n) rsdm(n, mu = 0, c = 3, kappa = 3),
-    rezcdm = function(n) rezcdm(n, n_trials = 100, drift = 1, bound = 1, ndt = 0.2)
+    rezcdm = function(n) rezcdm(n, n_trials = 100, drift = 1, bound = 1, ndt = 0.2),
+    rtcc = function(n) rtcc(n, d = 1, similarity = tcc_similarity("vonmises", 2))
   )
   seeded <- function(f, n) withr::with_seed(7, f(n))
   bad <- list(NA, NA_real_, -1, -0.5, Inf, "a", numeric(0), c(2, 3), list(2))

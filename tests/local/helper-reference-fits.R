@@ -175,6 +175,16 @@ reference_cases <- function() {
         formula = bmf(d ~ cond, criterion ~ 1),
         data = dat, seed = 114
       )
+    }),
+    tcc = withr::with_seed(117, {
+      similarity <- tcc_similarity("laplace", kappa = 1 / deg2rad(20))
+      dat <- data.frame(cond = two_conds(rep(c("A", "B"), each = 150)))
+      dat$error <- rtcc(nrow(dat), d = ifelse(dat$cond == "A", 1, 2), similarity = similarity)
+      list(
+        model = tcc(resp_error = "error", similarity = similarity),
+        formula = bmf(d ~ cond),
+        data = dat, seed = 117
+      )
     })
   )
 }

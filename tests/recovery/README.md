@@ -78,6 +78,7 @@ bmm's `d*`/`r*` functions or the Stan likelihood; the file header says how.
 | `sdt_mafc` | observer: largest of m normal evidence draws | 20, 50 x 30, 100, 300 | 50 | to come |
 | `sdt_ranking` | observer: smallest-extreme-value evidence, ranked | 20, 50 x 30, 100, 300 | 50 | to come |
 | `sdt_cdp` | observer: familiarity plus recollection, both normal | 20, 50 x 30, 100, 300, 600 | 100 | to come |
+| `tcc` | observer: strongest of 360 normal memory-match signals | 20, 50 x 100, 300 | 50 | to come |
 | `ezcdm` | 2-D Wiener process to the circle's edge, then summarised | 20, 50 x 30, 100, 300 | 50 | to come |
 
 The `ezcdm` calibration differs from the others: 4 chains of 3000 iterations
