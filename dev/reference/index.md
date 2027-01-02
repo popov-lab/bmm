@@ -72,6 +72,7 @@ Main functions for model fitting
   [`report_model(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-report-bmmfit.md)
   [`report_random(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-report-bmmfit.md)
   [`report_priors(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-report-bmmfit.md)
+  [`report_parameters(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-report-bmmfit.md)
   [`report_info(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-report-bmmfit.md)
   [`model_performance(`*`<bmmfit>`*`)`](https://venpopov.com/bmm/dev/reference/easystats-report-bmmfit.md)
   : report and performance support for bmmfit objects

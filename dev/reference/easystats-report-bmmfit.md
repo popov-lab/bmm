@@ -23,7 +23,10 @@ report_random(x, ...)
 report_priors(x, ...)
 
 # S3 method for class 'bmmfit'
-report_info(x, parameters = NULL, ...)
+report_parameters(x, include_intercept = TRUE, include_diagnostic = TRUE, ...)
+
+# S3 method for class 'bmmfit'
+report_info(x, parameters = NULL, include_diagnostic = TRUE, ...)
 
 # S3 method for class 'bmmfit'
 model_performance(model, metrics = c("LOOIC", "WAIC"), verbose = TRUE, ...)
@@ -43,6 +46,16 @@ model_performance(model, metrics = c("LOOIC", "WAIC"), verbose = TRUE, ...)
 - ...:
 
   Passed on to the methods of report and performance for brms fits.
+
+- include_intercept:
+
+  Ignored, for consistency with the generic: the intercepts of the model
+  parameters are always listed.
+
+- include_diagnostic:
+
+  Should the R-hat of each parameter and the sentence on convergence be
+  included?
 
 - parameters:
 
@@ -82,6 +95,12 @@ See the generics, e.g. `report::report_model()` and
   scale. The short version of the report, `summary(report(fit))`, leaves
   the priors out.
 
+- `report_parameters()` keeps the sentences of report on the estimates
+  and ends each with the R-hat of its own parameter. A parameter fixed
+  to a constant is described as fixed, e.g. "b zr Intercept was fixed to
+  0.00 and not estimated", with the constant on the sampling (link)
+  scale.
+
 - `report_info()` keeps the paragraph of report that explains the
   parameter summaries, and replaces its sentence on convergence (the
   thresholds for R-hat and ESS) with the sentence of
@@ -95,9 +114,9 @@ See the generics, e.g. `report::report_model()` and
   requested ones are left out with a message, and when none of the
   requested indices is defined, LOOIC and WAIC are returned.
 
-The parameter summaries, with their R-hat and ESS, come from report
-unchanged. report lists no parameter estimates for a model without
-predictors, such as an
+`report::report_table()`, with the estimates, R-hat and ESS of all
+parameters, comes from report unchanged. report lists no parameter
+estimates for a model without predictors, such as an
 [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md) or
 [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) fit with
 intercepts only; use [`summary()`](https://rdrr.io/r/base/summary.html)

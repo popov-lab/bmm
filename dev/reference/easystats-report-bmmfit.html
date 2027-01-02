@@ -71,7 +71,10 @@ only the indices that are defined for bmm models. They build on the
 <span><span class="fu">report_priors</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'bmmfit'</span></span>
-<span><span class="fu">report_info</span><span class="op">(</span><span class="va">x</span>, parameters <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">report_parameters</span><span class="op">(</span><span class="va">x</span>, include_intercept <span class="op">=</span> <span class="cn">TRUE</span>, include_diagnostic <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'bmmfit'</span></span>
+<span><span class="fu">report_info</span><span class="op">(</span><span class="va">x</span>, parameters <span class="op">=</span> <span class="cn">NULL</span>, include_diagnostic <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'bmmfit'</span></span>
 <span><span class="fu">model_performance</span><span class="op">(</span><span class="va">model</span>, metrics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"LOOIC"</span>, <span class="st">"WAIC"</span><span class="op">)</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
@@ -92,6 +95,16 @@ only the indices that are defined for bmm models. They build on the
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed on to the methods of <span class="pkg">report</span> and <span class="pkg">performance</span>
 for <span class="pkg">brms</span> fits.</p></dd>
+
+
+<dt id="arg-include-intercept">include_intercept<a class="anchor" aria-label="anchor" href="#arg-include-intercept"></a></dt>
+<dd><p>Ignored, for consistency with the generic: the
+intercepts of the model parameters are always listed.</p></dd>
+
+
+<dt id="arg-include-diagnostic">include_diagnostic<a class="anchor" aria-label="anchor" href="#arg-include-diagnostic"></a></dt>
+<dd><p>Should the R-hat of each parameter and the
+sentence on convergence be included?</p></dd>
 
 
 <dt id="arg-parameters">parameters<a class="anchor" aria-label="anchor" href="#arg-parameters"></a></dt>
@@ -126,6 +139,11 @@ grouping factors of the random effects.</p></li>
 <li><p><code>report_priors()</code> gives the text of <code>prior_info(fit, format = "text")</code>: the priors in the names of the model parameters, with a note
 that they apply on the sampling (link) scale. The short version of the
 report, <code>summary(report(fit))</code>, leaves the priors out.</p></li>
+<li><p><code>report_parameters()</code> keeps the sentences of <span class="pkg">report</span> on the
+estimates and ends each with the R-hat of its own parameter. A parameter
+fixed to a constant is described as fixed, e.g. "b zr Intercept was
+fixed to 0.00 and not estimated", with the constant on the sampling
+(link) scale.</p></li>
 <li><p><code>report_info()</code> keeps the paragraph of <span class="pkg">report</span> that explains
 the parameter summaries, and replaces its sentence on convergence (the
 thresholds for R-hat and ESS) with the sentence of
@@ -138,11 +156,12 @@ standard errors). R2, RMSE and the other indices of
 models do not define; requested ones are left out with a message, and
 when none of the requested indices is defined, LOOIC and WAIC are
 returned.</p></li>
-</ul><p>The parameter summaries, with their R-hat and ESS, come from <span class="pkg">report</span>
-unchanged. <span class="pkg">report</span> lists no parameter estimates for a model without
-predictors, such as an <code><a href="mpt.html">mpt()</a></code> or <code><a href="ezdm.html">ezdm()</a></code> fit with intercepts only; use
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> for those. <code><a href="report_methods.html">report_methods()</a></code> drafts a methods paragraph from
-the same facts in bmm's own words.</p>
+</ul><p><code>report::report_table()</code>, with the estimates, R-hat and ESS of all
+parameters, comes from <span class="pkg">report</span> unchanged. <span class="pkg">report</span> lists no
+parameter estimates for a model without predictors, such as an <code><a href="mpt.html">mpt()</a></code> or
+<code><a href="ezdm.html">ezdm()</a></code> fit with intercepts only; use <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> for those.
+<code><a href="report_methods.html">report_methods()</a></code> drafts a methods paragraph from the same facts in bmm's
+own words.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
