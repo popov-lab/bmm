@@ -161,10 +161,11 @@ jobs:
       # slowest. Without a limit a hung runner holds the job for GitHub's
       # 6-hour default; on a pull request only until the next push cancels
       # it, on a push to a target branch for the full six hours. The limit
-      # sits on this step so a cold CmdStan build cannot trip it, and it
-      # stays at 30 until a push run has been measured.
+      # sits on this step so a cold CmdStan build cannot trip it. On a push
+      # Windows also runs the Stan compile tests and has taken 28 of the 30
+      # minutes, so it gets 45; the other two stay at 30.
       - uses: r-lib/actions/check-r-package@v2
-        timeout-minutes: 30
+        timeout-minutes: ${{ startsWith(matrix.config.os, 'windows') && 45 || 30 }}
         with:
           build_args: 'c("--no-manual", "--no-build-vignettes")'
           args: 'c("--no-manual", "--as-cran", "--ignore-vignettes")'
