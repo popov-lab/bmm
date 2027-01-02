@@ -161,7 +161,10 @@ check_data.non_targets <- function(model, data, formula) {
 # Shared by the EZ models, whose aggregated RT summaries obey the same rules.
 # `used` marks the summaries the likelihood reads (ezdm 4par leaves a boundary
 # without responses unused), so placeholders there are not rejected.
-check_rt_summary_vars <- function(data, mean_rt, var_rt, used = TRUE) {
+# `counts_only` says that the model keeps a row whose summaries are NA, through
+# its response counts; the others drop such a row, so they offer no way out.
+check_rt_summary_vars <- function(data, mean_rt, var_rt, used = TRUE,
+                                  counts_only = FALSE) {
   mean_rt_values <- as.matrix(data[mean_rt])[used %in% TRUE]
   # typical RTs in seconds are 0.2-3s; values > 10 suggest milliseconds
   warnif(
@@ -174,9 +177,24 @@ check_rt_summary_vars <- function(data, mean_rt, var_rt, used = TRUE) {
     any(mean_rt_values <= 0, na.rm = TRUE),
     "Mean RT values must be positive. Found non-positive values in the data."
   )
+  non_positive <- as.matrix(data[var_rt]) <= 0 & used %in% TRUE
+  rows <- which(rowSums(non_positive, na.rm = TRUE) > 0)
+  bad <- which(colSums(non_positive, na.rm = TRUE) > 0)
+  listed <- paste(utils::head(rows, 5), collapse = ", ")
+  if (length(rows) > 5) listed <- paste0(listed, ", ...")
+  way_out <- if (counts_only) {
+    paste0(
+      " To fit such a row, set that boundary's mean and variance of RT to NA (",
+      paste0("'", mean_rt[bad], "' and '", var_rt[bad], "'", collapse = ", or "),
+      "); it then enters the model through the response counts only."
+    )
+  } else {
+    ""
+  }
   stopif(
-    any(as.matrix(data[var_rt])[used %in% TRUE] <= 0, na.rm = TRUE),
-    "Variance of RT must be positive. Found non-positive values in the data."
+    length(rows) > 0,
+    "Variance of RT must be positive. Found non-positive values in row(s) \\
+    {listed} of {collapse_comma(var_rt[bad])}.{way_out}"
   )
 }
 
