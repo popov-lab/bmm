@@ -232,7 +232,7 @@ test_that("ezcdm check_data rejects invalid summary statistics", {
     value = c(1.2, -0.1, -0.5, -0.02, 0, 2, 100.5),
     error = c(
       "\\('var_angle'\\) must be between 0 and 1", "between 0 and 1", "Mean RT values must be positive",
-      "Variance of RT must be positive", "Variance of RT must be positive",
+      "Variance of RT must be positive", "row\\(s\\) 1 of 'var_rt'\\.$",
       "must be larger than two", "'n_trials'.*whole numbers"
     )
   )
