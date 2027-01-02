@@ -67,6 +67,7 @@ bmm_models()
 #> 
 #> - cswald(): Censored-Shifted Wald Model
 #> - ddm(): Diffusion Decision Model
+#> - ezcdm(): EZ Circular Diffusion Model
 #> - ezdm(): EZ-Diffusion Model
 #> 
 #> Type  ?modelname  to get information about a specific model, e.g.  ?imm 

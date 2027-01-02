@@ -53,6 +53,8 @@ Fitting evidence accumulation models to response time and choice data
 
 - [The EZ-Diffusion Model
   (EZDM)](https://venpopov.com/bmm/dev/articles/bmm_ezdm.md):
+- [The EZ Circular Diffusion Model
+  (EZ-CDM)](https://venpopov.com/bmm/dev/articles/bmm_ezcdm.md):
 - [The Censored Shifted Wald Model
   (cswald)](https://venpopov.com/bmm/dev/articles/bmm_cswald.md):
 - [The Diffusion Decision Model

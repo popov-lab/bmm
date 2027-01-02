@@ -55,6 +55,7 @@ print_pretty_models_md()
 #> 
 #> - [`cswald()`](https://venpopov.com/bmm/reference/cswald.html): Censored-Shifted Wald Model
 #> - [`ddm()`](https://venpopov.com/bmm/reference/ddm.html): Diffusion Decision Model
+#> - [`ezcdm()`](https://venpopov.com/bmm/reference/ezcdm.html): EZ Circular Diffusion Model
 #> - [`ezdm()`](https://venpopov.com/bmm/reference/ezdm.html): EZ-Diffusion Model
 #> 
 print_pretty_models_md(group = "Continuous reproduction")

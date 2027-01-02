@@ -19,23 +19,28 @@ else entirely: anticipatory responses, attention lapses, or accidental
 button presses. Even a few such contaminant trials can bias parameter
 estimates and distort model fit (Ratcliff and Tuerlinckx 2002).
 
-The `bmm` package provides two functions for dealing with contamination,
-one for each type of model it supports:
+The `bmm` package provides three functions for dealing with
+contamination, one for each type of model it supports:
 
 | Model | Data type | Function | Role |
 |----|----|----|----|
 | EZDM | Aggregated stats | [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md) | Required during aggregation |
+| EZCDM | Aggregated stats | [`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md) | Required during aggregation |
 | DDM / csWald | Trial-level | [`flag_contaminant_rts()`](https://venpopov.com/bmm/dev/reference/flag_contaminant_rts.md) | Optional preprocessing |
 
-Both fit a mixture model via the EM algorithm, separating cognitive RTs
-from a uniform contaminant distribution (Ratcliff and Tuerlinckx 2002):
+All three fit a mixture model via the EM algorithm, separating cognitive
+RTs from a uniform contaminant distribution (Ratcliff and Tuerlinckx
+2002):
 
 \\ f(RT) = (1 - \pi) \cdot f\_{\text{cognitive}}(RT) + \pi \cdot
 f\_{\text{uniform}}(RT) \\
 
 where \\\pi\\ is the contamination proportion. The cognitive component
 \\f\_{\text{cognitive}}\\ can be ex-Gaussian (default), log-normal, or
-inverse Gaussian. For background on the EZ diffusion model, see
+inverse Gaussian.
+[`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+extends this mixture to the response angles as well, which is described
+in its own section below. For background on the EZ diffusion model, see
 Wagenmakers et al. (2007) and Wagenmakers et al. (2008); for the full
 diffusion model, see Ratcliff and McKoon (2008).
 
@@ -58,8 +63,8 @@ my_data |>
 | Method | Description | Use when |
 |----|----|----|
 | `"simple"` | Standard mean/variance | Data is pre-cleaned |
-| `"robust"` | Median + IQR/MAD-based variance (Wagenmakers et al. 2008) | Moderate contamination |
-| `"mixture"` | EM mixture modeling (Ratcliff and Tuerlinckx 2002) | Default; provides contamination estimates |
+| `"robust"` | Median + IQR/MAD-based variance | Moderate contamination |
+| `"mixture"` | EM mixture modeling (Ratcliff and Tuerlinckx 2002; Wagenmakers et al. 2008) | Default; provides contamination estimates |
 
 ### 2.2 Example: method comparison
 
@@ -111,7 +116,7 @@ bind_rows(
 #>       method   mean_rt     var_rt  accuracy contaminant_prop
 #> ...1  simple 0.8231905 0.39684254 0.4752726               NA
 #> ...2  robust 0.6440000 0.05804206 0.4752726               NA
-#> mu   mixture 0.7500007 0.11365692 0.4745630       0.02797803
+#> mu   mixture 0.7500167 0.11366855 0.4745630       0.02797529
 ```
 
 The mixture method also returns a contamination proportion estimate. The
@@ -197,7 +202,126 @@ a cell of ten trials, the default `min_trials`.
 
 ------------------------------------------------------------------------
 
-## 3 Contamination handling for DDM/csWald
+## 3 Contamination handling for EZCDM
+
+The circular diffusion model is fit to four aggregated statistics: the
+circular mean and circular variance of the response angles, and the mean
+and variance of the response times. Contamination reaches all four. A
+lapse trial produces a response time from some other process *and* a
+response angle that is unrelated to the target, so the unrelated angles
+deflate the mean resultant length in addition to the stray response
+times inflating the variance.
+
+That matters more than it does for EZDM. The mean resultant length
+identifies \\\kappa = a v\\ on its own, and the non-decision time is a
+residual, \\MRT - (a/v)R\\, so it absorbs whatever the other statistics
+get wrong. Take drift rate 2, boundary 1.5 and non-decision time 0.3 s,
+and add lapse trials with response times uniform on \\\[0.1, 4\]\\ s and
+angles uniform on the circle. Applied to the population moments of these
+data, the closed-form EZ-CDM estimates put the non-decision time at
+0.134 s with 5% contamination (\\-55\\\\) and at 0.047 s with 10%
+(\\-84\\\\).
+
+[`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+takes the same three methods and the same defaults (ex-Gaussian,
+data-driven bounds with the same buffer, `maxit = 500`). It differs from
+[`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
+in these respects:
+
+**The mixture is joint over response times and angles.** Contaminants
+are uniform on the contaminant bounds *and* uniform on the circle;
+cognitive trials follow the chosen response-time distribution and a von
+Mises in angle. The angles identify the contaminant proportion much more
+sharply than the response times alone, which is what makes the
+correction of the circular variance usable. Qarehdaghi and Amani Rad
+(2024, 2081–87) handle guesses with a uniform and von Mises mixture over
+the angles alone and then recover the decision-time moments from a split
+of the trials by accuracy;
+[`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+puts both channels into one likelihood instead.
+
+``` r
+
+summary_data <- trials |>
+  reframe(
+    ezcdm_summary_stats(response, rt, target = target, method = "mixture"),
+    .by = c(id, condition)
+  )
+```
+
+**`n_trials` becomes the effective number of clean trials.** Under
+`method = "mixture"` the reported `n_trials` is `round(sum(w))` over the
+mixture responsibilities, not the number of rows. The likelihood uses it
+as the count the summary statistics rest on, so reporting the raw number
+of trials after correcting the statistics would make the posterior too
+narrow. The `contaminant_prop` column reports the estimated proportion,
+`1 - sum(w) / n`.
+
+**All four statistics are weighted moments.** The corrected statistics
+are the responsibility-weighted circular and response-time moments, not
+the moments of the fitted response-time distribution, so with all
+weights at one they equal the `"simple"` statistics up to rounding.
+
+**The mixture has to pass a BIC gate.** It is applied only if it
+improves BIC over the one-component model. Decision times are
+right-skewed, so a few genuinely slow trials look like contaminants to
+any parametric response-time component, and since `var_rt` is dominated
+by its tail, down-weighting even one of them can cut the variance
+substantially. When the gate rejects the mixture, the `"simple"`
+statistics are returned with `contaminant_prop = 0`. In 200 simulated
+contaminant-free cells of 150 trials (drift rate, boundary and
+non-decision time varying around 2, 1.5 and 0.3 s), all 200 rows
+equalled the `"simple"` ones. The gate can still pass by chance: in a
+second simulation it did so in 3, 1 and 1 of 300 contaminant-free cells
+of 50, 150 and 300 trials. Such a cell can change a lot: in the three
+cells of 50 trials, `var_rt` fell by 9%, 46% and 69%.
+
+**An EM that does not converge is still judged by the gate.** If the EM
+stops at `maxit`, the gate is applied to its last iterate, which is
+returned if it passes; otherwise the `"simple"` statistics are returned.
+Both cases warn.
+[`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
+falls back to robust moments instead.
+
+**`min_trials` applies to the mixture only.** Under
+`method = "mixture"`, a cell with fewer complete trials than
+`min_trials` gets the `"simple"` statistics with a warning; `"simple"`
+and `"robust"` ignore `min_trials`.
+[`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
+returns `NA` response-time statistics for such a cell under every
+method.
+
+The `"robust"` method corrects the response times only; with
+`robust_scale = "iqr"` it is the robust EZ-CDM of Qarehdaghi and Amani
+Rad (2024, Eq. 5). The circular variance is a sufficient statistic for
+\\\kappa\\, so down-weighting angles that lie far from the mean
+direction would not remove contaminants; it would remove the tail of the
+very distribution being estimated and bias \\\kappa\\ upward. The median
+and the IQR-based variance also lie below the mean and the variance of
+right-skewed response times, which the likelihood assumes, so `"robust"`
+is biased on clean data too: in simulations from the model (three
+parameter sets, 100 trials per cell) the median was 9-12% below the mean
+and the IQR-based variance 27-32% below the variance; with 200,000
+trials this raised drift rate by 8-10% and lowered boundary by 7-9%.
+Qarehdaghi and Amani Rad (2024, 2074) report the same direction of bias.
+Use `"robust"` when the response times are contaminated but the angles
+are not.
+
+The default data-driven bounds cost some detection. They are widened by
+half the data range on each side, which lowers the density of the
+uniform component, so the mixture finds less contamination than there
+is. With contaminants uniform on \\\[0.1, 4\]\\ s and 150 trials per
+cell, the estimated proportion averaged 0.034 at a true 5% and 0.147 at
+a true 20%, and the non-decision time stayed 5% and 13% too low (median
+over 200 cells; `"simple"` left it 52% and 104% too low). Passing the
+true range, `contaminant_bound = c(0.1, 4)`, raised the estimates to
+0.042 and 0.192 and cut the remaining bias in the non-decision time to
+2.5% and 7%. If you know the range contaminant response times can take,
+for example the response window of the task, pass it as numeric bounds.
+
+------------------------------------------------------------------------
+
+## 4 Contamination handling for DDM/csWald
 
 DDM and csWald work with individual trials, so contamination handling is
 optional.
@@ -207,7 +331,7 @@ implements the same mixture modelling approach as
 probability for each trial; You can use these probabilities in various
 ways, such as filtering, probabilistic flagging, or weighting trials.
 
-### 3.1 Basic usage
+### 4.1 Basic usage
 
 ``` r
 
@@ -216,12 +340,12 @@ flagged <- rr98_subset |>
 
 head(flagged)
 #>      rt response strength correct contam_prob
-#> 1 0.801    upper        8    TRUE 0.002308139
-#> 2 0.680    upper        7    TRUE 0.001600085
-#> 3 0.694    lower       19    TRUE 0.001669139
-#> 4 0.582    lower       21   FALSE 0.001215291
-#> 5 0.925    upper       19   FALSE 0.003360123
-#> 6 0.605    upper       10    TRUE 0.001286935
+#> 1 0.801    upper        8    TRUE 0.002307908
+#> 2 0.680    upper        7    TRUE 0.001599957
+#> 3 0.694    lower       19    TRUE 0.001669002
+#> 4 0.582    lower       21   FALSE 0.001215208
+#> 5 0.925    upper       19   FALSE 0.003359718
+#> 6 0.605    upper       10    TRUE 0.001286845
 ```
 
 Diagnostics (convergence, parameters, log-likelihood) are available via
@@ -232,12 +356,12 @@ Diagnostics (convergence, parameters, log-likelihood) are available via
 probs <- flag_contaminant_rts(rr98_subset$rt)
 attr(probs, "diagnostics")
 #>   mixture_params contaminant_prop converged iterations    loglik n_trials
-#> 1   0.420731....       0.02797803      TRUE         13 -926.5734     3943
+#> 1   0.420729....       0.02797529      TRUE         12 -926.5735     3943
 #>   distribution     method
 #> 1   exgaussian mixture_em
 ```
 
-### 3.2 Grouped fitting
+### 4.2 Grouped fitting
 
 For obtaining the probability of contamination by subject, condition, or
 response, use
@@ -267,7 +391,7 @@ head(flagged_grouped)
 #> # ℹ 4 more variables: correct <lgl>, rt <dbl>, outlier <lgl>, contam_prob <dbl>
 ```
 
-### 3.3 Filtering strategies
+### 4.3 Filtering strategies
 
 The simplest approach is a hard threshold: remove trials where
 \\P(\text{contaminant} \mid RT) \> 0.5\\.
@@ -291,7 +415,7 @@ clean_data <- my_data |>
   filter(rbinom(n(), 1, contam_prob) == 0)
 ```
 
-### 3.4 DDM/csWald workflow
+### 4.4 DDM/csWald workflow
 
 In a full analysis, you would flag contaminated trials first, then
 either filter or weight them before fitting the DDM or csWald. The
@@ -316,7 +440,7 @@ fit <- bmm(
 )
 ```
 
-### 3.5 Validating fast guesses
+### 4.5 Validating fast guesses
 
 In 2AFC tasks, if fast contaminants are truly random guesses, their
 accuracy should be around 50%. The helper function
@@ -342,13 +466,13 @@ validation$guess_in_hdi # Is 0.5 in 95% HDI?
 This function can also be used with grouped data to check for
 differences in fast guess rates across conditions or subjects.
 
-## 4 Case study: multi-subject analysis
+## 5 Case study: multi-subject analysis
 
 The full Ratcliff and Rouder (1998) dataset has three participants in a
 brightness discrimination task under speed and accuracy instructions. We
 walk through both workflows on these data.
 
-### 4.1 Data preparation
+### 5.1 Data preparation
 
 ``` r
 
@@ -376,7 +500,7 @@ ggplot(case_study_data, aes(x = rt, fill = instruction)) +
 
 ![](bmm_rt_contamination_files/figure-html/explore-case-study-1.png)
 
-### 4.2 Workflow A: EZDM
+### 5.2 Workflow A: EZDM
 
 ``` r
 
@@ -397,7 +521,7 @@ ezdm_data |>
 #> 3 kr    speed                      0.00241                0.00362
 #> 4 kr    accuracy                   0.0147                 0.0284 
 #> 5 nh    speed                      0.00257                0.00155
-#> 6 nh    accuracy                   0.0396                 0.0505
+#> 6 nh    accuracy                   0.0396                 0.0506
 ```
 
 ``` r
@@ -428,7 +552,7 @@ bind_rows(
 #> 4 accuracy    simple          0.793      0.463
 ```
 
-### 4.3 Workflow B: DDM/csWald
+### 5.3 Workflow B: DDM/csWald
 
 ``` r
 
@@ -471,13 +595,13 @@ case_study_data |>
 #>   instruction original_n filtered_n removed_pct
 #>   <fct>            <int>      <int>       <dbl>
 #> 1 speed            12153      12130         0.2
-#> 2 accuracy         12205      11876         2.7
+#> 2 accuracy         12205      11877         2.7
 ```
 
 Both workflows pick up on contamination differences between instruction
 conditions.
 
-## 5 Practical guidance
+## 6 Practical guidance
 
 Before applying these functions, filter out implausible RTs that clearly
 cannot reflect any cognitive process. For example, RTs below 100ms are
@@ -508,14 +632,21 @@ for details.
 When the EM fails to converge, it usually means too few trials, bounds
 that do not fit the data well, or a contaminant proportion close to
 zero, where the EM converges slowly. In the last case the warning says
-that the EM stopped at `maxit` (default 500), and a larger `maxit`
-usually lets it converge.
+that the EM stopped at `maxit` (default 500 for all three functions),
+and a larger `maxit` usually lets it converge.
 [`flag_contaminant_rts()`](https://venpopov.com/bmm/dev/reference/flag_contaminant_rts.md)
 then returns `NA` for every trial of the group, and
 `attr(result, "diagnostics")$converged` is `FALSE`.
 [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
-has no such attribute. It warns and falls back to robust moments, and
-`n_upper` and `n_trials` stay the raw counts.
+and
+[`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+have no such attribute.
+[`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
+warns and falls back to robust moments, and the trial counts (`n_upper`,
+`n_trials`) stay the raw counts.
+[`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+warns and applies the BIC gate to the last iterate: it returns that
+iterate if the gate passes and the `"simple"` statistics otherwise.
 
 If estimated contamination rates exceed 20%, first check that RTs are in
 seconds, not milliseconds. Then verify your bounds. If the rates still
@@ -526,6 +657,11 @@ contaminant than not. Raise it to 0.7 to keep more borderline trials, or
 lower it to 0.3 to filter more aggressively.
 
 ## References
+
+Qarehdaghi, Hasan, and Jamal Amani Rad. 2024. “EZ-CDM: Fast, Simple,
+Robust, and Accurate Estimation of Circular Diffusion Model Parameters.”
+*Psychonomic Bulletin & Review* 31 (5): 2058–91.
+<https://doi.org/10.3758/s13423-024-02483-7>.
 
 Ratcliff, Roger, and Gail McKoon. 2008. “The Diffusion Decision Model:
 Theory and Data for Two-Choice Decision Tasks.” *Neural Computation* 20

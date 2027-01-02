@@ -96,7 +96,10 @@ ezdm_summary_stats(
   same cell is corrected. For `version = "4par"`,
   [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) still fits a
   cell whose summaries at one or both boundaries are NA, through its
-  response counts. Default is 10
+  response counts. Default is 10. In
+  [`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md),
+  `min_trials` only decides whether the mixture is fitted, and smaller
+  cells get the simple statistics instead of `NA`
 
 - init_contaminant:
 
@@ -196,7 +199,7 @@ ezdm_summary_stats(rt, response)
 # 4par version with separate upper/lower moments
 ezdm_summary_stats(rt, response, version = "4par")
 #>    mean_rt_upper mean_rt_lower var_rt_upper var_rt_lower n_upper n_trials
-#> mu     0.7751185     0.7755717   0.04176804    0.0161435      82      100
+#> mu     0.7751185     0.7755742   0.04176804   0.01614321      82      100
 #>    contaminant_prop_upper contaminant_prop_lower
-#> mu           5.349368e-08           5.214748e-08
+#> mu           5.349368e-08           4.963068e-08
 ```

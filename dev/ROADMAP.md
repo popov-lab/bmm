@@ -38,8 +38,9 @@ March 2027) teaches from.
 - One row per trial for the signal detection and MPT models, so item
   random effects are possible.
 - The target confusability competition model `tcc()` and the EZ circular
-  diffusion model `ezcdm()`, if their reviews finish before 18 December
-  2026; otherwise they move to 1.6.0.
+  diffusion model
+  [`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md), if their
+  reviews finish before 18 December 2026; otherwise they move to 1.6.0.
 - A written policy on default priors: they change only in a minor
   release and are listed in NEWS.
 

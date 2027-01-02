@@ -7,6 +7,7 @@ articles:
   articles/bmm_cswald: bmm_cswald.html
   articles/bmm_ddm: bmm_ddm.html
   articles/bmm_extract_info: bmm_extract_info.html
+  articles/bmm_ezcdm: bmm_ezcdm.html
   articles/bmm_ezdm: bmm_ezdm.html
   articles/bmm_hypothesis_testing: bmm_hypothesis_testing.html
   articles/bmm_imm: bmm_imm.html
@@ -20,7 +21,7 @@ articles:
   articles/bmm_sdt: bmm_sdt.html
   articles/bmm_vwm_crt: bmm_vwm_crt.html
   articles/bmm: bmm.html
-last_built: 2026-12-31T09:36Z
+last_built: 2027-01-02T06:24Z
 urls:
   reference: https://venpopov.com/bmm/reference
   article: https://venpopov.com/bmm/articles

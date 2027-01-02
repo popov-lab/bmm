@@ -1,15 +1,16 @@
 # Vector arguments of the distribution functions
 
 The density (`d*()`) and random generation (`r*()`) functions of the
-sdm, ddm and ezdm models, of the circular mixture models (`mixture2p`,
-`mixture3p` and `imm`), of the signal detection models (`sdt_yn`,
-`sdt_mafc`, `sdt_rating`, `sdt_dpsdt`, `sdt_metad`, `sdt_ranking` and
-`sdt_cdp`) and of the psychometric function take their per-observation
-arguments as vectors, or as matrices with one row per observation, and
-recycle them as [`stats::dnorm()`](https://rdrr.io/r/stats/Normal.html)
-and [`stats::rnorm()`](https://rdrr.io/r/stats/Normal.html) do. This
-page states the rules; the help page of each of these distributions
-repeats them under "Vector arguments".
+sdm, ddm, ezdm and ezcdm models, of the circular mixture models
+(`mixture2p`, `mixture3p` and `imm`), of the signal detection models
+(`sdt_yn`, `sdt_mafc`, `sdt_rating`, `sdt_dpsdt`, `sdt_metad`,
+`sdt_ranking` and `sdt_cdp`) and of the psychometric function take their
+per-observation arguments as vectors, or as matrices with one row per
+observation, and recycle them as
+[`stats::dnorm()`](https://rdrr.io/r/stats/Normal.html) and
+[`stats::rnorm()`](https://rdrr.io/r/stats/Normal.html) do. This page
+states the rules; the help page of each of these distributions repeats
+them under "Vector arguments".
 
 The other distribution functions do not follow these rules yet:
 [`dcswald()`](https://venpopov.com/bmm/dev/reference/cswald_dist.md) and

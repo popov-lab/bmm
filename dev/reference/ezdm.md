@@ -215,6 +215,22 @@ An object of class `bmmodel`
   leave those cells out first, for example with
   `newdata = subset(fit$data, rt_used_upper == 1)`.
 
+## Nearly constant reaction times
+
+A row whose reaction times barely vary is read by the model as decisions
+of a few milliseconds, so its mean reaction time fixes that row's
+non-decision time almost exactly. With a random effect on `ndt`, the
+sampler can then run at the maximum treedepth and fail to converge; at a
+standard deviation of about 1% of the mean it ran at the maximum
+treedepth in every fit we simulated.
+[`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) warns when the
+standard deviation of the reaction times is below 5% of their mean, a
+limit that grows beyond 200 trials to 8% at 512 trials, because more
+trials fix the non-decision time more tightly; summaries of fewer than
+30 trials, or in version "4par" of fewer than 30 responses at a
+boundary, are not checked. Check such rows for errors in the summaries
+first.
+
 ## Examples
 
 ``` r

@@ -24,7 +24,9 @@ the models of the version this page was built from.
 **Continuous reproduction.** Participants reproduce a color, an
 orientation or another continuous feature, and the response error is the
 dependent variable. See the [continuous reproduction
-article](https://venpopov.com/bmm/articles/bmm_vwm_crt.html).
+article](https://venpopov.com/bmm/articles/bmm_vwm_crt.html). If you
+also recorded response times, see the [EZ circular diffusion
+article](https://venpopov.com/bmm/articles/bmm_ezcdm.html).
 
 - [`imm()`](https://venpopov.com/bmm/reference/imm.html): Interference
   Measurement Model
@@ -79,13 +81,15 @@ each model offers.
 - [`sdt_yn()`](https://venpopov.com/bmm/reference/sdt_yn.html): Yes/No
   Signal Detection Theory Model
 
-**Choices and response times.** Participants choose between two options
-and the response time is recorded, either on every trial or as means and
+**Choices and response times.** Participants choose between two options,
+or report a feature on a circle, such as an orientation or a color, and
+the response time is recorded, either on every trial or as means and
 variances per condition. See the
 [DDM](https://venpopov.com/bmm/articles/bmm_ddm.html), [censored shifted
 Wald](https://venpopov.com/bmm/articles/bmm_cswald.html),
-[EZ-diffusion](https://venpopov.com/bmm/articles/bmm_ezdm.html) and
-[response time
+[EZ-diffusion](https://venpopov.com/bmm/articles/bmm_ezdm.html), [EZ
+circular diffusion](https://venpopov.com/bmm/articles/bmm_ezcdm.html)
+and [response time
 contamination](https://venpopov.com/bmm/articles/bmm_rt_contamination.html)
 articles.
 
@@ -93,6 +97,8 @@ articles.
   Censored-Shifted Wald Model
 - [`ddm()`](https://venpopov.com/bmm/reference/ddm.html): Diffusion
   Decision Model
+- [`ezcdm()`](https://venpopov.com/bmm/reference/ezcdm.html): EZ
+  Circular Diffusion Model
 - [`ezdm()`](https://venpopov.com/bmm/reference/ezdm.html): EZ-Diffusion
   Model
 
@@ -408,6 +414,8 @@ Functions for specifying which model to fit
   Censored-Shifted Wald Model
 - [`ddm()`](https://venpopov.com/bmm/dev/reference/ddm.md) : Diffusion
   Decision Model
+- [`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md) : EZ
+  Circular Diffusion Model
 - [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) :
   EZ-Diffusion Model
 - [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md)
@@ -481,6 +489,10 @@ Functions for special distributions
   [`rddm()`](https://venpopov.com/bmm/dev/reference/ddm_dist.md) :
 
   Distribution function for the Diffusion Decision Model (`ddm`)
+
+- [`dezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm_dist.md)
+  [`rezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm_dist.md) :
+  Distribution functions for the EZ Circular Diffusion Model (ezcdm)
 
 - [`dezdm()`](https://venpopov.com/bmm/dev/reference/ezdm_dist.md)
   [`rezdm()`](https://venpopov.com/bmm/dev/reference/ezdm_dist.md) :
@@ -571,6 +583,9 @@ Utility functions for transforming data and parameters
 
 - [`construct_m3_act_funs()`](https://venpopov.com/bmm/dev/reference/construct_m3_act_funs.md)
   : Get Activation Functions for different M3 versions
+
+- [`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+  : Compute Summary Statistics for the EZ Circular Diffusion Model
 
 - [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
   : Compute Robust Summary Statistics for EZ-Diffusion Model
@@ -741,6 +756,8 @@ Fitting evidence accumulation models to response time and choice data
 
 - [The EZ-Diffusion Model
   (EZDM)](https://venpopov.com/bmm/dev/articles/bmm_ezdm.md):
+- [The EZ Circular Diffusion Model
+  (EZ-CDM)](https://venpopov.com/bmm/dev/articles/bmm_ezcdm.md):
 - [The Censored Shifted Wald Model
   (cswald)](https://venpopov.com/bmm/dev/articles/bmm_cswald.md):
 - [The Diffusion Decision Model

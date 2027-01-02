@@ -23,8 +23,9 @@ and combines them with a readable summary of:
   row summarizes many trials, the trials of all rows in a cell are
   summed: the `n_trials` column of
   [`sdt_yn()`](https://venpopov.com/bmm/dev/reference/sdt_yn.md),
-  [`sdt_mafc()`](https://venpopov.com/bmm/dev/reference/sdt_mafc.md) and
-  [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md), and the
+  [`sdt_mafc()`](https://venpopov.com/bmm/dev/reference/sdt_mafc.md),
+  [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) and
+  [`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md), and the
   row sums of the response count columns of
   [`m3()`](https://venpopov.com/bmm/dev/reference/m3.md),
   [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md),

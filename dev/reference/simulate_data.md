@@ -87,7 +87,8 @@ read. Response columns that `design` lacks are added after its last
 column. All other columns are returned unchanged and in their order, so
 the data of a model, responses included, can be passed as `design` to
 draw new responses for the same rows. For
-[`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md), rows whose
+[`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) and
+[`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md), rows whose
 simulated mean response time is not positive are dropped with a warning,
 because [`bmm()`](https://venpopov.com/bmm/dev/reference/bmm.md) rejects
 them; their row numbers are in the attribute `dropped_rows`. A mean
@@ -152,7 +153,7 @@ was specified with:
 | [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md) | as [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md), plus `nt_distances` for the versions `"full"` and `"bsc"` |
 | [`m3()`](https://venpopov.com/bmm/dev/reference/m3.md) | `n_trials`, the number of trials of each row; `num_options` when it names columns; for the custom version, the columns its activation functions read besides the parameters, as numbers (code a factor as 0/1 indicators) |
 | [`mpt()`](https://venpopov.com/bmm/dev/reference/mpt.md) | `n_trials` (none with `response`, one row per trial); `tree_id` and `covariates` when the model has them |
-| [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) | `n_trials` |
+| [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md), [`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md) | `n_trials` |
 | [`sdt_yn()`](https://venpopov.com/bmm/dev/reference/sdt_yn.md) | `stimulus`, `n_trials` |
 | [`sdt_mafc()`](https://venpopov.com/bmm/dev/reference/sdt_mafc.md) | `n_trials`; `m` when it names a column |
 | [`sdt_ranking()`](https://venpopov.com/bmm/dev/reference/sdt_ranking.md) | `n_trials`; `m` when it names a column |

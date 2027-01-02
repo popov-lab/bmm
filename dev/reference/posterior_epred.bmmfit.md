@@ -16,6 +16,7 @@ simulates for it. What that is depends on the model:
 | [`psychometric_function()`](https://venpopov.com/bmm/dev/reference/psychometric_function.md) | Number of positive responses, the number of trials (1 for 0/1 data) times the psychometric function at the row's intensity |
 | [`m3()`](https://venpopov.com/bmm/dev/reference/m3.md), [`sdt_rating()`](https://venpopov.com/bmm/dev/reference/sdt_rating.md), [`sdt_ranking()`](https://venpopov.com/bmm/dev/reference/sdt_ranking.md), [`sdt_cdp()`](https://venpopov.com/bmm/dev/reference/sdt_cdp.md) | Expected count of each response category, an array of draws x observations x categories; on one row per trial these are the category probabilities, which [`sdt_rating()`](https://venpopov.com/bmm/dev/reference/sdt_rating.md) computes in its own trial family and the others take from the multinomial family of brms |
 | [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md), [`mixture2p()`](https://venpopov.com/bmm/dev/reference/mixture2p.md), [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md), [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md) | Not defined: the mean of a circular response error is not a useful quantity, so these models stop with an error |
+| [`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md) | Not defined, as for the circular models: the response is the circular mean of the response angles |
 
 With `dpar` or `nlpar`, `posterior_epred()` returns draws of that model
 parameter for every model, as in brms: a `dpar` on its native scale, an

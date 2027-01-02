@@ -20,6 +20,21 @@
   [`?psychometric_function`](https://venpopov.com/bmm/dev/reference/psychometric_function.md)
   ([\#507](https://github.com/popov-lab/bmm/issues/507)). Thanks to
   [@GidonFrischkorn](https://github.com/GidonFrischkorn)
+- Add the **EZ Circular Diffusion Model** (`ezcdm`) for
+  continuous-report tasks with response times (Qarehdaghi & Amani Rad,
+  2024). It estimates drift rate, boundary and non-decision time, and in
+  `version = "4par"` the drift angle, from the circular mean and
+  variance of the response angles and the mean and variance of the
+  response times per participant and condition.
+  [`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+  computes these statistics from trial data and by default corrects them
+  for contaminant trials. Also adds
+  [`dezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm_dist.md) and
+  [`rezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm_dist.md).
+  See [`?ezcdm`](https://venpopov.com/bmm/dev/reference/ezcdm.md) and
+  the EZ circular diffusion article
+  ([\#150](https://github.com/popov-lab/bmm/issues/150)). Thanks to
+  [@GidonFrischkorn](https://github.com/GidonFrischkorn)
 
 #### New features
 
@@ -258,6 +273,14 @@
   functions gave `NA`, the `r*()` functions stopped), and an empty one
   stops. A matrix `mu` was read as one long item set; rerun those calls
   ([\#444](https://github.com/popov-lab/bmm/issues/444)).
+- [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) now warns
+  about rows whose reaction times barely vary: a standard deviation
+  below 5% of the mean RT (up to 8% for rows of many trials). With a
+  random effect on `ndt` such a row can keep the sampler at the maximum
+  treedepth and the fit from converging. Check these rows for errors in
+  the RT summaries; see ‘Nearly constant reaction times’ in
+  [`?ezdm`](https://venpopov.com/bmm/dev/reference/ezdm.md)
+  ([\#524](https://github.com/popov-lab/bmm/issues/524)).
 
 #### Bug fixes
 
@@ -588,6 +611,12 @@
   which takes no priors, still warns for such a formula and now names
   the parameters too
   ([\#761](https://github.com/popov-lab/bmm/issues/761)).
+- `ezdm` now stops with an error naming the column when `n_trials` holds
+  non-integer values. It used to warn that the counts “should be whole
+  numbers” and continue, after which brms stopped with a message that
+  names no column: “Number of trials must be non-negative integers”, or
+  “‘vint’ requires whole numbers as input” with `version = "4par"`
+  ([\#524](https://github.com/popov-lab/bmm/issues/524)).
 
 #### Deprecated functions and arguments
 

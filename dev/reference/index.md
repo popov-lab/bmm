@@ -176,6 +176,8 @@ Functions for specifying which model to fit
   Censored-Shifted Wald Model
 - [`ddm()`](https://venpopov.com/bmm/dev/reference/ddm.md) : Diffusion
   Decision Model
+- [`ezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm.md) : EZ
+  Circular Diffusion Model
 - [`ezdm()`](https://venpopov.com/bmm/dev/reference/ezdm.md) :
   EZ-Diffusion Model
 - [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md)
@@ -249,6 +251,10 @@ Functions for special distributions
   [`rddm()`](https://venpopov.com/bmm/dev/reference/ddm_dist.md) :
 
   Distribution function for the Diffusion Decision Model (`ddm`)
+
+- [`dezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm_dist.md)
+  [`rezcdm()`](https://venpopov.com/bmm/dev/reference/ezcdm_dist.md) :
+  Distribution functions for the EZ Circular Diffusion Model (ezcdm)
 
 - [`dezdm()`](https://venpopov.com/bmm/dev/reference/ezdm_dist.md)
   [`rezdm()`](https://venpopov.com/bmm/dev/reference/ezdm_dist.md) :
@@ -339,6 +345,9 @@ Utility functions for transforming data and parameters
 
 - [`construct_m3_act_funs()`](https://venpopov.com/bmm/dev/reference/construct_m3_act_funs.md)
   : Get Activation Functions for different M3 versions
+
+- [`ezcdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezcdm_summary_stats.md)
+  : Compute Summary Statistics for the EZ Circular Diffusion Model
 
 - [`ezdm_summary_stats()`](https://venpopov.com/bmm/dev/reference/ezdm_summary_stats.md)
   : Compute Robust Summary Statistics for EZ-Diffusion Model
