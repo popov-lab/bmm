@@ -99,6 +99,7 @@
 * `rmixture2p()`, `rmixture3p()` and `rimm()` now use the exact sampler that `posterior_predict()` uses, so the same seed gives different draws than in bmm 1.4.2 and earlier. `rmixture3p()` spread the draws too widely at high precision. Rerun simulations that rely on particular draws (#398).
 * For developers: `check_data()` no longer adds the `LureIdx*` and `inv_ss` columns for **mixture3p** and **imm**, whose likelihoods read the set size directly (#398).
 * `bmm_models()` and the help pages now show each model by its name only, such as "Two-Parameter Mixture Model", without the citation, which stays in the `Citation` field of the help page. A model that fits several tasks, such as `mpt()`, is listed under each of them (#554).
+* `ezdm_summary_stats()` with `method = "mixture"` (the default) now counts a reaction time outside numeric `contaminant_bound` as a contaminant: it is left out of `n_upper` and `n_trials` and included in `contaminant_prop`. Before, it was left out of `mean_rt` and `var_rt` but still counted; if the mixture model could not be fitted, it stayed in those too, and is now left out. A cell, or with `version = "4par"` a boundary, with fewer than `min_trials` reaction times inside the bounds now gets `NA` for the mean and variance. Recompute the summaries and refit if your bounds did not cover your data.
 * bmm no longer imports the fs package; `bmm(file = )` still creates a missing directory for the file. A `file` of `NA` or `character(0)` now stops with "'file' must be a single string." (#699).
 
 ### Documentation

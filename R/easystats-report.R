@@ -18,6 +18,11 @@
 #'     "text")`: the priors in the names of the model parameters, with a note
 #'     that they apply on the sampling (link) scale. The short version of the
 #'     report, `summary(report(fit))`, leaves the priors out.
+#'   \item `report_parameters()` keeps the sentences of \pkg{report} on the
+#'     estimates and ends each with the R-hat of its own parameter. A parameter
+#'     fixed to a constant is described as fixed, e.g. "b zr Intercept was
+#'     fixed to 0.00 and not estimated", with the constant on the sampling
+#'     (link) scale.
 #'   \item `report_info()` keeps the paragraph of \pkg{report} that explains
 #'     the parameter summaries, and replaces its sentence on convergence (the
 #'     thresholds for R-hat and ESS) with the sentence of
@@ -32,16 +37,21 @@
 #'     returned.
 #' }
 #'
-#' The parameter summaries, with their R-hat and ESS, come from \pkg{report}
-#' unchanged. \pkg{report} lists no parameter estimates for a model without
-#' predictors, such as an [mpt()] or [ezdm()] fit with intercepts only; use
-#' `summary()` for those. [report_methods()] drafts a methods paragraph from
-#' the same facts in bmm's own words.
+#' `report::report_table()`, with the estimates, R-hat and ESS of all
+#' parameters, comes from \pkg{report} unchanged. \pkg{report} lists no
+#' parameter estimates for a model without predictors, such as an [mpt()] or
+#' [ezdm()] fit with intercepts only; use `summary()` for those.
+#' [report_methods()] drafts a methods paragraph from the same facts in bmm's
+#' own words.
 #'
 #' @param x,model A `bmmfit` object (created by [bmm()]).
 #' @param table Ignored, for consistency with the generic.
 #' @param parameters The result of [report::report_parameters()] for `x`, or
 #'   `NULL` to compute it.
+#' @param include_intercept Ignored, for consistency with the generic: the
+#'   intercepts of the model parameters are always listed.
+#' @param include_diagnostic Should the R-hat of each parameter and the
+#'   sentence on convergence be included?
 #' @param metrics The indices to return: `"LOOIC"`, `"WAIC"`, or `"all"` and
 #'   `"common"` for both.
 #' @param verbose Should a message name the requested indices that are left
@@ -140,20 +150,58 @@ report_priors.bmmfit <- function(x, ...) {
 }
 
 
-# the method for brms fits returns the info attribute that report's parameter
-# method builds: the SEXIT explanation followed by one sentence that gives
-# thresholds for R-hat and ESS with their references; bmm reports the fit's
-# own numbers and leaves the verdict to the reader (#432)
+# report 0.6.4 pairs the sentences with the R-hat values by position, but the
+# values come sorted by name, so they land on the wrong parameter; here they
+# are matched by name. A constant prior alone does not make a coefficient fixed:
+# brms shifts a constant intercept by the predictor means, so the draws decide
+#' @rdname easystats-report-bmmfit
+#' @exportS3Method report::report_parameters
+report_parameters.bmmfit <- function(x, include_intercept = TRUE, include_diagnostic = TRUE, ...) {
+  # NextMethod() would pass a positional include_diagnostic on a second time
+  brms_method <- utils::getS3method("report_parameters", "brmsfit", envir = asNamespace("report"))
+  out <- brms_method(x, include_diagnostic = FALSE, ...)
+  estimates <- as.data.frame(attr(out, "parameters"))
+  priors <- insight::get_priors(x)
+  fixed <- estimates$Parameter %in% priors$Parameter[priors$Distribution == "constant"] &
+    estimates$CI_low == estimates$CI_high
+  rhat <- brms::rhat(x)[estimates$Parameter]
+  convergence <- ifelse(
+    rhat <= 1.01,
+    "The estimation successfully converged",
+    "However, the estimation might not have successfully converged"
+  )
+  convergence <- ifelse(
+    is.na(rhat),
+    ". R-hat could not be computed",
+    paste0(". ", convergence, " (Rhat = ", format_rhat(rhat), ")")
+  )
+  describe <- function(text) {
+    name <- sub("^The effect of ", "", sub(" \\(Median = .*$", "", text))
+    text[] <- ifelse(
+      fixed,
+      paste0(name, " was fixed to ", insight::format_value(estimates$Median), " and not estimated"),
+      if (include_diagnostic) paste0(text, convergence) else text
+    )
+    text
+  }
+  attr(out, "summary") <- describe(attr(out, "summary"))
+  describe(out)
+}
+
+
+# the info attribute of report's parameter method holds the SEXIT explanation;
+# the sentence report adds to it gives thresholds for R-hat and ESS with their
+# references, while bmm reports the fit's own numbers and leaves the verdict to
+# the reader (#432)
 #' @rdname easystats-report-bmmfit
 #' @exportS3Method report::report_info
-report_info.bmmfit <- function(x, parameters = NULL, ...) {
+report_info.bmmfit <- function(x, parameters = NULL, include_diagnostic = TRUE, ...) {
   if (is.null(parameters)) {
     parameters <- report::report_parameters(x, ...)
   }
   info <- attr(parameters, "info")
-  convergence <- regexpr(" ?Convergence and stability of the Bayesian sampling .*$", info)
-  if (convergence > 0) {
-    info <- paste(substr(info, 1, convergence - 1), report_convergence(x, format = "text"))
+  if (include_diagnostic) {
+    info <- paste(info, report_convergence(x, format = "text"))
   }
   report::as.report_info(info)
 }

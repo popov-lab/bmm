@@ -73,20 +73,29 @@
 #'   }
 #'   The buffer extends data-driven bounds to ensure conservative estimates.
 #'   Examples: c(0.1, 3.0), c("min", "max"), c(0.1, "max"), c("min", 3.0)
+#'
+#'   With `method = "mixture"`, a reaction time outside numeric bounds is left
+#'   out of `mean_rt` and `var_rt` and of `n_upper` and `n_trials`, and counts
+#'   as a contaminant in `contaminant_prop`, with a warning. The methods
+#'   "simple" and "robust" do not use the bounds: every reaction time stays in,
+#'   and the warning only says that the bounds do not cover the data.
 #' @param min_trials Integer. Minimum number of trials required for the RT
 #'   summaries, which are NA with fewer. Compared against the total number of
 #'   trials for `version = "3par"` and against each boundary's own count for
 #'   `version = "4par"`, so the two versions can disagree about whether the
-#'   same cell is corrected. For `version = "4par"`, [bmm()] still fits a cell
-#'   whose summaries at one or both boundaries are NA, through its response
-#'   counts. Default is 10. In [ezcdm_summary_stats()], `min_trials` only
+#'   same cell is corrected. With `method = "mixture"`, both counts are without
+#'   the trials outside numeric `contaminant_bound`. For `version = "4par"`,
+#'   [bmm()] still fits a cell whose summaries at one or both boundaries are NA,
+#'   through its response counts. Default is 10. In [ezcdm_summary_stats()], `min_trials` only
 #'   decides whether the mixture is fitted, and smaller cells get the simple
 #'   statistics instead of `NA`
 #' @param init_contaminant Numeric. Initial proportion of contaminants for EM
 #'   algorithm. Default is 0.05
 #' @param max_contaminant Numeric. Maximum allowed contaminant proportion
 #'   (0 < max <= 1). Estimates are clipped to this value to prevent inflated
-#'   contaminant proportions. Default is 0.5
+#'   contaminant proportions. Default is 0.5. It limits the share the mixture
+#'   finds inside `contaminant_bound`; trials outside come on top, so
+#'   `contaminant_prop` can exceed it.
 #' @param maxit Integer. Maximum number of EM iterations. Default is 500. The
 #'   EM converges slowly when the contaminant proportion is close to zero, and
 #'   a cell that reaches `maxit` without converging falls back to robust
@@ -105,10 +114,17 @@
 #'   `n_upper`, `n_trials`, `contaminant_prop_upper`, `contaminant_prop_lower`.
 #'
 #'   `n_upper` and `n_trials` count the responses the reported moments rest on.
-#'   Whenever a contaminant proportion was estimated, the expected number of
-#'   contaminants is removed from both counts and the result is rounded; with
-#'   `method = "simple"`, `method = "robust"`, or an EM that did not converge,
-#'   they are the raw counts.
+#'   With `method = "mixture"`, trials outside `contaminant_bound` are not
+#'   counted. Whenever the mixture estimated a contaminant proportion, the
+#'   expected number of contaminants among the other trials is also removed from
+#'   both counts and the result is rounded. With `method = "simple"` or
+#'   `method = "robust"` they are the raw counts.
+#'
+#'   `contaminant_prop` is the share of all trials of the cell (of the boundary
+#'   for `version = "4par"`) that are contaminants: those outside the bounds
+#'   plus those the mixture finds inside them. Without an estimate from the
+#'   mixture (too few trials, or an EM that did not converge) it is the share
+#'   outside the bounds, and `NA` if no trial is outside.
 #'
 #' @details RT outliers and contaminant responses (fast guesses, lapses of
 #'   attention) can distort the mean and variance estimates used as input to
@@ -118,10 +134,12 @@
 #'   Robust moments are then extracted from the fitted parametric component.
 #'
 #'   The returned counts describe the same responses as the returned moments.
-#'   For `version = "3par"` the estimated contaminants are shared between the
-#'   boundaries at `guess_rate`; a cell whose observed accuracy lies outside
-#'   `[guess_rate * p, 1 - p * (1 - guess_rate)]` for an estimated proportion
-#'   `p` cannot have arisen that way, so the contaminants are removed
+#'   The response of a trial outside the bounds is known, so it is removed from
+#'   its own boundary. For `version = "3par"` the contaminants the mixture
+#'   estimates inside the bounds are shared between the boundaries at
+#'   `guess_rate`; a cell whose observed accuracy among the trials inside lies
+#'   outside `[guess_rate * p, 1 - p * (1 - guess_rate)]` for an estimated
+#'   proportion `p` cannot have arisen that way, so the contaminants are removed
 #'   proportionally from both boundaries instead, leaving the observed accuracy
 #'   unchanged apart from rounding, and a warning is issued. For
 #'   `version = "4par"` each boundary is corrected by its own estimate.
@@ -194,10 +212,20 @@ ezdm_summary_stats <- function(
   is_upper <- .convert_response_to_upper(response)
   n_upper <- sum(is_upper, na.rm = TRUE)
   n_trials <- length(rt)
-  resolved_bounds <- .resolve_contaminant_bounds(contaminant_bound, rt)
+  resolved_bounds <- .resolve_contaminant_bounds(
+    contaminant_bound, rt,
+    outside_fate = if (method == "mixture") {
+      "are left out of the summary statistics and counted as contaminants"
+    } else {
+      "cannot be classified as contaminants"
+    }
+  )
+  # only the mixture reads the bounds
+  is_outside <- method == "mixture" &
+    (rt < resolved_bounds[1] | rt > resolved_bounds[2])
 
-  compute_moments <- function(rt_vec, n_obs) {
-    if (n_obs < min_trials) {
+  compute_moments <- function(rt_vec) {
+    if (length(rt_vec) < min_trials) {
       list(mean = NA_real_, var = NA_real_, contaminant_prop = NA_real_)
     } else if (method == "simple") {
       c(.simple_aggregation(rt_vec), contaminant_prop = NA_real_)
@@ -220,27 +248,31 @@ ezdm_summary_stats <- function(
     }
   }
 
+  n_upper_in <- sum(is_upper[!is_outside], na.rm = TRUE)
+  n_in <- sum(!is_outside)
+
   if (version == "3par") {
-    moments <- compute_moments(rt, n_trials)
+    moments <- compute_moments(rt[!is_outside])
     counts <- .contaminant_free_counts(
-      n_upper, n_trials, moments$contaminant_prop, guess_rate
+      n_upper_in, n_in, moments$contaminant_prop, guess_rate
     )
     data.frame(
       mean_rt = moments$mean,
       var_rt = moments$var,
       n_upper = counts$n_upper,
       n_trials = counts$n_trials,
-      contaminant_prop = moments$contaminant_prop
+      contaminant_prop = .add_outside_share(
+        moments$contaminant_prop, sum(is_outside), n_trials
+      )
     )
   } else {
-    rt_upper <- rt[is_upper]
-    rt_lower <- rt[!is_upper]
-    moments_upper <- compute_moments(rt_upper, length(rt_upper))
-    moments_lower <- compute_moments(rt_lower, length(rt_lower))
+    moments_upper <- compute_moments(rt[is_upper & !is_outside])
+    moments_lower <- compute_moments(rt[!is_upper & !is_outside])
     counts <- .contaminant_free_counts_per_boundary(
-      n_upper, n_trials,
+      n_upper_in, n_in,
       moments_upper$contaminant_prop, moments_lower$contaminant_prop
     )
+    n_upper_outside <- sum(is_upper[is_outside], na.rm = TRUE)
     data.frame(
       mean_rt_upper = moments_upper$mean,
       mean_rt_lower = moments_lower$mean,
@@ -248,10 +280,25 @@ ezdm_summary_stats <- function(
       var_rt_lower = moments_lower$var,
       n_upper = counts$n_upper,
       n_trials = counts$n_trials,
-      contaminant_prop_upper = moments_upper$contaminant_prop,
-      contaminant_prop_lower = moments_lower$contaminant_prop
+      contaminant_prop_upper = .add_outside_share(
+        moments_upper$contaminant_prop, n_upper_outside, n_upper
+      ),
+      contaminant_prop_lower = .add_outside_share(
+        moments_lower$contaminant_prop,
+        sum(is_outside) - n_upper_outside, n_trials - n_upper
+      )
     )
   }
+}
+
+# The mixture shares out only the trials inside the bounds, so max_contaminant
+# does not limit the ones outside, which come on top of its estimate
+.add_outside_share <- function(contaminant_prop, n_outside, n) {
+  if (n_outside == 0L) {
+    return(contaminant_prop)
+  }
+  inside_share <- if (is.na(contaminant_prop)) 0 else contaminant_prop
+  (n_outside + (n - n_outside) * inside_share) / n
 }
 
 # Raising maxit helps only when the EM ran out of iterations, not when it
@@ -370,7 +417,9 @@ ezdm_summary_stats <- function(
 }
 
 .resolve_contaminant_bounds <- function(contaminant_bound, rt_data,
-                                        bound_buffer = 0.5) {
+                                        bound_buffer = 0.5,
+                                        outside_fate =
+                                          "cannot be classified as contaminants") {
   data_min <- min(rt_data, na.rm = TRUE)
   data_max <- max(rt_data, na.rm = TRUE)
   data_range <- data_max - data_min
@@ -407,12 +456,12 @@ ezdm_summary_stats <- function(
   warnif(resolved[1] > data_min,
     "Lower contaminant bound ({round(resolved[1], 3)}) is greater than the \\
      minimum observed RT ({round(data_min, 3)}). Observations below the \\
-     bound cannot be classified as contaminants.")
+     bound {outside_fate}.")
 
   warnif(resolved[2] < data_max,
     "Upper contaminant bound ({round(resolved[2], 3)}) is less than the \\
      maximum observed RT ({round(data_max, 3)}). Observations above the \\
-     bound cannot be classified as contaminants.")
+     bound {outside_fate}.")
 
   unname(resolved)
 }
@@ -560,21 +609,22 @@ adjust_ezdm_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   seconds) of the uniform contaminant distribution over reaction times. Can
 #'   be numeric values or the strings "min" and "max" for data-driven bounds
 #'   (default), which are extended by half the data range on each side (at
-#'   least 0.1 s), as in [ezdm_summary_stats()]. A reaction time outside
-#'   numeric bounds cannot be classified as a contaminant: it stays in the
-#'   statistics at full weight, and a warning says that the bounds do not cover
-#'   the data. Only used when `method = "mixture"`. See Details for what the
-#'   buffer costs.
-#' @param min_trials Integer. Minimum number of complete trials required to fit
-#'   the mixture. Cells with fewer trials fall back to `method = "simple"` with
-#'   a warning, rather than returning `NA`, so that small cells still yield
-#'   usable statistics. Default is 10. This differs from
+#'   least 0.1 s), as in [ezdm_summary_stats()]. A trial with a reaction time
+#'   outside numeric bounds is left out of all four statistics and of
+#'   `n_trials`, and counts as a contaminant in `contaminant_prop`, with a
+#'   warning. Only used when `method = "mixture"`: "simple" and "robust" keep
+#'   every trial. See Details for what the buffer costs.
+#' @param min_trials Integer. Minimum number of complete trials, inside
+#'   `contaminant_bound`, required to fit the mixture. Cells with fewer trials
+#'   fall back to `method = "simple"` with a warning, rather than returning
+#'   `NA`, so that small cells still yield usable statistics. Default is 10. This differs from
 #'   [ezdm_summary_stats()], where a cell below `min_trials` gets `NA`
 #'   reaction-time statistics under every method.
 #' @param init_contaminant Numeric. Initial contaminant proportion for the EM
 #'   algorithm. Default is 0.05.
 #' @param max_contaminant Numeric. Maximum allowed contaminant proportion
-#'   (0 < max <= 1). Estimates are clipped to this value. Default is 0.5.
+#'   (0 < max <= 1). Estimates are clipped to this value. Default is 0.5. Trials
+#'   outside `contaminant_bound` come on top of it.
 #' @param maxit Integer. Maximum number of EM iterations. Default is 500.
 #' @param tol Numeric. Convergence tolerance for the EM algorithm.
 #'   Default is 1e-6.
@@ -589,15 +639,19 @@ adjust_ezdm_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'     \item `var_rt`: variance of the reaction times (denominator `n - 1`)
 #'     \item `n_trials`: integer, the number of complete trials used. For
 #'       `method = "mixture"` this is the *effective* number of non-contaminant
-#'       trials, `round(sum(w))` over the mixture responsibilities `w`, because
-#'       that is the count the corrected statistics actually rest on; it is the
-#'       number of complete trials when the mixture fails the BIC gate
-#'     \item `contaminant_prop`: for `method = "mixture"`, the share of trials
-#'       the mixture assigns to the contaminant component, `1 - sum(w) / n`. It
-#'       is 0 when the mixture fails the BIC gate, and it can lie slightly above
-#'       `max_contaminant` when the proportion is clipped, because the clip
-#'       bounds the mixing proportion, not the responsibilities. `NA` for the
-#'       "simple" and "robust" methods
+#'       trials, `round(sum(w))` over the mixture responsibilities `w` of the
+#'       trials inside `contaminant_bound`, because that is the count the
+#'       corrected statistics actually rest on; it is the number of trials inside
+#'       the bounds when the mixture fails the BIC gate
+#'     \item `contaminant_prop`: for `method = "mixture"`, the share of all
+#'       complete trials that are contaminants, `1 - sum(w) / n`: those outside
+#'       the bounds and those the mixture assigns to the contaminant component.
+#'       When the mixture fails the BIC gate or is not fitted for lack of
+#'       trials, it is the share outside the bounds (0, or `NA` for too few
+#'       trials, if none is outside). It can lie above `max_contaminant`, which
+#'       bounds the mixing proportion among the trials inside, not the
+#'       responsibilities or the trials outside. `NA` for the "simple" and
+#'       "robust" methods
 #'   }
 #'   If no trial is complete, including for empty input, all statistics are
 #'   `NA` and `n_trials` is 0.
@@ -665,8 +719,9 @@ adjust_ezdm_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   trials look like contaminants to any parametric reaction-time component,
 #'   and because `var_rt` is dominated by its tail, down-weighting even one of
 #'   them can cut the variance substantially. Gating on BIC makes
-#'   `method = "mixture"` return the plain statistics, with
-#'   `contaminant_prop = 0`, when there is no evidence of contamination: in 200
+#'   `method = "mixture"` return the plain statistics of the trials inside
+#'   `contaminant_bound`, with `contaminant_prop = 0` if no trial is outside,
+#'   when there is no evidence of contamination among them: in 200
 #'   simulated contaminant-free cells of 150 trials, every row equalled the
 #'   `"simple"` one. The gate can still pass by chance: in a second simulation
 #'   it did so in 3, 1 and 1 of 300 contaminant-free cells of 50, 150 and 300
@@ -786,16 +841,33 @@ ezcdm_summary_stats <- function(
   )
 
   if (!radians) deviation <- deg2rad(deviation)
-  if (method == "mixture" && length(rt) < min_trials) {
-    warning2("Fewer than min_trials ({min_trials}) complete trials. Using \\
-             simple moments without contaminant handling.")
-    method <- "simple"
+  n_complete <- length(rt)
+  contaminant_prop <- NA_real_
+  if (method == "mixture") {
+    resolved_bounds <- .resolve_contaminant_bounds(
+      contaminant_bound, rt,
+      outside_fate =
+        "are left out of the summary statistics and counted as contaminants"
+    )
+    inside <- rt >= resolved_bounds[1] & rt <= resolved_bounds[2]
+    n_outside <- sum(!inside)
+    deviation <- deviation[inside]
+    rt <- rt[inside]
+    if (!length(rt)) {
+      return(.ezcdm_empty_summary(0L, contaminant_prop = 1))
+    }
+    if (length(rt) < min_trials) {
+      warning2("Fewer than min_trials ({min_trials}) complete trials\\
+               {if (n_outside > 0) ' inside the contaminant bounds' else ''}. \\
+               Using simple moments without contaminant handling.")
+      method <- "simple"
+      if (n_outside > 0) contaminant_prop <- n_outside / n_complete
+    }
   }
 
   if (method == "mixture") {
     fit <- .fit_ezcdm_mixture(
-      deviation, rt, distribution,
-      .resolve_contaminant_bounds(contaminant_bound, rt),
+      deviation, rt, distribution, resolved_bounds,
       init_contaminant, max_contaminant, maxit, tol
     )
     warnif(
@@ -815,7 +887,7 @@ ezcdm_summary_stats <- function(
       mean_rt = fit$mean_rt,
       var_rt = fit$var_rt,
       n_trials = as.integer(round(fit$n_eff)),
-      contaminant_prop = fit$contaminant_prop
+      contaminant_prop = 1 - fit$n_eff / n_complete
     ))
   }
 
@@ -828,15 +900,15 @@ ezcdm_summary_stats <- function(
     mean_rt = moments$mean,
     var_rt = moments$var,
     n_trials = length(rt),
-    contaminant_prop = NA_real_
+    contaminant_prop = contaminant_prop
   )
 }
 
-.ezcdm_empty_summary <- function(n_trials) {
+.ezcdm_empty_summary <- function(n_trials, contaminant_prop = NA_real_) {
   data.frame(
     mean_angle = NA_real_, var_angle = NA_real_,
     mean_rt = NA_real_, var_rt = NA_real_,
-    n_trials = n_trials, contaminant_prop = NA_real_
+    n_trials = n_trials, contaminant_prop = contaminant_prop
   )
 }
 
@@ -1548,8 +1620,6 @@ neg_loglik <- function(x, params, distribution, weights = NULL) {
 # ezcdm_summary_stats().
 .fit_ezcdm_mixture <- function(angle, rt, distribution, contaminant_bound,
                                init_contaminant, max_contaminant, maxit, tol) {
-  # resolving the bounds may warn, and suppressWarnings() below would swallow it
-  force(contaminant_bound)
   n <- length(rt)
   # the RT-only fit only supplies start values, so a clipping warning from it
   # would describe a model the user never sees
@@ -1565,7 +1635,6 @@ neg_loglik <- function(x, params, distribution, weights = NULL) {
   mu <- atan2(mean(sin(angle)), mean(cos(angle)))
   kappa <- .vm_kappa_from_R(sqrt(mean(cos(angle))^2 + mean(sin(angle))^2))
 
-  in_bounds <- rt >= contaminant_bound[1] & rt <= contaminant_bound[2]
   log_uniform <- -log(contaminant_bound[2] - contaminant_bound[1]) - log(2 * pi)
 
   w <- rep_len(1, n)
@@ -1586,11 +1655,9 @@ neg_loglik <- function(x, params, distribution, weights = NULL) {
 
     log_c <- log1p(-pi_c) + log_rt +
       brms::dvon_mises(angle, mu = mu, kappa = kappa, log = TRUE)
-    log_u <- rep_len(-Inf, n)
-    log_u[in_bounds] <- log(pi_c) + log_uniform
+    log_u <- rep_len(log(pi_c) + log_uniform, n)
 
     w <- 1 / (1 + exp(log_u - log_c))
-    w[!in_bounds] <- 1
     hi <- pmax(log_c, log_u)
     loglik <- sum(hi + log1p(exp(-abs(log_c - log_u))))
     # after a numerical failure there is no iterate to gate, so the gate rejects
@@ -1643,7 +1710,6 @@ neg_loglik <- function(x, params, distribution, weights = NULL) {
       mean_rt = mean_rt,
       var_rt = sum(w * (rt - mean_rt)^2) / (weight_sum - 1),
       n_eff = weight_sum,
-      contaminant_prop = 1 - weight_sum / n,
       applied = applied,
       converged = converged,
       iterations = iter
