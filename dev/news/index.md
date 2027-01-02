@@ -579,6 +579,14 @@
   [`sdm()`](https://venpopov.com/bmm/dev/reference/sdm.md) models whose
   chains got stuck at very large `c`
   ([\#751](https://github.com/popov-lab/bmm/issues/751)).
+- [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html)
+  and [`predict()`](https://rdrr.io/r/stats/predict.html) of
+  [`mixture3p()`](https://venpopov.com/bmm/dev/reference/mixture3p.md)
+  and [`imm()`](https://venpopov.com/bmm/dev/reference/imm.md) fits no
+  longer warn “no non-missing arguments to max; returning -Inf” when the
+  response column of `newdata` is `NA` in every row, as for trials that
+  have not been answered yet. The predictions themselves were right and
+  do not change.
 - [`posterior_predict()`](https://mc-stan.org/rstantools/reference/posterior_predict.html),
   [`posterior_epred()`](https://mc-stan.org/rstantools/reference/posterior_epred.html),
   [`log_lik()`](https://mc-stan.org/rstantools/reference/log_lik.html),
