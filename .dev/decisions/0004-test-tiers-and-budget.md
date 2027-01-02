@@ -394,3 +394,8 @@ last.
   runner; on a fast runner the whole suite can now slow by about two thirds
   before the cap sees it. The step's timeout rises from 30 to 40 minutes,
   so a breach is reported with its timings rather than cut off.
+- 2027-01-01. The check step's limit is 45 minutes on Windows; macOS and
+  Ubuntu keep 30. The push run on develop of 2026-12-31 (commit ecf877f9),
+  with the Stan compile tests on all three OS, took 27m53s in the check step
+  on Windows and 21m55s on Ubuntu (the macOS job got no runner). 1.5 times
+  the Windows time is 42 minutes.

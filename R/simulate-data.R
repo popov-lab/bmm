@@ -78,7 +78,7 @@
 #' | [imm()] | as [mixture3p()], plus `nt_distances` for the versions `"full"` and `"bsc"` |
 #' | [m3()] | `n_trials`, the number of trials of each row; `num_options` when it names columns; for the custom version, the columns its activation functions read besides the parameters, as numbers (code a factor as 0/1 indicators) |
 #' | [mpt()] | `n_trials` (none with `response`, one row per trial); `tree_id` and `covariates` when the model has them |
-#' | [ezdm()] | `n_trials` |
+#' | [ezdm()], [ezcdm()] | `n_trials` |
 #' | [sdt_yn()] | `stimulus`, `n_trials` |
 #' | [sdt_mafc()] | `n_trials`; `m` when it names a column |
 #' | [sdt_ranking()] | `n_trials`; `m` when it names a column |
@@ -98,7 +98,7 @@
 #'   columns that `design` lacks are added after its last column. All other
 #'   columns are returned unchanged and in their order, so the data of a
 #'   model, responses included, can be passed as `design` to draw new
-#'   responses for the same rows. For [ezdm()], rows whose simulated mean
+#'   responses for the same rows. For [ezdm()] and [ezcdm()], rows whose simulated mean
 #'   response time is not positive are dropped with a warning, because [bmm()]
 #'   rejects them; their row numbers are in the attribute `dropped_rows`. A
 #'   mean response time below the non-decision time is a valid draw and is
